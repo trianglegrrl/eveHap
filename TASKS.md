@@ -4430,7 +4430,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   | | | | R20, a profile that says where it differs (designed, held; the variant that is safe measured about 2.0 s on the laptop, not the 4.0 s estimated) | 4 to 5 | | not needed if R25 holds on the VM |
   | One sample (HSD, FASTA) | 1.5 to 1.7 at R9 | 1.6 to 1.75 | none; time it again | | | at R9, by 0.1 s |
   | One deep BAM | 32.2 | none | R24 sets one | | | no target |
-  | HSD of many rows | not timed | none | R22 (done; laptop, 2,534 rows: 86.7 to 87.8 s to 12.3 to 12.4 s; not timed on the VM) | | | no target |
+  | HSD of many rows | not timed | none | R22 (done; laptop, 2,534 rows: 86.7 to 87.8 s to 12.3 to 12.4 s; VM before it 200.73 s against Haplogrep 3's 23.33 s, not timed after) | | | target 25.7; not known |
   | FASTA fragments | not timed | none | R23 | | | no target |
 
   **Measured on the VM, 2026-12-31 (lead; `20383b1`, the stack through R19; timing only, no
@@ -5071,6 +5071,24 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
     sequence rebuilt from its row and the rCRS alone, 2,534 of 2,534 equal character for
     character. 828 rows say `3107C`: those sequences have a C where the rCRS has its
     placeholder N. A note and a copy without those tokens lie beside the file.
+  - **How the file spells the 9-bp deletion** (lead's question). 172 rows write it
+    `8281d` to `8289d`, the 3'-most placement and PhyloTree's. Two, HG00097 and NA12750,
+    write `8270d` to `8278d`: their sequences have the deletion and C8270T together
+    (`...TATAGTACCCCCTCTAGAG...`), and the FASTA reader aligns that as nine positions
+    deleted from 8270 with no substitution; the rows say what the reader saw. The
+    PhyloTree spelling would be `8270T` and `8281d` to `8289d`, so on these two rows
+    another tool is not given the same variants. eveHap calls both T2f1a1 from the HSD as
+    from the FASTA; as VCF, which writes 8270T and the deletion apart, T2f1a1 too. Whether
+    the FASTA reader should place it so is not R22's question and nothing is changed.
+    HG00513 has `8277d 8279C`, a one-base deletion; HG00096 (`8286C 8288C 8289C`) has no
+    deletion.
+  - **The baseline on the VM** (lead, 2027-01-01; this file, one core, rcrs, median of
+    three, `c219d0d`, before this change): eveHap 200.73 s (79 ms a row, 157 MB);
+    Haplogrep 3 23.33 s (506 MB; 23.88 s on all cores); 2,534 rows each, no error or
+    warning in either log. The target by the rule of the other inputs (Haplogrep 3 plus
+    10%) is 25.7 s, about an 8-fold cut. The same samples there: FASTA 57.97 s, VCF
+    19.05 s. The laptop's cut is 7.1-fold (87.5 s to 12.3 s); this change is not yet
+    timed on the VM, so whether it is inside 25.7 s there is not known.
   - **Where the time went** (timers, no profiler, the collector by `gc.callbacks`; rcrs):
 
     | ms a row | Before | After |
