@@ -187,6 +187,20 @@ All notable changes to eveHap are written here. The format follows
     3 calls; on made sequences it backed off at 188 haplogroups where this rule does not,
     and Haplogrep 3 calls the deeper haplogroup at 164 of them.
   - Not measured: CRAM input, and the mitoLeaf tree.
+- **The row of an HSD line with one of these tokens changes** (TASKS.md B23, B21;
+  `docs/notation.md`). On lines without them nothing moves: of the 2,534 1000 Genomes rows
+  as HSD, Haplogrep 3's 120 example rows, the 130 rows of another local set and the 4 rows
+  of the fixture, against the commit before, 0 differ.
+  - A base written before the position that is not the rCRS base (`A3010G`, `A3010A`) is
+    refused aloud: the token is skipped with `HSD_SKIPPED_POLYS`, the note on stderr says
+    why, and the position is not observed. It was read as if the base were the reference,
+    so `A3010G` listed the rCRS base as a private variant.
+  - An insertion not numbered from 1 (`5752.2A` with no `5752.1`) is refused aloud and its
+    position is not observed. It was read as `5752.1A`, which moved H40 to H40a.
+  - Two insertion tokens that give different bases for one inserted place (`5752.1A
+    5752.1C`, `5752.1A 5752.1AA`, `309.1CC 309.2C`) are refused aloud, in either order. The
+    last token won in silence, so the call depended on the order (H40 or H40a). Haplogrep
+    3.3.2 stops on such a file.
 
 - **The row of a FASTA record that holds a letter whose upper case is longer than the
   letter changes** (the sharp s and 101 other characters; TASKS.md B22, under "Fixed"). It

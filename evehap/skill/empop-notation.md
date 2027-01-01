@@ -192,7 +192,7 @@ throughout an HSD file.
 |------|--------|-------------|
 | `73G`, `3010A` | read | read |
 | `G3010A` (the rCRS base first) | read | refuses the file |
-| `A3010G` (a first base that is not the rCRS base) | **gap: read as `3010G`**, and the rCRS base is listed as a private variant | refuses the file |
+| `A3010G`, `A3010A` (a first base that is not the rCRS base) | refused aloud; the note says the base before the position is not the rCRS's | refuses the file |
 | `3010G` (the rCRS base after the position) | read as no difference | listed as a private variant |
 | `G3010`, `T152` (ISFG's reference form) | **gap: refused aloud** | read as `3010G` |
 | `152Y`, `3010R`, every capital code but `D` | a mixed site (`AMBIGUOUS_BASE`), not scored | R and Y can count as the variant (`152Y` gave `H+152`); `B` and `V` refuse the file |
@@ -210,7 +210,8 @@ throughout an HSD file.
 | `-315.1C`, `-2156.1A` | **gap: refused aloud** | dropped without a word |
 | `315+C`, `309+CC`, `490+T`, `490insT` | **gap: refused aloud** | refuses the file |
 | `2156.1a`, `315.1c` (with and without the insertion) | **gap: read as a firm insertion** | kept as written, never matched |
-| `2156.2A` without `2156.1A` | **gap: read as `2156.1A`** | dropped without a word |
+| `2156.2A` without `2156.1A` | refused aloud; the note says the insertion is not numbered from 1 | dropped without a word |
+| `2156.1A 2156.1C`, `2156.1A 2156.1AA`, `309.1CC 309.2C` (two insertion tokens for one place) | every insertion token at the position refused aloud, in either order; the note says two insertions at one place | stops on the file with an error and writes nothing |
 | `573.XC` | refused aloud | dropped without a word |
 | `302.1C`, `310.1C`, `567.1C`, `2150.1A`, `42.1C` (not 3') | moved 3': `309.1C`, `315.1C`, `573.1C`, `2156.1A`, `44.1C` | kept where written: a private variant, and the tree's variant is missed |
 | `249d`, `249DEL`, `249del` | read | read |

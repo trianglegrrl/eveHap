@@ -326,25 +326,23 @@ REFUSED = [
     Refused("H", "3010A/G", 1, "not a notation: a mixture is one IUPAC code (ISFG rec. 8)"),
     Refused("H40", "5752.XA", 1, "PhyloTree's motif notation, not a sample's"),
     Refused(
-        "H",
-        "A3010A",
-        1,
-        "EMPOP Mitotype: a base written first must be the rCRS base (G at 3010)",
-        "gap 5",
+        "H", "A3010A", 1, "EMPOP Mitotype: a base written first must be the rCRS base (G at 3010)"
     ),
-    Refused(
-        "H",
-        "A3010G",
-        1,
-        "EMPOP Mitotype: a base written first must be the rCRS base",
-        "gap 5",
-    ),
-    Refused(
-        "H40",
-        "5752.2A",
-        1,
-        "EMPOP Mitotype: 309.2C is not possible without 309.1C",
-        "gap 5",
+    Refused("H", "A3010G", 1, "EMPOP Mitotype: a base written first must be the rCRS base"),
+    Refused("H40", "5752.2A", 1, "EMPOP Mitotype: 309.2C is not possible without 309.1C"),
+    # Two insertion tokens that give different bases for one place, in both orders. H40a is
+    # H40 with 5752.1A, so a reader that takes either token moves the call in one order.
+    # Haplogrep 3.3.2 has no call to copy: it stops on the file (StringIndexOutOfBounds)
+    *(
+        Refused("H40", written, 1, "one sequence has one base at an inserted place")
+        for written in (
+            "5752.1A 5752.1C",
+            "5752.1C 5752.1A",
+            "5752.1A 5752.1AA",
+            "5752.1AA 5752.1A",
+            "5752.1AA 5752.2A",
+            "5752.2A 5752.1AA",
+        )
     ),
 ]
 
@@ -556,9 +554,6 @@ TODAY: dict[str, str] = {
     "H:152c": "call firm covered warnings",
     "H40:5752.1a": "call firm warnings",
     "H2a5b:249a": "covered warnings",
-    "H:A3010A": "warnings covered",
-    "H:A3010G": "warnings extra covered",
-    "H40:5752.2A": "warnings call covered",
     "M30a+523d 524d": "call extra",
     "X2b+226+16192+16191.1C": "call extra",
     "U4a2+315d": "call extra",
