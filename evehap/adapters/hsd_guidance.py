@@ -10,6 +10,11 @@ from typing import NamedTuple
 
 #: The warning code of a line that writes two different tokens at one position
 TWO_BASES = "HSD_TWO_BASES"
+#: The warning code of a line with a lower-case base read by the default rule
+LOWER_CASE = "HSD_LOWER_CASE"
+
+#: The codes whose sentence is the same for every sample, and so is said once for a file
+ONCE_A_FILE = (LOWER_CASE,)
 
 #: The notation page of one version of eveHap, by the tag of that version: the link a run
 #: prints shows the page as it was for the program that printed it, and resolves as soon
@@ -26,6 +31,14 @@ class Guidance(NamedTuple):
 
 
 GUIDANCE = {
+    LOWER_CASE: Guidance(
+        "lower-case",
+        "a lower-case base is read by eveHap's default: the rCRS base or a transition from "
+        "it in lower case is unclear and not scored (EMPOP writes a mixture with a deletion "
+        "so), and so is an inserted base (with and without the insertion); a lower-case "
+        "transversion is read as the firm base PhyloTree writes so (as 4763a is 4763A), "
+        "where EMPOP means a mixture with a deletion.",
+    ),
     TWO_BASES: Guidance(
         "two-tokens",
         "two different tokens at one position ({tokens}): both are kept, as Haplogrep 3 "

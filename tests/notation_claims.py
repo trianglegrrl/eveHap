@@ -42,9 +42,46 @@ class Claim:
 
 
 TWO_BASES = "HSD_TWO_BASES"
+LOWER_CASE = "HSD_LOWER_CASE"
 HOTSPOT = "HOTSPOT_VARIANT"
 
 CLAIMS = [
+    Claim(
+        LOWER_CASE,
+        "the rCRS base in lower case is unclear and not scored",
+        "H2a5b",
+        "249a",
+        "H2a5b",
+        uncovered=1,
+        warnings=(LOWER_CASE,),
+    ),
+    Claim(
+        LOWER_CASE,
+        "a transition from it in lower case is unclear and not scored",
+        "H",
+        "152c",
+        "H",
+        unlisted=("152C",),
+        uncovered=1,
+        warnings=(LOWER_CASE,),
+    ),
+    Claim(
+        LOWER_CASE,
+        "so is an inserted base (with and without the insertion)",
+        "H40",
+        "5752.1a",
+        "H40",
+        unlisted=("5752.1A",),
+        warnings=(LOWER_CASE,),
+    ),
+    Claim(
+        LOWER_CASE,
+        "a lower-case transversion is read as the firm base",
+        "H1",
+        "4763a",
+        "H1am",
+        warnings=(LOWER_CASE,),
+    ),
     Claim(
         TWO_BASES,
         "a state the called haplogroup expects counts for it",

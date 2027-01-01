@@ -153,11 +153,20 @@ ROWS = {
         [73, 263, *(p for p in EVERY_BASE if p not in (73, 263))],
         {73: "C", 263: "G"},
     ),
-    "lower case": (
+    # R22 pinned the firm reading of these two lower-case transitions; by the owner's
+    # ruling they are unclear unless the notation is said (TASKS.md B23, R-284)
+    "lower case, transitions": (
         FULL,
         ["73g", "a263g"],
-        [73, 263, *(p for p in EVERY_BASE if p not in (73, 263))],
-        {73: "G", 263: "G"},
+        [p for p in EVERY_BASE if p not in (73, 263)],
+        {},
+    ),
+    # the rCRS has C at 4763 and A at 73: both transversions, firm in either notation's case
+    "lower case, transversions": (
+        FULL,
+        ["4763a", "a73c"],
+        [4763, 73, *(p for p in EVERY_BASE if p not in (73, 4763))],
+        {4763: "A", 73: "C"},
     ),
     "the reference's own base listed": (
         FULL,

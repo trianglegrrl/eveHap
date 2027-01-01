@@ -179,12 +179,9 @@ eveHap to the rows below, and carries each row marked **gap** as an expected fai
 the token, and its position is treated as not observed. Haplogrep refuses the whole file
 for one token it cannot read.
 
-These are today's readings. Decided for the next major version and not built yet: a
-lower-case base that is the rCRS base, a transition from it or an insertion will be unclear
-(not scored, with a warning), and a lower-case transversion firm with a warning; `d` and `D`
-stay a deletion, `D` with a warning; two bases at one position keep the variant, with a
-warning, as Haplogrep does; and `--notation phylotree|empop` will apply one convention
-throughout an HSD file.
+These are today's readings. Decided for the next major version and not built yet: `d` and
+`D` stay a deletion, `D` with a warning; and `--notation phylotree|empop` will apply one
+convention throughout an HSD file.
 
 ### Read in an HSD file
 
@@ -202,14 +199,14 @@ throughout an HSD file.
 | `152D` | **read as a deletion**, as Haplogrep does; ISFG means A, G or T | a deletion |
 | `152C 152T`, `152C 152A`, `152C 152d` (two tokens, one position) | both kept, in either order, with `HSD_TWO_BASES`; called `H+152`; see "Two tokens" | both kept; called `H+152` |
 | `3010A/G` | refused aloud | refuses the file |
-| `152c`, `3010a` (base and deletion) | **gap: read as a firm `152C`, `3010A`**; the call moves (`H` to `H+152`, `H` to `H1`) | the same misreading |
-| `249a` (the rCRS base and a deletion) | **gap: read as the rCRS base** (`F` became `R9`) | read as `249A` |
-| `c299`, `t152` (the same, base first) | **gap: refused aloud** | read as the base |
+| `152c`, `3010a` (base and deletion; a transition from the rCRS base) | unclear: not scored, the position not observed, with `HSD_LOWER_CASE`; see "Lower case" | read as a firm `152C`, `3010A`; the call moves (`H` to `H+152`, `H` to `H1`) |
+| `249a` (the rCRS base and a deletion) | unclear, as `152c` | read as `249A` |
+| `c299`, `t152` (the same, base first) | unclear, as `152c` | read as the base |
 | `315.1C`, `2156.1A`, `309.1C 309.2C`, `573.1C 573.2C 573.3C`, `524.1A 524.2C` | read; bases at one position are joined | read |
 | `309.1CC`, `573.1CCC`, `524.1AC` | read | read |
 | `-315.1C`, `-2156.1A` | **gap: refused aloud** | dropped without a word |
 | `315+C`, `309+CC`, `490+T`, `490insT` | **gap: refused aloud** | refuses the file |
-| `2156.1a`, `315.1c` (with and without the insertion) | **gap: read as a firm insertion** | kept as written, never matched |
+| `2156.1a`, `315.1c` (with and without the insertion) | the insertion is unknown and not scored, its position observed, with `HSD_LOWER_CASE` | kept as written, never matched |
 | `2156.2A` without `2156.1A` | refused aloud; the note says the insertion is not numbered from 1 | dropped without a word |
 | `2156.1A 2156.1C`, `2156.1A 2156.1AA`, `309.1CC 309.2C` (two insertion tokens for one place) | every insertion token at the position refused aloud, in either order; the note says two insertions at one place | stops on the file with an error and writes nothing |
 | `573.XC` | refused aloud | dropped without a word |
@@ -315,9 +312,28 @@ printed it.
 
 ### Lower case
 
-Decided, not built yet. Without `--notation`, a lower-case base that is the rCRS base, a
-transition from it or an inserted base is unclear and not scored; a lower-case transversion
-is read as the firm base PhyloTree writes so. The row carries `HSD_LOWER_CASE`.
+PhyloTree writes a transversion in lower case (`4763a`); ISFG and EMPOP write a mixture of
+the base with a deletion so. A line does not say which it follows, so eveHap reads a
+lower-case base by one rule, puts `HSD_LOWER_CASE` in the row, and says on stderr, once for
+the file:
+
+> a lower-case base is read by eveHap's default: the rCRS base or a transition from it in
+> lower case is unclear and not scored (EMPOP writes a mixture with a deletion so), and so
+> is an inserted base (with and without the insertion); a lower-case transversion is read
+> as the firm base PhyloTree writes so (as 4763a is 4763A), where EMPOP means a mixture with
+> a deletion.
+
+- Unclear means the position is not observed, as for `N`: nothing is scored there and no
+  mixed site is reported, since eveHap does not know that a mixture was meant. `152c` on
+  H's motif is `H`, not `H+152`.
+- A transition is A with G or C with T. PhyloTree never writes one in lower case, so a
+  lower-case transition can only be the mixture; a lower-case transversion can be either,
+  and is read as PhyloTree's.
+- An inserted base in lower case (`5752.1a`, or one base of `5752.1Aa`) leaves the insertion
+  unknown. Its position stays observed.
+- A firm token beside an unclear one at the same position (`152C 152c`) leaves the position
+  unclear, in either order, and an IUPAC code beside one keeps its bases (`3010R 3010a`: A
+  and G).
 
 ### d and D
 
@@ -363,8 +379,9 @@ below, says how to write one.
    `315.1C` and `309+CC` as `309.1C 309.2C`.
 4. Drop tokens that state the rCRS base (`T152`).
 5. Replace a lower-case mixture with `N` at that position (`152c` becomes `152N`; `c299`
-   becomes `299N`) and drop a lower-case insertion (`315.1c`), so that it is not scored as a
-   firm variant. Say that you did.
+   becomes `299N`) and drop a lower-case insertion (`315.1c`). eveHap leaves these unscored
+   itself, but reads a lower-case transversion (`4763a`) as a firm base, and other tools
+   read every lower-case base as firm. Say that you did.
 6. Replace `D` meant as the IUPAC code (A, G or T) with `N`.
 
 **eveHap's output to EMPOP: it is not an EMPOP profile, and cannot be made one from the

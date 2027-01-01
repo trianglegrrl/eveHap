@@ -70,6 +70,10 @@ QC_WARNINGS = {
     "HSD_NO_RANGE": (
         "The HSD line gives no range: only its listed polymorphisms are read as observed"
     ),
+    "HSD_LOWER_CASE": (
+        "A lower-case base in the HSD line was read by eveHap's default: unclear and not "
+        "scored unless it is a transversion"
+    ),
     "HSD_TWO_BASES": (
         "Two different tokens at one position of the HSD line were both kept: a state the "
         "called haplogroup expects counts for it; any other is listed as private, unless it "

@@ -17,7 +17,7 @@ import evehap
 from evehap.adapters.hsd_guidance import GUIDANCE, page_link
 from tests.empop_notation_forms import COVERED, GENOME, motif
 from tests.hsd_lines import Ran, run_lines
-from tests.notation_claims import CLAIMS, TWO_BASES, Claim
+from tests.notation_claims import CLAIMS, LOWER_CASE, TWO_BASES, Claim
 from tests.test_notation_page import ANCHORS, PAGE, heading_ids
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -25,6 +25,13 @@ ROOT = Path(__file__).resolve().parent.parent
 #: The sentence of each code, word for word as the design gives it; ``{tokens}`` is the
 #: sample's own tokens
 SENTENCES = {
+    LOWER_CASE: (
+        "a lower-case base is read by eveHap's default: the rCRS base or a transition from "
+        "it in lower case is unclear and not scored (EMPOP writes a mixture with a deletion "
+        "so), and so is an inserted base (with and without the insertion); a lower-case "
+        "transversion is read as the firm base PhyloTree writes so (as 4763a is 4763A), "
+        "where EMPOP means a mixture with a deletion."
+    ),
     TWO_BASES: (
         "two different tokens at one position ({tokens}): both are kept, as Haplogrep 3 "
         "keeps them. A state the called haplogroup expects counts for it; any other is "
@@ -32,7 +39,9 @@ SENTENCES = {
         "token a position, or an IUPAC code for a mixture."
     ),
 }
-ANCHOR_OF = {TWO_BASES: "two-tokens"}
+ANCHOR_OF = {LOWER_CASE: "lower-case", TWO_BASES: "two-tokens"}
+#: The sentences said once a file, whatever the number of samples that earn them
+ONCE_A_FILE = (LOWER_CASE,)
 
 
 @pytest.fixture(scope="module")
@@ -100,6 +109,11 @@ def _section(anchor: str) -> str:
 def test_the_page_holds_the_two_tokens_sentence_word_for_word() -> None:
     sentence = SENTENCES[TWO_BASES].format(tokens="152C 152T")
     assert sentence in _section("two-tokens")
+
+
+@pytest.mark.parametrize("key", ONCE_A_FILE)
+def test_the_page_holds_the_sentence_word_for_word(key: str) -> None:
+    assert SENTENCES[key] in _section(ANCHOR_OF[key])
 
 
 # --- each clause, run
@@ -203,3 +217,42 @@ def test_the_sentence_is_on_stderr_under_q(two: Ran) -> None:
 
 def test_the_rows_keep_their_keys(two: Ran) -> None:
     assert set(two.rows["rcrs base"]) == set(two.rows["plain"])
+
+
+# --- a sentence said once a file
+
+
+@pytest.fixture(scope="module")
+def lower(tmp_path_factory: pytest.TempPathFactory) -> Ran:
+    lines = {
+        "plain": motif("H"),
+        "a transition": f"{motif('H')} 152c",
+        "a transversion": f"{motif('H1')} 4763a",
+        "an insertion": f"{motif('H40')} 5752.1a",
+    }
+    return run_lines(tmp_path_factory.mktemp("lower_said"), lines)
+
+
+def test_the_lower_case_sentence_is_said_whole_with_its_link(lower: Ran) -> None:
+    assert lower.warnings_said() == [f"{SENTENCES[LOWER_CASE]} See {page_link('lower-case')}"]
+
+
+def test_the_lower_case_sentence_is_said_once_for_three_samples(lower: Ran) -> None:
+    assert lower.stderr.count("a lower-case base is read by eveHap's default") == 1
+
+
+def test_a_sample_without_a_lower_case_base_does_not_carry_the_code(lower: Ran) -> None:
+    assert lower.rows["plain"]["warnings"] == []
+
+
+def test_a_file_without_a_lower_case_base_says_nothing(two: Ran) -> None:
+    assert two.stderr.count("lower-case") == 0
+
+
+@pytest.mark.parametrize("workers", ["1", "2"])
+def test_the_sentences_are_said_once_whatever_the_workers(
+    workers: str, tmp_path_factory: pytest.TempPathFactory
+) -> None:
+    lines = {f"row {i}": f"{motif('H')} 152c 3010C 3010T" for i in range(6)}
+    ran = run_lines(tmp_path_factory.mktemp("workers"), lines, "--workers", workers)
+    assert (ran.stderr.count("a lower-case base"), ran.stderr.count("two different")) == (1, 6)

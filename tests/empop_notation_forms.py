@@ -285,8 +285,8 @@ UNCLEAR = [
     Unclear("H", "3010N", 3010, "3010A", "H1", "", (), "ISFG rec. 8: N is no call"),
     # --- lower case, decided by the owner (R-284): the rCRS base, a transition from it or an
     # --- insertion in lower case is unclear, not scored, with a warning
-    Unclear("H", "3010a", 3010, "3010A", "H1", None, (LOWER_CASE,), "R-284: a transition", "gap 3"),
-    Unclear("H", "152c", 152, "152C", "H+152", None, (LOWER_CASE,), "R-284: a transition", "gap 3"),
+    Unclear("H", "3010a", 3010, "3010A", "H1", None, (LOWER_CASE,), "R-284: a transition"),
+    Unclear("H", "152c", 152, "152C", "H+152", None, (LOWER_CASE,), "R-284: a transition"),
     Unclear(
         "H40",
         "5752.1a",
@@ -296,12 +296,9 @@ UNCLEAR = [
         None,
         (LOWER_CASE,),
         "R-284: an insertion",
-        "gap 3",
         unknown=0,
     ),
-    Unclear(
-        "H2a5b", "249a", 249, "249d", "H2a5b1", None, (LOWER_CASE,), "R-284: the rCRS base", "gap 3"
-    ),
+    Unclear("H2a5b", "249a", 249, "249d", "H2a5b1", None, (LOWER_CASE,), "R-284: the rCRS base"),
 ]
 
 
@@ -550,10 +547,6 @@ TODAY: dict[str, str] = {
     "H:315+C": "warnings",
     "H:309+CC": "warnings",
     "H:523- 524-": "warnings",
-    "H:3010a": "call firm covered warnings",
-    "H:152c": "call firm covered warnings",
-    "H40:5752.1a": "call firm warnings",
-    "H2a5b:249a": "covered warnings",
     "M30a+523d 524d": "call extra",
     "X2b+226+16192+16191.1C": "call extra",
     "U4a2+315d": "call extra",

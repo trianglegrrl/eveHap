@@ -3,7 +3,7 @@
 import dataclasses
 
 from evehap.adapters.base import SampleProfile
-from evehap.adapters.hsd_guidance import TWO_BASES, said
+from evehap.adapters.hsd_guidance import ONCE_A_FILE, TWO_BASES, said
 from evehap.core.polys import DELETED
 from evehap.core.profile import MTDNA_LENGTH, AlleleObservation
 
@@ -60,12 +60,19 @@ def _skipped_note(file_path: str, sample_id: str, metadata: dict) -> tuple[str, 
     )
 
 
+def _file_notes(file_path: str, warnings: list[str]) -> tuple[str, ...]:
+    """The sentence of each of the row's codes that is said once for the file: the same
+    words for every sample, so the run prints them once (``inputs._warn_once``)."""
+    return tuple(f"{file_path}: {said(code)}" for code in ONCE_A_FILE if code in warnings)
+
+
 def with_notes(file_path: str, sample: SampleProfile) -> SampleProfile:
-    """``sample`` with what its line earns on stderr: the sentence for two tokens at one
-    position, and the note of its skipped polymorphisms."""
-    if sample.profile is None or not sample.profile.metadata:
+    """``sample`` with what its line earns on stderr: the sentences of its notation codes,
+    the one for two tokens at one position, and the note of its skipped polymorphisms."""
+    if sample.profile is None:
         return sample
     metadata = sample.profile.metadata
-    notes = _two_tokens_note(file_path, sample.sample_id, metadata)
+    notes = _file_notes(file_path, sample.profile.input_warnings)
+    notes += _two_tokens_note(file_path, sample.sample_id, metadata)
     notes += _skipped_note(file_path, sample.sample_id, metadata)
     return dataclasses.replace(sample, notes=sample.notes + notes) if notes else sample

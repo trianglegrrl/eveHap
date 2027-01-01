@@ -8,7 +8,8 @@ HSD files contain tab-delimited polymorphism data with notation like:
 """
 
 import re
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
+from collections.abc import Set as AbstractSet
 from functools import lru_cache
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, NamedTuple
@@ -18,6 +19,7 @@ from evehap.adapters.deletions import placements_across_codes
 from evehap.adapters.fasta import IUPAC_CODES
 from evehap.adapters.hsd_guidance import TWO_BASES
 from evehap.adapters.hsd_line import Parsed, by_stored_anchor, read_states, refusals
+from evehap.adapters.hsd_notation import by_convention, joined
 from evehap.adapters.hsd_notes import (
     SKIPPED_POLYS_KEY,
     SKIPPED_REASONS_KEY,
@@ -270,16 +272,21 @@ def deleted_positions(deletion: Deletion, poly_str: str) -> range:
     return range(deletion.position, deletion.end + 1)
 
 
-def _unclear_calls(polymorphisms: list[str]) -> tuple[list[str], dict[int, str]]:
+def _unclear_calls(
+    polymorphisms: list[str], said: dict[int, str]
+) -> tuple[list[str], dict[int, str]]:
     """The tokens other than an ambiguity code or N (``AMBIGUOUS_PATTERN``), and the
-    bases each of those stands for by position ("" for N)."""
+    bases each of those stands for by position ("" for N), with the positions ``said``
+    unclear already. Two unclear tokens at a position join their bases (``247R 247Y``: any
+    base), so the order they are written in says nothing."""
     kept: list[str] = []
-    unclear: dict[int, str] = {}
+    unclear = dict(said)
     for token in polymorphisms:
         match = AMBIGUOUS_PATTERN.match(token.strip())
         position = int(match.group(2)) if match else 0
         if match and 1 <= position <= MTDNA_LENGTH:
-            unclear[position] = IUPAC_CODES[match.group(3).upper()]
+            bases = IUPAC_CODES[match.group(3).upper()]
+            unclear[position] = joined(unclear.get(position), bases)
         else:
             kept.append(token)
     return kept, unclear
@@ -302,13 +309,14 @@ def _parsed(token: str) -> Parsed:
 
 
 def _beside_calls(
-    variants: dict[int, AlleleObservation], unclear: dict[int, str]
+    variants: dict[int, AlleleObservation], unclear: dict[int, str], lower: AbstractSet[int]
 ) -> tuple[dict[int, AlleleObservation], dict[int, str]]:
     """(variants, unclear) where a position has both a call and an unclear token. An
     ambiguity code beside a call (``188R 188G``) leaves a mixed site and no call: the call
-    is one reading of the code, or against it. An N beside a call leaves the call: N says
-    nothing, as a VCF's N record beside a G record."""
-    mixed = {p for p, bases in unclear.items() if bases}
+    is one reading of the code, or against it. So does a lower-case base that is unclear
+    (``lower``; ``152C 152c``, TASKS.md B23): it may be a mixture. An N beside a call leaves
+    the call: N says nothing, as a VCF's N record beside a G record."""
+    mixed = {p for p, bases in unclear.items() if bases or p in lower}
     kept = {p: obs for p, obs in variants.items() if p not in mixed}
     return kept, {p: bases for p, bases in unclear.items() if bases or p not in variants}
 
@@ -548,7 +556,9 @@ class HSDAdapter(InputAdapter):
 
         profile = AlleleProfile(sample_id=target_id, source_format=self.format_name)
         profile.mixed_site_warning = AMBIGUOUS_BASE
-        polymorphisms, unclear = _unclear_calls(sample_data.get("polymorphisms", []))
+        convention = by_convention(sample_data.get("polymorphisms", []))
+        profile.input_warnings.extend(convention.warnings)
+        polymorphisms, unclear = _unclear_calls(convention.tokens, convention.unclear)
         parsed = [_parsed(token) for token in polymorphisms]
         refused, unreadable = refusals(parsed)
         said_unclear = frozenset(unclear.keys() | unreadable)
@@ -557,14 +567,9 @@ class HSDAdapter(InputAdapter):
         variant_positions, inserted, skipped, contradicted = read_states(
             parsed, refused, observed_range, self.format_name
         )
-        variant_positions, unclear = _beside_calls(variant_positions, unclear)
-
-        def is_listed(position: int) -> bool:
-            found = variant_positions.get(position)
-            if found is not None:
-                return found.major_allele != found.ref_allele or bool(found.other_states)
-            return position in unclear or position in unreadable
-
+        lower = convention.unclear.keys()
+        variant_positions, unclear = _beside_calls(variant_positions, unclear, lower)
+        is_listed = _listed_positions(variant_positions, unclear, unreadable)
         _add_insertions(profile, by_stored_anchor(inserted, is_listed))
         if observed_range is None:
             profile.input_warnings.append(NO_RANGE_WARNING)
@@ -576,10 +581,8 @@ class HSDAdapter(InputAdapter):
         for position in unreadable - variant_positions.keys():
             profile.mark_unobserved(position)
         _keep_placements(profile, unclear)
-        if contradicted:
-            _record_two_tokens(profile, variant_positions, contradicted)
-        if skipped:
-            _record_skipped(profile, skipped, refused)
+        _record_two_tokens(profile, variant_positions, contradicted)
+        _record_skipped(profile, skipped, refused)
         return profile
 
     def _parse_hsd(self, file_path: str) -> dict[str, dict]:
@@ -651,12 +654,28 @@ def _line_data(parts: list[str]) -> dict:
     }
 
 
+def _listed_positions(
+    variants: dict[int, AlleleObservation], unclear: dict[int, str], unreadable: AbstractSet[int]
+) -> Callable[[int], bool]:
+    """Whether a position is one the line lists as not the rCRS base: a variant, two
+    tokens, an unclear token or one that cannot be read. An insertion is not moved past
+    one (``by_stored_anchor``)."""
+
+    def is_listed(position: int) -> bool:
+        found = variants.get(position)
+        if found is not None:
+            return found.major_allele != found.ref_allele or bool(found.other_states)
+        return position in unclear or position in unreadable
+
+    return is_listed
+
+
 def _record_two_tokens(
     profile: AlleleProfile, variants: dict[int, AlleleObservation], contradicted: frozenset[int]
 ) -> None:
     """HSD_TWO_BASES on ``profile`` and, for its note, the tokens of each ``contradicted``
     position that is still read (one said unclear too is a mixed site, not two tokens)."""
-    twice = sorted(contradicted & variants.keys())
+    twice = sorted(contradicted & variants.keys()) if contradicted else ()
     if twice:
         profile.input_warnings.append(TWO_BASES)
         profile.metadata[TWO_TOKENS_KEY] = tuple(tokens_of(variants[p]) for p in twice)
@@ -664,7 +683,9 @@ def _record_two_tokens(
 
 def _record_skipped(profile: AlleleProfile, skipped: list[str], refused: dict[str, str]) -> None:
     """HSD_SKIPPED_POLYS on ``profile`` and, for its note, the tokens skipped and why each
-    ``refused`` one was."""
+    ``refused`` one was; nothing if none was skipped."""
+    if not skipped:
+        return
     profile.input_warnings.append(SKIPPED_WARNING)
     profile.metadata[SKIPPED_POLYS_KEY] = tuple(skipped)
     if refused:

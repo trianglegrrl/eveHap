@@ -336,7 +336,6 @@ def test_a_lower_case_transversion_is_firm(rows: dict[str, Any]) -> None:
     assert rows["transversion"]["haplogroup"] == "H1am"
 
 
-@pytest.mark.xfail(strict=True, reason="TASKS.md B23 gap 3")
 def test_a_lower_case_transversion_carries_a_warning(rows: dict[str, Any]) -> None:
     """R-284: "with a warning naming both readings"; never silent."""
     assert rows["transversion"]["warnings"] == [LOWER_CASE]
@@ -355,21 +354,22 @@ def said_of_a_transversion(tmp_path_factory: pytest.TempPathFactory) -> str:
     return result.output
 
 
-@pytest.mark.xfail(strict=True, reason="TASKS.md B23 gap 3")
 def test_the_text_on_a_lower_case_transversion_names_the_firm_reading(
     said_of_a_transversion: str,
 ) -> None:
     """R-284: "a warning naming both readings". The code alone names neither; the text
     names the reading taken, PhyloTree's firm `4763A`."""
-    assert "4763A" in said_of_a_transversion
+    firm = (
+        "a lower-case transversion is read as the firm base PhyloTree writes so (as 4763a is 4763A)"
+    )
+    assert firm in said_of_a_transversion
 
 
-@pytest.mark.xfail(strict=True, reason="TASKS.md B23 gap 3")
 def test_the_text_on_a_lower_case_transversion_names_empops_reading(
     said_of_a_transversion: str,
 ) -> None:
     """The other reading: EMPOP's mixture of the base with a deletion."""
-    assert "EMPOP" in said_of_a_transversion
+    assert ", where EMPOP means a mixture with a deletion." in said_of_a_transversion
 
 
 # --- an insertion beside a listed substitution (TASKS.md B23 gap 10)

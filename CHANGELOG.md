@@ -214,6 +214,17 @@ All notable changes to eveHap are written here. The format follows
     last base won in silence and a deletion won over a base, so H's motif with `152C 152T`
     was `H` and with `152T 152C` was `H+152`. 2 of the 130 rows write such a pair (`16183C
     16183d`): their `warnings` gain `HSD_TWO_BASES` and no other field changes.
+  - A lower-case base is read by one rule (TASKS.md B23, R-284), with the new warning
+    `HSD_LOWER_CASE` and a sentence on stderr once for the file: the rCRS base (`249a`,
+    `c299`), a transition from it (`152c`, `3010a`) or an inserted base (`5752.1a`) in
+    lower case is unclear and not scored, since ISFG and EMPOP write a mixture with a
+    deletion so; a lower-case transversion (`4763a`) is the firm base, as PhyloTree
+    writes it. Every lower-case base was read as firm in silence, so H's motif with `152c`
+    was `H+152`; `c299` was skipped as unreadable. A firm token beside an unclear one
+    (`152C 152c`) leaves the position unclear. No row of the five sets has a lower-case
+    base.
+  - Two IUPAC codes at one position join their bases (`247R 247Y`: any base), in either
+    order. The last code won.
 
 - **The row of a FASTA record that holds a letter whose upper case is longer than the
   letter changes** (the sharp s and 101 other characters; TASKS.md B22, under "Fixed"). It
