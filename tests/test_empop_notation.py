@@ -307,6 +307,19 @@ def test_two_bases_at_one_position_carry_a_warning(written: str, rows: dict[str,
     assert rows[f"two bases: {written}"]["warnings"] == [TWO_BASES]
 
 
+#: The token Haplogrep 3.3.2 lists as a private mutation beside the scored `152C`. The rCRS
+#: base `152T` is left out: whether eveHap lists a reference base is for the fix's design
+OTHER_TOKEN = {"152C 152A": "152A", "152A 152C": "152A", "152C 152d": "152d", "152d 152C": "152d"}
+#: Today the last base wins, so `152A 152C` loses its `152A`
+OTHER_LOST_TODAY = {"152A 152C"}
+
+
+@pytest.mark.parametrize("written", [_two(w, w in OTHER_LOST_TODAY) for w in OTHER_TOKEN])
+def test_two_tokens_at_one_position_list_the_other(written: str, rows: dict[str, Any]) -> None:
+    """ "Keep both": the token the tree does not know stays in the sample, left over."""
+    assert OTHER_TOKEN[written] in rows[f"two bases: {written}"]["extra_mutations"]
+
+
 def test_a_capital_d_is_a_deletion(rows: dict[str, Any]) -> None:
     """R-285: `249D` is a deletion, as `249d` is. H2a5b1 is H2a5b with `249d` and nothing
     else; read as IUPAC's A, G or T, or as the rCRS base, the sample is `H2a5b`."""
