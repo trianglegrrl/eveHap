@@ -257,8 +257,11 @@ FORMS = [
 class Unclear:
     """``written`` on the motif of ``node`` says that ``position`` is not one known base, so
     the sample is ``node`` and no more: ``firm``, the variant of the branch of ``child``, is
-    not the sample's. ``alleles`` is the mixed site to report ("": none, as for N; None: not
-    decided, not asserted); ``warnings`` the row's."""
+    not the sample's. ``alleles`` is the mixed site to report ("": none, as for N; None:
+    the decision names none, so none is asserted); ``warnings`` the row's. ``unknown`` is
+    the number of positions the token leaves not covered: none for an inserted base, whose
+    anchor stays observed (`evehap/core/profile.py`, "The anchors' own bases stay observed";
+    `5752.1N` gives 0.99994 today)."""
 
     node: str
     written: str
@@ -269,6 +272,7 @@ class Unclear:
     warnings: tuple[str, ...]
     source: str
     gap: str = ""
+    unknown: int = 1
 
     @property
     def id(self) -> str:
@@ -293,6 +297,7 @@ UNCLEAR = [
         (LOWER_CASE,),
         "R-284: an insertion",
         "gap 3",
+        unknown=0,
     ),
     Unclear(
         "H2a5b", "249a", 249, "249d", "H2a5b1", None, (LOWER_CASE,), "R-284: the rCRS base", "gap 3"
@@ -549,7 +554,7 @@ TODAY: dict[str, str] = {
     "H:523- 524-": "warnings",
     "H:3010a": "call firm covered warnings",
     "H:152c": "call firm covered warnings",
-    "H40:5752.1a": "call firm covered warnings",
+    "H40:5752.1a": "call firm warnings",
     "H2a5b:249a": "covered warnings",
     "H:A3010A": "warnings covered",
     "H:A3010G": "warnings extra covered",

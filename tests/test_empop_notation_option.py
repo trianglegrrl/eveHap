@@ -29,7 +29,7 @@ import pytest
 from click.testing import CliRunner
 
 from evehap.cli import main
-from tests.empop_notation_forms import COVERED, GENOME, WHOLE, motif, spelled
+from tests.empop_notation_forms import COVERED, GENOME, TWO_BASES, WHOLE, motif, spelled
 from tests.truth.writers import write_fasta
 
 NOT_BUILT = pytest.mark.xfail(strict=True, reason="TASKS.md B23 step 10: --notation is not built")
@@ -40,7 +40,9 @@ MODES = ("phylotree", "empop")
 class Token:
     """``written`` on the motif of ``node``. ``firm`` is the token read as one known state
     and ``firm_node`` the node of the motif with it; ``phylotree`` is Haplogrep 3.3.2's call
-    of the line and ``phylotree_unknown`` the positions that reading leaves uncovered."""
+    of the line and ``phylotree_unknown`` the positions that reading leaves uncovered.
+    ``empop_unknown`` is the positions EMPOP's reading leaves uncovered: one, but none for
+    an inserted base, whose anchor stays observed."""
 
     node: str
     written: str
@@ -48,6 +50,7 @@ class Token:
     firm_node: str
     phylotree: str
     phylotree_unknown: int = 0
+    empop_unknown: int = 1
 
     @property
     def id(self) -> str:
@@ -61,12 +64,18 @@ TOKENS = [
     Token("H", "3010a", "3010A", "H1", "H1"),
     Token("H", "152c", "152C", "H+152", "H+152"),
     # a lower-case inserted base: H40a is H40 with 5752.1A
-    Token("H40", "5752.1a", "5752.1A", "H40a", "H40a"),
+    # the insertion is unknown; its anchor stays observed, as for `5752.1N` today
+    Token("H40", "5752.1a", "5752.1A", "H40a", "H40a", empop_unknown=0),
     # the rCRS base in lower case: Haplogrep reads the base (H2a5b, 249 covered)
     Token("H2a5b", "249a", "", "H2a5b", "H2a5b"),
     # `D` and `d`: H2a5b1 is H2a5b with 249d
     Token("H2a5b", "249D", "249d", "H2a5b1", "H2a5b1"),
     Token("H2a5b", "249d", "249d", "H2a5b1", "H2a5b1"),
+    # R-293: a base and a deletion at one position. Kept both by default and under
+    # `phylotree` (Haplogrep 3.3.2: `H+152` in either order); under `empop` the pair is the
+    # mixture it spells, unclear and unscored, as `152c` is
+    Token("H", "152C 152d", "152C", "H+152", "H+152"),
+    Token("H", "152d 152C", "152C", "H+152", "H+152"),
 ]
 BY_ID = {token.id: token for token in TOKENS}
 
@@ -138,11 +147,23 @@ def test_phylotree_notation_covers_the_position(token_id: str, by_mode: dict[str
     assert by_mode["phylotree"][token_id]["coverage_fraction"] == covered
 
 
+#: The lines with two tokens at one position: a contradiction in either convention
+PAIRS = [token.id for token in TOKENS if " " in token.written]
+
+
 @NOT_BUILT
-@pytest.mark.parametrize("token_id", TOKEN_IDS)
+@pytest.mark.parametrize("token_id", [t for t in TOKEN_IDS if t not in PAIRS])
 def test_phylotree_notation_gives_no_warning(token_id: str, by_mode: dict[str, Any]) -> None:
     """R-292: "no convention warning"."""
     assert by_mode["phylotree"][token_id]["warnings"] == []
+
+
+@NOT_BUILT
+@pytest.mark.parametrize("token_id", PAIRS)
+def test_phylotree_notation_warns_of_two_tokens(token_id: str, by_mode: dict[str, Any]) -> None:
+    """R-293: kept both "by default and under `--notation phylotree`", with the warning of
+    two bases at one position; the pair is not a matter of convention there."""
+    assert by_mode["phylotree"][token_id]["warnings"] == [TWO_BASES]
 
 
 @NOT_BUILT
@@ -154,7 +175,7 @@ def test_empop_notation_leaves_the_sample_its_node(token_id: str, by_mode: dict[
 @NOT_BUILT
 @pytest.mark.parametrize("token_id", TOKEN_IDS)
 def test_empop_notation_does_not_cover_the_position(token_id: str, by_mode: dict[str, Any]) -> None:
-    covered = round((COVERED - 1) / GENOME, 5)
+    covered = round((COVERED - BY_ID[token_id].empop_unknown) / GENOME, 5)
     assert by_mode["empop"][token_id]["coverage_fraction"] == covered
 
 

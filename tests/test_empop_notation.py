@@ -230,7 +230,7 @@ def test_an_unclear_base_reports_the_bases_of_its_code(
 
 @pytest.mark.parametrize("unclear", _cases(UNCLEAR, "covered"))
 def test_an_unclear_base_is_not_a_covered_position(unclear: Unclear, rows: dict[str, Any]) -> None:
-    covered = round((COVERED - 1) / GENOME, 5)
+    covered = round((COVERED - unclear.unknown) / GENOME, 5)
     assert rows[unclear.id]["coverage_fraction"] == covered, unclear.source
 
 
@@ -279,12 +279,14 @@ def test_an_unreadable_form_is_not_a_covered_position(
 
 # --- readings the owner decided on 1 Jan 2027 (TASKS.md B23, R-284 to R-286)
 
-#: Two tokens at one position, the variant and the rCRS base, in both orders. Haplogrep
-#: 3.3.2 (tree phylotree-fu-rcrs@1.3, run 2027-01-01) calls H's motif with either `H+152`
-#: and lists `152T` as a private mutation; H+152 is H with `152C` and nothing else
-TWO_AT_152 = ("152C 152T", "152T 152C")
-#: The order whose call is wrong today: the last token wins
-CALL_WRONG_TODAY = {"152C 152T"}
+#: Two tokens at position 152, in both orders: the tree's variant `152C` beside the rCRS
+#: base (`152T`), beside another base (`152A`) and beside a deletion (`152d`, R-293).
+#: Haplogrep 3.3.2 (tree phylotree-fu-rcrs@1.3, run 2027-01-01, `/tmp/empop-notation/two/`)
+#: calls H's motif with each of the six `H+152` and lists the other token as a private
+#: mutation; H+152 is H with `152C` and nothing else
+TWO_AT_152 = ("152C 152T", "152T 152C", "152C 152A", "152A 152C", "152C 152d", "152d 152C")
+#: The lines whose call is wrong today: the last base wins, and a deletion wins over a base
+CALL_WRONG_TODAY = {"152C 152T", "152C 152A", "152C 152d", "152d 152C"}
 
 
 def _two(written: str, fails_today: bool) -> Any:
@@ -294,8 +296,9 @@ def _two(written: str, fails_today: bool) -> Any:
 
 @pytest.mark.parametrize("written", [_two(w, w in CALL_WRONG_TODAY) for w in TWO_AT_152])
 def test_two_bases_at_one_position_keep_the_variant(written: str, rows: dict[str, Any]) -> None:
-    """R-286, "Keep both, as Haplogrep 3": the variant is scored in either order. Today the
-    last token wins, so `152C 152T` is `H`."""
+    """R-286, "Keep both, as Haplogrep 3", and R-293, "yes, keep both", for a base and a
+    deletion: the tree's variant is scored in either order. Today the last base wins and a
+    deletion wins over a base, so four of the six lines are `H`."""
     assert rows[f"two bases: {written}"]["haplogroup"] == "H+152"
 
 
@@ -327,6 +330,82 @@ def test_a_lower_case_transversion_is_firm(rows: dict[str, Any]) -> None:
 def test_a_lower_case_transversion_carries_a_warning(rows: dict[str, Any]) -> None:
     """R-284: "with a warning naming both readings"; never silent."""
     assert rows["transversion"]["warnings"] == [LOWER_CASE]
+
+
+@pytest.fixture(scope="module")
+def said_of_a_transversion(tmp_path_factory: pytest.TempPathFactory) -> str:
+    """What the CLI says, without ``-q``, of H1's motif with `4763a`."""
+    directory = tmp_path_factory.mktemp("empop_said")
+    hsd = directory / "one.hsd"
+    hsd.write_text(f"s\t{WHOLE}\t?\t{motif('H1')} 4763a\n", encoding="utf-8")
+    result = CliRunner().invoke(
+        main, ["classify", str(hsd), "--json-output", str(directory / "one.json")]
+    )
+    assert result.exit_code == 0, result.output
+    return result.output
+
+
+@pytest.mark.xfail(strict=True, reason="TASKS.md B23 gap 3")
+def test_the_text_on_a_lower_case_transversion_names_the_firm_reading(
+    said_of_a_transversion: str,
+) -> None:
+    """R-284: "a warning naming both readings". The code alone names neither; the text
+    names the reading taken, PhyloTree's firm `4763A`."""
+    assert "4763A" in said_of_a_transversion
+
+
+@pytest.mark.xfail(strict=True, reason="TASKS.md B23 gap 3")
+def test_the_text_on_a_lower_case_transversion_names_empops_reading(
+    said_of_a_transversion: str,
+) -> None:
+    """The other reading: EMPOP's mixture of the base with a deletion."""
+    assert "EMPOP" in said_of_a_transversion
+
+
+# --- an insertion beside a listed substitution (TASKS.md B23 gap 10)
+
+#: A line whose insertion sits 5' of a substitution it lists. The reader moves the insertion
+#: 3' along the rCRS and past the substitution (`add_insertion` in `evehap/core/profile.py`,
+#: `_by_stored_anchor` in `evehap/adapters/hsd.py`), which stores another sequence.
+#: Haplogrep 3.3.2, run 2027-01-01, keeps each insertion where it is written
+BESIDE = {
+    # H40a is H40 with `5752.1A`; this sample has no run of A to 5752 (`5750G`): H40
+    "H40": "5748.1A 5750G",
+    # Bandelt 2008 Table 1 prints `16189C 16191.1C 16192T`; `16193.1C` is another sequence
+    "X2b+226+16192": "16191.1C",
+}
+
+
+@pytest.fixture(scope="module")
+def beside_rows(tmp_path_factory: pytest.TempPathFactory) -> dict[str, dict[str, Any]]:
+    lines = {node: f"{motif(node)} {tokens}" for node, tokens in BESIDE.items()}
+    return _run_lines(tmp_path_factory.mktemp("empop_beside"), lines)
+
+
+@pytest.mark.parametrize("node", BESIDE)
+def test_an_insertion_moved_past_a_substitution_is_another_sequence(node: str) -> None:
+    """The check on the table: the line as written, and as the reader stores it today (the
+    insertion at the 3' end of the rCRS's run), are different bases."""
+    written = f"{motif(node)} {BESIDE[node]}"
+    moved = {"H40": "5752.1A 5750G", "X2b+226+16192": "16193.1C"}[node]
+    stored = f"{motif(node)} {moved}"
+    assert spelled(written) != spelled(stored)
+
+
+@pytest.mark.xfail(strict=True, reason="TASKS.md B23 gap 10")
+def test_an_insertion_beside_a_substitution_does_not_make_the_child(
+    beside_rows: dict[str, Any],
+) -> None:
+    """Today `H40a`: the insertion is stored at 5752, where H40a's is."""
+    assert beside_rows["H40"]["haplogroup"] == "H40"
+
+
+@pytest.mark.xfail(strict=True, reason="TASKS.md B23 gap 10")
+def test_an_insertion_beside_a_substitution_is_listed_where_written(
+    beside_rows: dict[str, Any],
+) -> None:
+    """Today the list is empty and the row says `HOTSPOT_VARIANT`: stored as `16193.1C`."""
+    assert "16191.1C" in beside_rows["X2b+226+16192"]["extra_mutations"]
 
 
 # --- the layout of the line, the range
@@ -459,6 +538,12 @@ IN_THE_REFERENCE = (
     "16024-16365 73-340",
     "16024-16365;73-340",
 ]
+
+
+def test_the_reference_says_the_output_is_not_an_empop_profile() -> None:
+    """R-287: "Keep; export after the fix": the documents say so, not each row."""
+    reference = (SKILL / "empop-notation.md").read_text(encoding="utf-8")
+    assert "eveHap's output is not an EMPOP profile" in reference
 
 
 def test_the_skill_links_the_notation_reference() -> None:
