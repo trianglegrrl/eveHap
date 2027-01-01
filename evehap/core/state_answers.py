@@ -12,6 +12,10 @@ Every answer is the one ``AlleleProfile.called_allele`` and ``AlleleProfile.has_
 give, state by state (``KulczynskiScorer._carries_state``, which the back-off still asks
 for a state at a time), and every sum adds the weights in the informative states' order,
 one addition at a time (TASKS.md G13).
+
+A profile that is mostly its reader's shared observations of the rCRS is read where it is
+not (``evehap.core.shared_observations``, TASKS.md R20): its answers start as the table's
+own for the rCRS and only the positions where it differs are written.
 """
 
 from collections.abc import Iterable, Iterator, Mapping, Sequence
@@ -23,6 +27,7 @@ from operator import add, is_not
 from evehap.core.polys import Insertion
 from evehap.core.profile import AlleleObservation, AlleleProfile
 from evehap.core.roots import rcrs_sequence
+from evehap.core.shared_observations import BASES, Apart
 
 #: An informative state: position, state key, and the insertion the key names or None
 InformativeState = tuple[int, str, Insertion | None]
@@ -47,6 +52,10 @@ class StateTable:
             reference does not reach the position, and for an insertion state
         assumed_shows: Whether such a position is then in its rCRS state; False where
             ``assumed`` is None
+        rcrs_read: Whether ``assumed`` and ``assumed_shows`` are also the answers of a
+            profile that observes the rCRS's own base at every position that has one and
+            nothing else (a reader's shared observations): the reference is the rCRS and
+            no base or deletion state is at a position where the rCRS has no base (3107)
     """
 
     size: int
@@ -57,6 +66,7 @@ class StateTable:
     insertions: tuple[tuple[int, int, Insertion], ...]
     assumed: tuple[bool | None, ...]
     assumed_shows: tuple[bool, ...]
+    rcrs_read: bool = False
 
 
 @dataclass(frozen=True)
@@ -116,14 +126,22 @@ def state_table(states: Sequence[InformativeState], reference: str | None) -> St
         insertions=tuple(insertions),
         assumed=tuple(assumed),
         assumed_shows=tuple(shows),
+        rcrs_read=reference == rcrs
+        and all(pos <= len(rcrs) and rcrs[pos - 1] in BASES for pos in sites),
     )
 
 
-def state_answers(table: StateTable, profile: AlleleProfile, uses_reference: bool) -> StateAnswers:
+def state_answers(
+    table: StateTable, profile: AlleleProfile, uses_reference: bool, apart: Apart | None = None
+) -> StateAnswers:
     """``profile``'s answers for every state of ``table``. ``uses_reference``: whether a
     position the profile does not list is read as the table's reference
-    (``KulczynskiScorer._uses_reference``)."""
-    if uses_reference:
+    (``KulczynskiScorer._uses_reference``). ``apart``: where the profile, as it is now, is
+    not its reader's shared observations (``shared_observations.differences``), if the
+    caller has it; the answers are the same with or without."""
+    if apart is not None and table.rcrs_read and not uses_reference:
+        carried, shows = _read_apart(table, profile.observations, apart)
+    elif uses_reference:
         carried = list(table.assumed)
         shows = list(table.assumed_shows)
         # A position marked unobserved is not read as the reference; an observation
@@ -132,16 +150,36 @@ def state_answers(table: StateTable, profile: AlleleProfile, uses_reference: boo
             for place, _ in table.sites[pos]:
                 carried[place] = None
                 shows[place] = False
+        _read_observations(table.sites, profile.observations, carried, shows)
     else:
         carried = [None] * table.size
         shows = [False] * table.size
-    _read_observations(table.sites, profile.observations, carried, shows)
+        _read_observations(table.sites, profile.observations, carried, shows)
     if profile.observes_insertions:
         for place, pos, insertion in table.insertions:
             has = profile.has_insertion(insertion.position, insertion.index, insertion.bases)
             carried[place] = has
             shows[place] = has is not None and profile.inserted_bases(pos) == ""
     return StateAnswers(carried, shows)
+
+
+def _read_apart(
+    table: StateTable, observations: Mapping[int, AlleleObservation], apart: Apart
+) -> tuple[list[bool | None], list[bool]]:
+    """The answers of a profile that is the shared observations of the rCRS but at the
+    positions of ``apart``: the table's own answers for the rCRS (``StateTable.rcrs_read``),
+    with no answer at each position the profile lacks and its own observation read at
+    each position where it has one."""
+    carried = list(table.assumed)
+    shows = list(table.assumed_shows)
+    sites = table.sites
+    for pos in apart.absent:
+        for place, _ in sites.get(pos, ()):
+            carried[place] = None
+            shows[place] = False
+    own = {pos: observations[pos] for pos in apart.own}
+    _read_observations(sites, own, carried, shows)
+    return carried, shows
 
 
 def _read_observations(

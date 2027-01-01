@@ -15,6 +15,7 @@ from evehap.core.classifier import Classifier
 from evehap.core.profile import AlleleProfile
 from evehap.core.roots import rcrs_sequence
 from evehap.core.scorer import KulczynskiScorer
+from evehap.core.shared_observations import Apart
 from tests.test_scoring_once import SAMPLES, Sample, _profile, _scorer, _tree
 
 IDS = [sample[0] for sample in SAMPLES]
@@ -171,9 +172,9 @@ def test_the_answers_are_worked_out_once_a_sample(monkeypatch: pytest.MonkeyPatc
     made = []
     state_answers = KulczynskiScorer.state_answers
 
-    def counting(self: KulczynskiScorer, sample: AlleleProfile) -> object:
+    def counting(self: KulczynskiScorer, sample: AlleleProfile, *apart: Apart | None) -> object:
         made.append(sample.sample_id)
-        return state_answers(self, sample)
+        return state_answers(self, sample, *apart)
 
     monkeypatch.setattr(KulczynskiScorer, "state_answers", counting)
     classifier.classify(profile)

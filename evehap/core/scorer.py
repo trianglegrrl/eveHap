@@ -17,6 +17,7 @@ from evehap.core.phylotree import PhyloNode, Phylotree
 from evehap.core.polys import DELETED, Insertion, state_of
 from evehap.core.profile import AlleleProfile
 from evehap.core.ranking import Ranking
+from evehap.core.shared_observations import Apart
 from evehap.core.state_answers import (
     InformativeState,
     SampleAnswers,
@@ -398,12 +399,14 @@ class KulczynskiScorer:
         """Whether the profile carries a state; None if it does not show the position."""
         return self._carries(profile, pos, key, self._uses_reference(profile))
 
-    def state_answers(self, profile: AlleleProfile) -> StateAnswers:
+    def state_answers(self, profile: AlleleProfile, apart: Apart | None = None) -> StateAnswers:
         """The profile's answers for every informative state, in ``_ordered_informative``'s
         order, from one pass (``evehap.core.state_answers``, TASKS.md R15). They depend on
         the tree and the reference, not on the weights: the answers of a scorer and of its
-        ``unweighted`` twin are the same."""
-        return state_answers(self._states(), profile, self._uses_reference(profile))
+        ``unweighted`` twin are the same. ``apart`` is where the profile is not its
+        reader's shared observations (``profile_facts.apart_of``) if the caller has it:
+        the answers are then read from those positions alone (R20)."""
+        return state_answers(self._states(), profile, self._uses_reference(profile), apart)
 
     def _states(self) -> StateTable:
         """What the informative states say whatever the sample; built once."""
@@ -633,15 +636,19 @@ class KulczynskiScorer:
         return max(0.0, min(1.0, 0.5 * (haplogroup_weight + sample_weight))), evaluated
 
     def sample_answers(
-        self, profile: AlleleProfile, variants: Sequence[tuple[int, str, str]] | None = None
+        self,
+        profile: AlleleProfile,
+        variants: Sequence[tuple[int, str, str]] | None = None,
+        apart: Apart | None = None,
     ) -> SampleAnswers:
         """The sample as this scorer reads it: its answers for every informative state, in
         ``_ordered_informative``'s order (``state_answers``), each state's weight in the
         sample, and the sample's whole weight. ``variants`` is ``profile.get_variants()``
-        if the caller has it."""
+        and ``apart`` is ``profile_facts.apart_of(profile, facts)`` if the caller has
+        them."""
         sample_variants, weight_sample_all = self.precompute_sample_info(profile, variants)
         in_sample = sample_weights(self._states(), sample_variants)
-        return SampleAnswers(self.state_answers(profile), in_sample, weight_sample_all)
+        return SampleAnswers(self.state_answers(profile, apart), in_sample, weight_sample_all)
 
     def _all_node_scores(
         self, profile: AlleleProfile, answers: SampleAnswers | None = None

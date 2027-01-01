@@ -41,6 +41,7 @@ from evehap.core.letter_case import upper_case
 from evehap.core.polys import DELETED
 from evehap.core.profile import AlleleObservation, AlleleProfile
 from evehap.core.roots import rcrs_sequence
+from evehap.core.shared_observations import register
 from evehap.output.result import AMBIGUOUS_BASE
 
 #: A column that differs from the reference: the 1-based position, the reference's base
@@ -94,6 +95,8 @@ def _shared(source: str) -> _Shared:
             pairs.append((position, obs))
     before.append(len(pairs))
     observations = dict(pairs)
+    # classifying reads a profile only where it is not these (TASKS.md R20)
+    register(source, observations)
     slotted = {position: observations.get(position) for position in range(1, len(before))}
     slots = frozenset(slotted.keys() - observations.keys())
     return _Shared(observations, tuple(pairs), tuple(before), slotted, slots)
