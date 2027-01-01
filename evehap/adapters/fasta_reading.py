@@ -5,8 +5,8 @@ file or one compressed with gzip or bgzip (TASKS.md H8).
 import gzip
 import shlex
 import zlib
-from collections.abc import Iterator
-from typing import NamedTuple, TextIO
+from collections.abc import Callable, Iterator
+from typing import NamedTuple, TextIO, TypeVar
 
 from evehap.adapters.vcf_text import GZIP_MAGIC
 from evehap.core.profile import MTDNA_LENGTH
@@ -29,6 +29,8 @@ GZIP_ERRORS = (EOFError, zlib.error, gzip.BadGzipFile)
 #: UTF-8, without the byte order mark some editors start a file with
 TEXT_ENCODING = "utf-8-sig"
 
+_Item = TypeVar("_Item")
+
 
 class FastaRecord(NamedTuple):
     """One record of a FASTA file: its id, its sequence, and why it cannot be read (the
@@ -50,12 +52,30 @@ def _records(file_path: str) -> Iterator[FastaRecord]:
         InputError: If compressed data is truncated or damaged, or at a record past
             MAX_FILE_RECORDS (TASKS.md B20)
     """
+    return _each(file_path, _handle_records)
+
+
+def scan(file_path: str) -> Iterator[tuple[str, int]]:
+    """The id of each record of a FASTA file and the length of its sequence, in order:
+    what ``_records`` gives as ``(record.id, len(record.sequence))``, without building a
+    sequence or looking for a byte that is not text (TASKS.md R19). A record over
+    MAX_RECORD_BASES has no sequence when it is read, so its length here is 0.
+
+    Raises:
+        InputError: As ``_records``
+    """
+    return _each(file_path, _handle_lengths)
+
+
+def _each(file_path: str, read: Callable[[TextIO], Iterator[_Item]]) -> Iterator[_Item]:
+    """What ``read`` gives from the open file, with the refusals every pass over a FASTA
+    has: damaged gzip data, and a record past MAX_FILE_RECORDS."""
     with _open_text(file_path) as handle:
         try:
-            for count, record in enumerate(_handle_records(handle), start=1):
+            for count, item in enumerate(read(handle), start=1):
                 if count > MAX_FILE_RECORDS:
                     raise InputError(_too_many(file_path))
-                yield record
+                yield item
         except GZIP_ERRORS as error:
             raise InputError(_bad_gzip(file_path, error)) from error
 
@@ -123,6 +143,26 @@ def _handle_records(handle: TextIO) -> Iterator[FastaRecord]:
             record = record._replace(error=f"line {number}: {_undecoded(piece)}")
     if record is not None:
         yield record._replace(sequence="".join(parts))
+
+
+def _handle_lengths(handle: TextIO) -> Iterator[tuple[str, int]]:
+    """The ids and lengths of ``scan`` from an open text handle: ``_handle_records``
+    without its sequences. The length is counted as that builds it, the characters of
+    each piece that are not white space, and no further once it is past
+    MAX_RECORD_BASES."""
+    name: str | None = None
+    length = 0
+    for _, line_start, piece in _pieces(handle):
+        if line_start and piece.lstrip().startswith(">"):
+            if name is not None:
+                yield name, length if length <= MAX_RECORD_BASES else 0
+            header = piece.strip()[1:].split()
+            name = _readable(header[0]) if header else "unknown"
+            length = 0
+        elif name is not None and length <= MAX_RECORD_BASES:
+            length += sum(map(len, piece.split()))
+    if name is not None:
+        yield name, length if length <= MAX_RECORD_BASES else 0
 
 
 def _pieces(handle: TextIO) -> Iterator[tuple[int, bool, str]]:

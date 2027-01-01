@@ -123,7 +123,7 @@ FASTA_TRIGGERS = [
         None,
         "ends early",
         "gzip -t",
-        sites=("adapters/fasta_reading.py:_records", "cli.py:_write_results"),
+        sites=("adapters/fasta_reading.py:_each", "cli.py:_write_results"),
     ),
     Trigger(
         "fasta-sample-not-found",
