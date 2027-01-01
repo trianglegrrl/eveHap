@@ -2405,8 +2405,10 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
         the page and the tests that hold each are in `docs/design/hsd-notation.md`, "The
         guidance in the output". Design:
         - **One page.** `docs/notation.md`, linked as
-          `https://github.com/trianglegrrl/eveHap/blob/main/docs/notation.md`, a stable URL on
-          the default branch. It becomes the one source. The skill's
+          `https://github.com/trianglegrrl/eveHap/blob/vVERSION/docs/notation.md`, the page
+          of the tagged version that prints the link, built from the package's version, so a
+          release candidate's link resolves as soon as its tag exists (the lead, from the
+          review; a link to `main` is dead until the merge). It becomes the one source. The skill's
           `evehap/skill/empop-notation.md` must be in the package (the skill is read offline),
           so it is generated from the page by a script, and a test fails when the two differ,
           as `THIRDPARTY-LICENSES` is kept: two files, one text, no drift.
@@ -2426,11 +2428,30 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
           fails for a text with no claim.
         - **Stable output.** The codes are in every row that earns them; the TSV header and
           the JSON keys do not change.
-    The design of steps 4, 5, 10 and 12 and of the warnings of R-284 to R-286, written before
-    any package code and not yet reviewed, is `docs/design/hsd-notation.md` (2027-01-01): how
-    two tokens are held, the fit with R20, R22 and R28, the texts, the calls that move (0 of
-    2,534 on the 1000 Genomes HSD file), the speed, the guidance sentences, the order of commits and
-    eleven questions for the owner.
+    The design of steps 1 to 5 and 9 to 12, written before any package code, is
+    `docs/design/hsd-notation.md` (2027-01-01): how two tokens are held, the fit with R20,
+    R22 and R28, the texts, the calls that move (0 of 2,534 on the 1000 Genomes HSD file),
+    the speed, the guidance sentences and the order of commits. Its first draft (78f0081)
+    was reviewed and the review challenged (1 finding held, 4 corrected, 0 wrong, 0 not
+    required, 1 added); draft 2 makes the challenge's 16 changes and is what is built:
+    - The other states of a position written twice are held on the observation
+      (`AlleleObservation`), not on the profile, and a deletion run that touches such a
+      position is not moved. Keeping both as a set the tree scores was confirmed: 9,854
+      pairs at one position, none dependent on order, none scored above both tokens.
+    - A firm token beside an unclear one leaves the position unclear, with the alleles of
+      the unclear tokens joined. Lower-case codes (`152r`) include the deletion under
+      `--notation empop`. A `d` range under `empop` is refused aloud.
+    - The sentence for two tokens names the sample and its tokens; the sentence for an
+      indel stored elsewhere is left to the alignment task.
+    - None of the design's eleven questions went to the owner: the lead's decisions from
+      the review, with what settles each, are in the design ("Decisions from the review").
+      They are not the owner's words.
+    - _Told to the owner by the lead, 2027-01-01; she may reverse each:_ two different
+      inserted bases at one place (`5752.1A 5752.1C`) are refused aloud, since Haplogrep
+      3.3.2 crashes on the file and there is no call of its to match; `152C 152T` scores
+      `152C` and the warning names `152T`, which is not listed as a mutation (the rCRS
+      base is no difference); `--notation empop` ships only together with B21's spellings
+      (`249-`, `-315.1C`, `T152`), so steps 1, 2 and 4 are part of this build.
     12. **Gap 10: an insertion beside a listed substitution is stored as another sequence.**
         The HSD reader moves an insertion 3' along the rCRS, not along the sample, and so
         past a substitution the line lists: `16191.1C 16192T` (Bandelt 2008 Table 1; SWGDAM
