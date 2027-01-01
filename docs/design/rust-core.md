@@ -721,7 +721,10 @@ junction (`fasta_junction.junction`, 10 ms of its 31 ms) is left as it was.
 
 ### R14: the record's plan in Rust
 
-Design of 2026-12-31, on `20383b1` (after B22, R18, R19 and R21). Not built, not reviewed.
+Design of 2026-12-31, on `20383b1` (after B22, R18, R19 and R21). **Reviewed and challenged
+the same day; not built.** The lead's verdict: the same plan is first made with less work in
+plain Python (`TASKS.md` R25), and this design is the fallback. "Review record" has the
+tally, and R14 in `TASKS.md` what was found.
 It replaces "The boundary", "What stays in Python, on purpose", "The switch" and "The
 build, test first" below, which were drawn for a whole reader in Rust; those are kept as
 written. The aligner stays Biopython's (owner, R-255), and the walk and the profile stay
@@ -833,7 +836,8 @@ only, no Python in it) makes the plan of the 2,534 records in 1.9 s, or 3.9 s wi
 standard library's own hash; 0.75 to 1.5 ms a record. Its plans were held to the `fast`
 reader's, field for field and cut for cut: the 2,534 records, the golden 129 and 516
 generated records of 43 kinds (86 cut genomes, 55 rotated, 36 turned, 43 that Python must
-judge): 3,179 plans, 0 differ. It had one fault first, kept here because the build must not
+judge and that have no plan to compare): 3,136 plans, 0 differ (_corrected by the review:_
+3,179 as first written counted the 43). It had one fault first, kept here because the build must not
 repeat it: see "no anchor" below. Not in it: the byte a piece, the crossing, and a record
 with a letter outside ASCII.
 
@@ -1892,3 +1896,10 @@ review challenged. Tally of the four findings: 1 hold, 3 corrected, 0 wrong, 0 n
 required, 0 added; of the reviewer's two questions for the owner, 1 kept. What survived is
 "After the review: Python first" and the notes marked _Corrected 2026-12-31_. R13 as built
 has not itself been reviewed.
+
+"R14: the record's plan in Rust", 2026-12-31: reviewed by one adversarial reviewer and the
+review challenged. Tally: 0 hold, 3 corrected, 0 wrong, 2 not required, 2 added. The
+verdict taken: not built now; the plan is made with less work in Python first (R25), from
+the reviewer's prototype and the three facts about the rCRS it rests on, with the fault the
+challenge found in that prototype (a cut genome's anchors, starts 8285 to 8295) as a
+condition of the build. On the VM that night the FASTA was 83.02 s against 81.2 s.
