@@ -245,12 +245,14 @@ class AlleleProfile:
         for position in positions:
             self.mark_unobserved(position)
 
-    def add_insertion(self, anchor: int, bases: str) -> None:
+    def add_insertion(self, anchor: int, bases: str, placed: bool = False) -> None:
         """Record bases inserted after ``anchor`` (replaces any earlier record there).
 
         The insertion is stored at its 3'-most equivalent anchor in rCRS, where the
         tree's insertions are compared (``evehap.core.indels``): ``56.1T`` is kept as
-        ``60.1T``.
+        ``60.1T``. A reader that has ``placed`` it says so, and it is stored where given:
+        the HSD reader stops an insertion before a position its line lists, where the
+        sample is not the rCRS (TASKS.md B23 gap 10).
 
         Raises:
             ValueError: If the anchor is out of range or the bases are not A, C, G, T, N
@@ -260,7 +262,8 @@ class AlleleProfile:
             raise ValueError(f"Insertion anchor {anchor} out of range [1, {MTDNA_LENGTH}]")
         if not bases or not set(bases) <= INSERTED_BASES:
             raise ValueError(f"Inserted bases must be A, C, G, T or N, got {bases!r}")
-        anchor, bases = right_align_insertion(anchor, bases, rcrs_sequence())
+        if not placed:
+            anchor, bases = right_align_insertion(anchor, bases, rcrs_sequence())
         if anchor not in self.unknown_insertion_anchors:
             self.insertions[anchor] = bases
 

@@ -201,6 +201,11 @@ All notable changes to eveHap are written here. The format follows
     5752.1C`, `5752.1A 5752.1AA`, `309.1CC 309.2C`) are refused aloud, in either order. The
     last token won in silence, so the call depended on the order (H40 or H40a). Haplogrep
     3.3.2 stops on such a file.
+  - An insertion written 5' of a variant the line lists (`16191.1C 16192T`, `5748.1A
+    5750G`) is moved 3' along the rCRS up to that position and no further. It was moved past
+    it, which stored another sequence: `16191.1C 16192T` became the hotspot `16193.1C` and
+    was left out, and H40 with `5748.1A 5750G` was called H40a. A FASTA record of such a
+    sequence is not changed by this (TASKS.md B23 gap 6).
 
 - **The row of a FASTA record that holds a letter whose upper case is longer than the
   letter changes** (the sharp s and 101 other characters; TASKS.md B22, under "Fixed"). It

@@ -377,9 +377,9 @@ def test_the_text_on_a_lower_case_transversion_names_empops_reading(
 
 # --- an insertion beside a listed substitution (TASKS.md B23 gap 10)
 
-#: A line whose insertion sits 5' of a substitution it lists. The reader moves the insertion
-#: 3' along the rCRS and past the substitution (`add_insertion` in `evehap/core/profile.py`,
-#: `_by_stored_anchor` in `evehap/adapters/hsd.py`), which stores another sequence.
+#: A line whose insertion sits 5' of a substitution it lists. The reader moved the insertion
+#: 3' along the rCRS and past the substitution, which stored another sequence; it now stops
+#: before the first position the line lists as not the rCRS base (`by_stored_anchor`).
 #: Haplogrep 3.3.2, run 2027-01-01, keeps each insertion where it is written
 BESIDE = {
     # H40a is H40 with `5752.1A`; this sample has no run of A to 5752 (`5750G`): H40
@@ -397,7 +397,7 @@ def beside_rows(tmp_path_factory: pytest.TempPathFactory) -> dict[str, dict[str,
 
 @pytest.mark.parametrize("node", BESIDE)
 def test_an_insertion_moved_past_a_substitution_is_another_sequence(node: str) -> None:
-    """The check on the table: the line as written, and as the reader stores it today (the
+    """The check on the table: the line as written, and as the reader stored it before (the
     insertion at the 3' end of the rCRS's run), are different bases."""
     written = f"{motif(node)} {BESIDE[node]}"
     moved = {"H40": "5752.1A 5750G", "X2b+226+16192": "16193.1C"}[node]
@@ -405,19 +405,17 @@ def test_an_insertion_moved_past_a_substitution_is_another_sequence(node: str) -
     assert spelled(written) != spelled(stored)
 
 
-@pytest.mark.xfail(strict=True, reason="TASKS.md B23 gap 10")
 def test_an_insertion_beside_a_substitution_does_not_make_the_child(
     beside_rows: dict[str, Any],
 ) -> None:
-    """Today `H40a`: the insertion is stored at 5752, where H40a's is."""
+    """Moved past `5750G` it was stored at 5752, where H40a's is, and called `H40a`."""
     assert beside_rows["H40"]["haplogroup"] == "H40"
 
 
-@pytest.mark.xfail(strict=True, reason="TASKS.md B23 gap 10")
 def test_an_insertion_beside_a_substitution_is_listed_where_written(
     beside_rows: dict[str, Any],
 ) -> None:
-    """Today the list is empty and the row says `HOTSPOT_VARIANT`: stored as `16193.1C`."""
+    """Stored as `16193.1C` it was left out as a hotspot and the list was empty."""
     assert "16191.1C" in beside_rows["X2b+226+16192"]["extra_mutations"]
 
 

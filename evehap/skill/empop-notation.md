@@ -214,6 +214,7 @@ throughout an HSD file.
 | `2156.1A 2156.1C`, `2156.1A 2156.1AA`, `309.1CC 309.2C` (two insertion tokens for one place) | every insertion token at the position refused aloud, in either order; the note says two insertions at one place | stops on the file with an error and writes nothing |
 | `573.XC` | refused aloud | dropped without a word |
 | `302.1C`, `310.1C`, `567.1C`, `2150.1A`, `42.1C` (not 3') | moved 3': `309.1C`, `315.1C`, `573.1C`, `2156.1A`, `44.1C` | kept where written: a private variant, and the tree's variant is missed |
+| `16191.1C 16192T`, `5748.1A 5750G` (an insertion 5' of a variant the line lists) | moved 3' up to the listed position and not past it: `16191.1C`, `5749.1A` | kept where written |
 | `249d`, `249DEL`, `249del` | read | read |
 | `249Del` | read | refuses the file |
 | `249-`, `523- 524-`, `290- 291-`, `8281- 8282- 8283- 8284- 8285- 8286- 8287- 8288- 8289-` | **gap: refused aloud** | refuses the file |

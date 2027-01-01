@@ -551,7 +551,14 @@ class HSDAdapter(InputAdapter):
             parsed, refused, observed_range, self.format_name
         )
         variant_positions, unclear = _beside_calls(variant_positions, unclear)
-        _add_insertions(profile, by_stored_anchor(inserted))
+
+        def is_listed(position: int) -> bool:
+            found = variant_positions.get(position)
+            if found is not None:
+                return found.major_allele != found.ref_allele
+            return position in unclear or position in unreadable
+
+        _add_insertions(profile, by_stored_anchor(inserted, is_listed))
         if observed_range is None:
             profile.input_warnings.append(NO_RANGE_WARNING)
         profile.observations = _observed(variant_positions, reading, said_unclear)
@@ -639,12 +646,13 @@ def _line_data(parts: list[str]) -> dict:
 
 
 def _add_insertions(profile: AlleleProfile, stored: dict[int, str]) -> None:
-    """The line's insertions on the profile, each at its stored anchor. HSD lists
-    insertions like any variant: an observed anchor without one has none."""
+    """The line's insertions on the profile, each at the anchor it is ``stored`` at
+    (``by_stored_anchor``). HSD lists insertions like any variant: an observed anchor
+    without one has none."""
     profile.observes_insertions = True
     for anchor, bases in stored.items():
         if set(bases) <= set("ACGT"):
-            profile.add_insertion(anchor, bases)
+            profile.add_insertion(anchor, bases, placed=True)
     for anchor, bases in stored.items():
         if not set(bases) <= set("ACGT"):
             profile.add_unknown_insertion(anchor, bases)

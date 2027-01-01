@@ -6,6 +6,7 @@ make, and where an insertion is stored (TASKS.md B13, A24, B23;
 """
 
 import re
+from collections.abc import Callable
 
 from evehap.adapters.deletions import right_align_deleted
 from evehap.core.indels import right_align_insertion
@@ -175,16 +176,28 @@ def _with_deletions(
     return right_align_deleted({**variants, **deletions}, rcrs, True, outside)
 
 
-def by_stored_anchor(inserted: dict[int, dict[int, str]]) -> dict[int, str]:
-    """Inserted bases by the anchor ``AlleleProfile.add_insertion`` stores them at (their
-    3'-most placement). Insertions written at two anchors of one repeat end at one
-    anchor (``59.1T`` and ``60.1T 60.2T`` at 60): their bases are joined, the 5'-most
-    anchor's first, so no inserted base is lost."""
+def by_stored_anchor(
+    inserted: dict[int, dict[int, str]], is_listed: Callable[[int], bool]
+) -> dict[int, str]:
+    """Inserted bases by the anchor they are stored at: their 3'-most placement along the
+    rCRS, up to and not past the first position the line lists as not the rCRS base
+    (``is_listed``). The sample is not the rCRS there, so the repeat the insertion slides
+    along ends: ``16191.1C 16192T`` stays at 16191, where moved to 16193 it would be another
+    sequence (TASKS.md B23 gap 10). Moving it further along the sample's own sequence is
+    re-alignment, which is not done here. Insertions written at two anchors of one repeat
+    end at one anchor (``59.1T`` and ``60.1T 60.2T`` at 60): their bases are joined, the
+    5'-most anchor's first, so no inserted base is lost."""
     rcrs = rcrs_sequence()
     stored: dict[int, str] = {}
     for anchor in sorted(inserted):
         by_index = inserted[anchor]
         bases = "".join(by_index[i] for i in sorted(by_index)).upper()
         moved, rotated = right_align_insertion(anchor, bases, rcrs)
+        if moved > anchor:
+            stop = next((p for p in range(anchor + 1, moved + 1) if is_listed(p)), None)
+            if stop is not None:
+                moved = stop - 1
+                turn = (moved - anchor) % len(bases)
+                rotated = bases[turn:] + bases[:turn]
         stored[moved] = stored.get(moved, "") + rotated
     return stored
