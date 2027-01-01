@@ -1901,8 +1901,8 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   - **Audit**, each form on an HSD line through `evehap classify` (2.0.0rc2, `c219d0d`, default
     tree), added to the motif of a haplogroup of the tree; and 11 sequences with a published
     alignment as FASTA. Haplogrep 3.3.2 (sha256 `957165143ddd...`, tree
-    `phylotree-fu-rcrs@1.3`) was run on each line for the reference's table. **110 forms: 72
-    right; 16 valid forms refused aloud; 8 misread without a warning; 7 HSD spellings and 7
+    `phylotree-fu-rcrs@1.3`) was run on each line for the reference's table. **127 forms: 79
+    right; 16 valid forms refused aloud; 8 misread without a warning; 7 HSD spellings and 17
     FASTA sequences not written as the published alignment. None dropped silently:** every
     skipped token carries `HSD_SKIPPED_POLYS` and a note naming it, and its position is
     unobserved, so the variant is not counted (`290- 291-` on C1 is `C1 0.899 medium`, not
@@ -1950,13 +1950,24 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
     | `56.1A` on H | kept; Huber 2018: `57A 60.1T` | not re-aligned | 7 |
     | `455.1T 456T` on H | written `456T 456.1T` (as `456T 456.1T` itself is), so the tree's `455.1T`, on 7 branches, is not matched; Huber 2018: between the junctions | not re-aligned | 7 |
 
-    FASTA sequences written as published: SWGDAM examples 11 (`16189C 16193DEL`), 25 (`247A
+    Bandelt and Parson 2008's Tables 1 and 3 (17 length variants, each alone on the rCRS as
+    a FASTA record; the motif only, since the tables' rows are samples): 7 are written as
+    the phylogenetic alignment, 10 as the "fewest differences" alignment the paper argues
+    against or as neither (gap 6; the 17 rows are in the reference). All 10 are in the C
+    tracts at 16184-16193 and 303-315 and the AC repeat. The call differs with the
+    spelling of one sequence: `513A 523d 524d` is `H2a2a1` 0.999 as FASTA (read as `513d
+    514d`) and `H` 0.526 as that HSD line; `308d 309d 315.1C` is `H2a2a1` 1.0 as FASTA and
+    `R` 0.515 as HSD. A test checks that the two columns copied from the paper spell one
+    sequence. The paper's Table 1 row `310C 315d 316d 317d` against `310d 311d 312d` does
+    not (12 and 10 Cs); Table 3's `310d 316d 317d` is used.
+
+    Other FASTA sequences written as published: SWGDAM examples 11 (`16189C 16193DEL`), 25 (`247A
     249DEL`), 34 (`573.1C 574C`) and 36 (`8270T` with `8281DEL` to `8289DEL`). The same
     variants from a VCF of indel records agreed with the HSD line in all 26 cases tried,
     `309.1C 315.1C` and `16189C 16193.1C` included. Output spelling is Haplogrep's, whatever
     the input: `249d`, and an insertion's bases on one token (`573.1CCC`), where ISFG and
     EMPOP write `249DEL` and `573.1C 573.2C 573.3C`.
-  - **Tests:** `tests/test_empop_notation.py`, 155 tests: 120 pass, 35 are strict `xfail`
+  - **Tests:** `tests/test_empop_notation.py`, 189 tests: 144 pass, 45 are strict `xfail`
     named by the gap below that turns them green. Not looked at: lower case in a VCF or an
     array file (B21 asks); SWGDAM's other 25 examples; EMPOP's own reading of each form (no
     sample was typed into EMPOP). A lower-case letter in a FASTA is read as the base (`152c`
@@ -1990,9 +2001,15 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
     8. Say in `docs/inputs.md` and `classify.md` which notation HSD input follows, and link
        the reference (B21 asks for the first).
   - **Questions for the owner.**
-    1. Lower case in HSD input (gap 3). B21 proposes: a lower-case transition or insertion is
-       unclear; a lower-case transversion stays firm with a warning, for files in PhyloTree's
-       spelling (`16318t`). **Recommended instead: every lower-case base is unclear, with a
+    1. Lower case in HSD input (gap 3). B21 has no decision block on this. Its text, written
+       by the lead when the task was added (the owner's word, 2026-12-30, was "yes, add the
+       HSD notation task for 2.0.0"), says under "To settle when worked": "Proposed, not
+       decided: a lower-case base is unclear (not scored, as an IUPAC code is) when it is a
+       transition from rCRS or an insertion; a lower-case transversion stays firm, with a
+       warning naming the reading", for files in PhyloTree's spelling (`16318t`). So this
+       differs from a proposal, not from a decision. Checked against the originals: ISFG
+       3.2 and Huber 2018 2.1 ("249g would refer to a mixture of 249G and 249del") make no
+       exception for a transversion. **Recommended instead: every lower-case base is unclear, with a
        warning that names the reading.** ISFG, EMPOP's manual and mitoLEAF (Huber 2025, p. 4:
        lower case is kept "solely" for this) agree, Haplogrep's own HSD files are upper
        case, and the error is the safe one: a shallower call with a warning, not a confident
@@ -2007,7 +2024,8 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
        mixture is rare), and say so in the docs (done in the reference). No call moves.
        The other choice, a warning on every `d`, would fire on every Haplogrep file.
     3. Two firm bases at one position (`152C 152T`). **Recommended: refuse both and leave the
-       position unobserved**, rather than guess a mixture.
+       position unobserved**, rather than guess a mixture. ISFG recommendation 8 gives a
+       mixture one IUPAC code; no source defines two tokens.
     4. Output spelling. eveHap writes `249d` and `573.1CCC`, which EMPOP does not read as
        meant (`d` is a mixture there). **Recommended: keep Haplogrep's spelling** as the
        default, since calls are compared with Haplogrep; the reference says how to convert.

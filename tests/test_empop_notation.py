@@ -24,6 +24,7 @@ in TASKS.md B23: its fix turns the test green and the strict mark then fails unt
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -262,6 +263,50 @@ ALIGNMENTS = [
 ]
 
 
+# Bandelt and Parson 2008, Tables 1 (pp. 13-15) and 3 (p. 17): the length variant alone, as
+# the phylogenetic alignment writes it and as the older "fewest differences" rules did. Both
+# spell one sequence; only the first is the published alignment. The motif only: the tables'
+# rows are samples, and no one's profile is copied here.
+REALIGNED = [
+    ("bp151", "151T 152C", "151d 152.1C", "Table 1", ""),
+    ("bp16188", "16188T 16189C", "16188d 16193.1C", "Table 1; p. 12", ""),
+    ("bp16184", "16184A 16189C", "16183.1A 16189d", "Table 1", ""),
+    ("bp16186", "16186T 16189C 16193d", "16186T 16189d", "Table 1", ""),
+    ("bp16185", "16185T 16189C 16193d", "16185T 16189d", "Table 1", ""),
+    ("bp16183", "16183C 16184A 16189C", "16182.1C 16189d", "Table 1", ""),
+    ("bp16190", "16189C 16190T 16193.1C 16193.2C", "16188.1C 16193.1C", "Table 1; p. 15", "gap 6"),
+    ("bp16183t", "16183C 16188T 16189C 16193.1C", "16183d 16193.1C 16193.2C", "Table 1", "gap 6"),
+    ("bp16192", "16189C 16191.1C 16192T", "16189C 16192.1T", "Table 1", "gap 6"),
+    ("bp16191", "16183C 16189C 16191T 16193.1C", "16183C 16189C 16190.1T", "Table 1", "gap 6"),
+    ("bp16187", "16182C 16183C 16187T 16189C 16193d", "16182d 16183d 16193.1C", "Table 1", "gap 6"),
+    ("bp513", "513A 523d 524d", "513d 514d", "Table 1; p. 16", "gap 6"),
+    ("bp308", "308d 309d 315.1C", "308T 310d", "Tables 1 and 3 (type 5/6)", "gap 6"),
+    ("bp310a", "310C 314d 315d", "310d 311d", "Tables 1 and 3 (type 11)", "gap 6"),
+    ("bp310b", "310C 312d 313d 314d 315d", "310d 311d 312d 313d", "Tables 1, 3 (type 9)", "gap 6"),
+    ("bp310c", "310C 315d 316d 317d", "310d 316d 317d", "Table 3 (type 12del)", "gap 6"),
+    ("bp247", "247A 249d", "247d", "Table 1; p. 17", ""),
+]
+
+_TOKEN = re.compile(r"(\d+)(?:\.(\d+))?([ACGTd])")
+
+
+def spelled(tokens: str) -> str:
+    """The rCRS with the variants of ``tokens``: a hand-built sequence, by no eveHap code."""
+    bases = {index + 1: [base] for index, base in enumerate(rcrs_sequence())}
+    inserted: dict[int, dict[int, str]] = {}
+    for token in tokens.split():
+        found = _TOKEN.fullmatch(token)
+        assert found is not None, token
+        position, copy, base = int(found[1]), found[2], found[3]
+        if copy is not None:
+            inserted.setdefault(position, {})[int(copy)] = base
+        else:
+            bases[position] = [] if base == "d" else [base]
+    for position, copies in inserted.items():
+        bases[position] = bases[position] + [copies[copy] for copy in sorted(copies)]
+    return "".join("".join(bases[position]) for position in sorted(bases))
+
+
 def _mark(gap: str) -> tuple[pytest.MarkDecorator, ...]:
     if not gap:
         return ()
@@ -277,6 +322,7 @@ def _lines() -> dict[tuple[str, str], str]:
     pairs += [(mixture.base, mixture.written) for mixture in MIXTURES]
     pairs += [(base, written) for base, written, _, _ in REFUSED]
     pairs += [("rCRS", alignment[4]) for alignment in ALIGNMENTS]
+    pairs += [("rCRS", realigned[1]) for realigned in REALIGNED]
     pairs += [("F", "249a"), ("F", "249N")]
     return {pair: f"s{index}" for index, pair in enumerate(dict.fromkeys(pairs))}
 
@@ -437,6 +483,41 @@ def test_a_fasta_reads_as_its_published_alignment(
     rows: dict[tuple[str, str], dict[str, Any]],
 ) -> None:
     assert reading(fasta_rows[name]) == reading(rows["rCRS", alignment]), source
+
+
+@pytest.fixture(scope="module")
+def realigned_rows(tmp_path_factory: pytest.TempPathFactory) -> dict[str, dict[str, Any]]:
+    """The CLI's row for the sequence of each REALIGNED motif, as a FASTA record."""
+    directory = tmp_path_factory.mktemp("empop_realigned")
+    records = [(name, spelled(phylogenetic)) for name, phylogenetic, *_ in REALIGNED]
+    fasta = write_fasta(directory / "realigned.fasta", records)
+    return _classify(fasta, directory / "realigned.json")
+
+
+@pytest.mark.parametrize(
+    ("phylogenetic", "formal"),
+    [pytest.param(r[1], r[2], id=r[0]) for r in REALIGNED],
+)
+def test_the_two_alignments_of_the_paper_spell_one_sequence(phylogenetic: str, formal: str) -> None:
+    """The check on this file's copy of the tables: had a token been mistyped, the two
+    columns would differ."""
+    assert spelled(phylogenetic) == spelled(formal)
+
+
+@pytest.mark.parametrize(
+    ("name", "phylogenetic", "source"),
+    [pytest.param(r[0], r[1], r[3], id=f"{r[0]}:{r[1]}", marks=_mark(r[4])) for r in REALIGNED],
+)
+def test_a_fasta_reads_as_the_phylogenetic_alignment(
+    name: str,
+    phylogenetic: str,
+    source: str,
+    realigned_rows: dict[str, dict[str, Any]],
+    rows: dict[tuple[str, str], dict[str, Any]],
+) -> None:
+    """Bandelt and Parson 2008: the sequence is written as the phylogeny has it, not with
+    the fewest differences."""
+    assert reading(realigned_rows[name]) == reading(rows["rCRS", phylogenetic]), source
 
 
 SKILL = Path(__file__).resolve().parent.parent / "evehap" / "skill"

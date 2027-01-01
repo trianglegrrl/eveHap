@@ -259,6 +259,34 @@ A38 and A39). Of 11 sequences with a published alignment, 4 came out as publishe
 The same sequences as a VCF of indel records came out as published where tried
 (`309.1C 315.1C`, `16189C 16193.1C`).
 
+### A FASTA against Bandelt 2008's tables
+
+The length variant of each row of Bandelt 2008's Tables 1 and 3, alone on the rCRS, as a
+FASTA record. "Phylogenetic" is the published alignment; "fewest differences" is what the
+older rules gave and the paper argues against. eveHap reads 7 of the 17 as published. The
+call can differ with the spelling: the sequence `513A 523d 524d` is `H2a2a1` at 0.999 as a
+FASTA record and `H` at 0.526 as that HSD line.
+
+| Phylogenetic (published) | Fewest differences | eveHap from the FASTA |
+|--------------------------|--------------------|-----------------------|
+| `151T 152C` | `151d 152.1C` | as published |
+| `16188T 16189C` | `16188d 16193.1C` | as published |
+| `16184A 16189C` | `16183.1A 16189d` | as published |
+| `16186T 16189C 16193d` | `16186T 16189d` | as published |
+| `16185T 16189C 16193d` | `16185T 16189d` | as published |
+| `16183C 16184A 16189C` | `16182.1C 16189d` | as published |
+| `247A 249d` | `247d` | as published |
+| `16189C 16190T 16193.1C 16193.2C` | `16188.1C 16193.1C` | **gap:** `16189C 16188.1CT` |
+| `16183C 16188T 16189C 16193.1C` | `16183d 16193.1C 16193.2C` | **gap:** `16189C 16187.1T` |
+| `16189C 16191.1C 16192T` | `16189C 16192.1T` | **gap:** `16189C 16192.1T` |
+| `16183C 16189C 16191T 16193.1C` | `16183C 16189C 16190.1T` | **gap:** `16189C 16190.1T` |
+| `16182C 16183C 16187T 16189C 16193d` | `16182d 16183d 16193.1C` | **gap:** `16182d 16188T 16189C` |
+| `513A 523d 524d` | `513d 514d` | **gap:** `513d 514d` |
+| `308d 309d 315.1C` | `308T 310d` | **gap:** `308T 310d` |
+| `310C 314d 315d` | `310d 311d` | **gap:** `310d 311d` |
+| `310C 312d 313d 314d 315d` | `310d 311d 312d 313d` | **gap:** `310d 311d 312d 313d` |
+| `310C 315d 316d 317d` | `310d 316d 317d` | **gap:** `310d 311d 312d 316C` |
+
 ## Converting
 
 **An EMPOP profile to an HSD line eveHap reads today:**
