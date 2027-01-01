@@ -138,8 +138,14 @@ def state_answers(
     position the profile does not list is read as the table's reference
     (``KulczynskiScorer._uses_reference``). ``apart``: where the profile, as it is now, is
     not its reader's shared observations (``shared_observations.differences``), if the
-    caller has it; the answers are the same with or without."""
-    if apart is not None and table.rcrs_read and not uses_reference:
+    caller has it; the answers are the same with or without. It is used only if it was
+    found in the dictionary of observations the profile has now."""
+    if (
+        apart is not None
+        and apart.observations is profile.observations
+        and table.rcrs_read
+        and not uses_reference
+    ):
         carried, shows = _read_apart(table, profile.observations, apart)
     elif uses_reference:
         carried = list(table.assumed)

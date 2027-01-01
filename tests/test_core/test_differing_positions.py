@@ -337,6 +337,17 @@ def test_positions_found_in_a_dictionary_since_replaced_are_not_used(tmp_path: P
 # ---------------------------------------------------------------- the answers
 
 
+@EACH_TREE
+def test_positions_found_in_another_dictionary_are_not_answered_from(
+    tree: str, tmp_path: Path
+) -> None:
+    # the rCRS's own differences (none) given for a sequence with variants
+    profile = read("FASTA", tmp_path)
+    scorer = scorer_of(tree)
+    answers = scorer.state_answers(profile, differences(fasta_profile(REF)))
+    assert answers.carried == one_by_one(scorer, profile)[0]
+
+
 @BOTH
 @EACH
 @EACH_TREE
