@@ -15,6 +15,7 @@ from typing import Any
 import pytest
 
 from evehap import worker_run
+from evehap.adapters import fasta_reading
 from evehap.adapters.fasta import FASTAAdapter
 from evehap.errors import InputError
 from evehap.inputs import get_adapter
@@ -22,6 +23,7 @@ from tests.test_workers import _InProcess
 from tests.workers_inputs import (
     ADAPTER_ARGS,
     MIXED,
+    PLAIN,
     Pools,
     Ran,
     classified,
@@ -169,6 +171,56 @@ def test_one_record_chosen_starts_no_pool(mixed: str, monkeypatch: Any) -> None:
     pools = Pools()
     run = classified([mixed], 4, monkeypatch, pools, adapter_args=("r07", False, None, None))
     assert ([row.sample_id for row in run.results], pools.made) == (["r07"], [])
+
+
+def test_the_parent_has_read_one_unit_s_records_when_the_first_is_handed_over(
+    plain: str, monkeypatch: Any
+) -> None:
+    """By hand: 40 records, 5 a unit on 2 workers. Deciding whether a single file is one
+    unit must not read the file's records: they would all be held at once."""
+    read: list[str] = []
+    seen: list[int] = []
+    chosen = FASTAAdapter.chosen_records
+
+    def counting(self: FASTAAdapter, path: str) -> Iterator[tuple[str, str, str | None]]:
+        for record in chosen(self, path):
+            read.append(record[0])
+            yield record
+
+    class Watching(_InProcess):
+        def submit(self, unit: Any, *args: Any) -> Any:
+            seen.append(len(read))
+            return super().submit(unit, *args)
+
+    monkeypatch.setattr(FASTAAdapter, "chosen_records", counting)
+    classified([plain], 2, monkeypatch, Pools(Watching()))
+    assert (seen[0], len(read)) == (5, PLAIN)
+
+
+def _opened(path: str, count: int, monkeypatch: Any) -> int:
+    """How many times the parent opens ``path`` in a run on ``count`` workers."""
+    opened: list[str] = []
+
+    def counting(file: Any, *args: Any, **kwargs: Any) -> Any:
+        opened.append(str(file))
+        return open(file, *args, **kwargs)
+
+    monkeypatch.setattr(fasta_reading, "open", counting, raising=False)
+    classified([path], count, monkeypatch)
+    return opened.count(path)
+
+
+def test_a_single_fasta_is_opened_no_more_than_by_one_process(plain: str, monkeypatch: Any) -> None:
+    """One process opens it for its notes and again for its records; deciding how a
+    single file is read adds no pass."""
+    assert _opened(plain, 2, monkeypatch) == _opened(plain, 1, monkeypatch)
+
+
+def test_a_single_file_that_is_one_unit_starts_no_pool(tmp_path: Path, monkeypatch: Any) -> None:
+    path = write_fasta(tmp_path / "one.fasta", plain_records()[:1])
+    pools = Pools()
+    run = classified([path], 4, monkeypatch, pools)
+    assert ([row.sample_id for row in run.results], pools.made) == (["p00"], [])
 
 
 def _fail_after(monkeypatch: Any, count: int) -> None:

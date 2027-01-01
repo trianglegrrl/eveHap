@@ -5054,6 +5054,21 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
     and 1.7 s. 12 BAM fixtures of 0.1 s each: 1.1, 1.2 and 1.4 s (the pool's start is what
     a small run pays). Memory, from the design's prototype, not measured again: about 205
     MB a worker and 90 MB for the parent.
+  - **Fixed after review (lead, 2027-01-01): a single FASTA was read whole to decide how
+    to read it.** `run_rows` made the list of a lone file's steps to see whether it was
+    one unit, so the parent held every record of a split FASTA at once (the lookahead
+    bound and the 1 MB cap defeated) and then read the file again. It now takes the first
+    step alone (a whole file is its only step) and goes on with the same steps. Tests,
+    seen failing first: 40 records, 5 a unit: 45 records read when the first unit was
+    handed over and 80 in all, now 5 and 40; the file opened by the parent as often as by
+    one process; a single one-unit file starts no pool. Single-file proof again, 1 against
+    2 and 4: the 2,534 (and `-q`), golden on four trees, a one-record FASTA, a BAM, a
+    CRAM, an HSD, one `--sample-id`: 8,779 rows, 0 differ. Timing, one run each: 30.5 and
+    29.6 s on 1 worker, 15.3 s on 2, 8.8 and 8.8 s on 4 (4 workers was 9.7 and 9.4 s; 1
+    worker is the laptop's spread). The three worker test files and two repository
+    checks: 198 passed; the fast tier not run again. A one-record FASTA on several
+    workers is still scanned once more than by one process (the parent scans it to find
+    it is one unit, then reads it as one process does).
   - **Tests.** Fast tier once, 2 workers: 8,174 passed, 16 skipped, 2 failed, both checks
     of the repository on the new module: three constants not named in
     `tests/test_readme_thresholds.py`, and two records of the scheduler that were

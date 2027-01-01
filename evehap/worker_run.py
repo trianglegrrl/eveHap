@@ -134,12 +134,18 @@ def run_rows(
     """Each row of the run with the index of its input file, in the order of a one-worker
     run, and before a file's first row its index with None. The rows' ``input`` is not set.
 
-    A run of one unit is read here, by ``classifier``, and starts no pool.
+    A run of one unit is read here, by ``classifier``, and starts no pool. Whether a
+    single file is one unit is seen from its first step alone (a whole file is its only
+    step), and the steps begun are the ones the run goes on with: a FASTA's records are
+    not read to decide it, and the file is read no more often than by one process.
     """
     plan = _Plan(input_files, options)
+    begun: Iterator[_Step] | None = None
     if len(input_files) == 1:
-        first = list(plan.steps_of(0))
-        if len(first) == 1 and isinstance(first[0], _Work) and first[0].whole:
+        rest = plan.steps_of(0)
+        first = next(rest, None)
+        if isinstance(first, _Work) and first.whole:
+            rest.close()  # type: ignore[attr-defined]
             yield 0, None
             rows = _file_rows(
                 input_files[0],
@@ -152,11 +158,23 @@ def run_rows(
             for row in rows:
                 yield 0, row
             return
+        begun = _resumed(first, rest)
     pools = _Pools(options)
+    steps = _Steps(len(input_files), plan.steps_of, begun)
     try:
-        yield from _given(_Steps(len(input_files), plan.steps_of), pools, input_files, options)
+        yield from _given(steps, pools, input_files, options)
     finally:
         pools.close()
+
+
+def _resumed(first: _Step | None, rest: Iterator[_Step]) -> Iterator[_Step]:
+    """Steps whose first was already taken, whole again; closing it closes ``rest``."""
+    try:
+        if first is not None:
+            yield first
+        yield from rest
+    finally:
+        rest.close()  # type: ignore[attr-defined]
 
 
 class _Plan:
@@ -235,13 +253,21 @@ class _Plan:
 
 class _Steps:
     """The steps of every file in order, one at a time; a file can be dropped, and its
-    remaining steps are then not made (its records not read)."""
+    remaining steps are then not made (its records not read). ``begun``, if given, is
+    the first file's steps, already made by the caller, in place of ``steps_of(0)``."""
 
-    def __init__(self, files: int, steps_of: Callable[[int], Iterator[_Step]]) -> None:
+    def __init__(
+        self,
+        files: int,
+        steps_of: Callable[[int], Iterator[_Step]],
+        begun: Iterator[_Step] | None = None,
+    ) -> None:
         self._files = iter(range(files))
         self._steps_of = steps_of
         self._file = -1
         self._now: Iterator[_Step] | None = None
+        if begun is not None:
+            self._file, self._now = next(self._files), begun
 
     def next(self) -> _Step | None:
         while True:
