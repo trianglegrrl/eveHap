@@ -39,8 +39,8 @@ excluded and moves to a point release (R-298).
    2027-01-01, she may reverse), so they are rows of the same table.
 
 Out, each its own design or task: the alignment of the length-variant regions (gap 6 with
-A38 and A39, and gap 7, an HSD line re-aligned), and with it the sentence for an indel
-stored at another place than written.
+A38 and A39, and gap 7, an HSD line re-aligned: B25, a point release, R-306). What 2.0.0
+does for gap 7 is the warning of the last section, "An indel the tree writes another way".
 
 ## The readings
 
@@ -351,8 +351,9 @@ named EMPOP, and G4 points to how to write one (R-287). Otherwise it is in `--he
 every file earns.
 
 The sentence for an indel stored at another place than the line writes it (G5 of draft 1)
-is not part of this design. Its draft text was false and it belongs to the alignment task.
-It gets no code there either.
+was taken out of drafts 1 and 2: its text was false. R-306 asks for a warning in 2.0.0, and
+the last section designs one whose every clause is decided from the line, the rCRS and the
+tree.
 
 **Each clause of a sentence is tied to a test and to the page.** The sentences live in one
 table in `evehap/adapters/hsd_notation.py`: code, sentence, anchor, and the claims as data,
@@ -612,3 +613,146 @@ The 16 changes of the challenge, in its order, and one the lead added:
 16. "Which calls move" says which files hold insertion tokens.
 17. The guidance link names the tagged version's page, not `main` (the lead, with the
     challenge's finding that a link to `main` is dead in a release candidate).
+
+## An indel the tree writes another way: the warning (gap 7, R-306)
+
+Added 2027-01-01, after draft 2, for the owner's ruling R-306, "Warn only in 2.0.0": no
+re-alignment in 2.0.0, but eveHap warns when an HSD line has a deletion or insertion in a
+repeat region that the tree writes elsewhere; re-alignment is B25, a point release.
+
+### What is and is not the case today
+
+The reader already moves each deletion and insertion to its 3'-most place along the rCRS
+(`248d` is read as `249d`, `5746.1A` as `5752.1A`), and `read_in_tree_notation` already
+reads a sample's sequence in the tree's spelling where one cluster of the tree (an indel
+and the tree states within 3 bases of it) spells it (`247d` as C1f's `247A 249d`). So an
+indel that only slides along the rCRS loses nothing, and needs no warning. What is left is
+a line whose tokens and the tree's are different events for the same bases, further apart
+than a cluster: Bandelt 2008's `513d 514d` for M30a's `513A 523d 524d`, `310.1T` for
+J2a1a1a's `311T 315.1C`, `151d 152.1C` for `151T 152C`, `16183d 16189C 16193.1C` for
+`16183C 16189C`. No list of such pairs is kept: they are found from the sequence.
+
+### The rule
+
+It is decided when the sample is classified, where the tree is known, on the profile as
+`read_in_tree_notation` leaves it, so that what is already read in the tree's spelling is
+not warned of. Three things are known of a tree, and are made once a run:
+
+- **its states:** every (position, state) some node carries, a deletion and an insertion
+  included, from the states that spell each node's sequence and the keys it is scored by;
+- **its local motifs:** for a window of positions, the set of states each node carries
+  there (the reference's, none, is one of them);
+- **its hotspots:** the polys the tree file leaves out (`315.1C`, `523d`, `16183C`, ...).
+
+A line is looked at only if it has an **unknown indel**: a deleted position at which no
+node and no hotspot has a deletion, or bases inserted after a position at which no node
+and no hotspot has those bases inserted. A line written the tree's way has none, so it is
+never looked at further, and most lines cost two set lookups for each indel.
+
+For each run of unknown indels, the **window** is 12 positions either side (the tree's
+spelling of the AC repeat, `513A` with `523d 524d`, is 11 from `513d`; measured below).
+The line's tokens in the window are X and the bases they give there are S. A **tree
+spelling** Y of S is a set of tokens in the window that gives exactly S and is made of:
+
+1. every state one node of the tree carries in the window (its local motif, whole), and
+2. any of the tree's hotspots there, and
+3. any of the line's own substitutions there (a private substitution stays what it is).
+
+The warning is given when all of these hold:
+
+- the window is one known sequence: every position of it is observed with one state, no
+  insertion is unknown, and it does not hold the placeholder 3107. A position written with
+  two tokens, an ambiguity code, a lower-case base that is unclear, a position outside the
+  range: no warning;
+- some Y exists, and **one** Y has the fewest differences (a substituted or deleted
+  position and an inserted base each count one). Two spellings with the same count: no
+  warning, since neither is "the tree's";
+- Y keeps every token of X that is a state of the tree. So nothing the line gives the
+  tree is given up by Y, and reading X can only have missed states, never gained them;
+- Y, written alone on an HSD line, is read back as Y by the reader and
+  `read_in_tree_notation`. A spelling the reader itself stores another way (the hotspot
+  `524d` written alone is stored as `525d`) would make the sentence name a token the line
+  does not hold.
+
+Then X less Y is what the sentence calls read, and Y less X what the tree writes. Y less X
+is never empty: X holds an unknown indel and Y holds none.
+
+**Both directions** are covered by comparing bases, not positions: the tree's place may be
+5' or 3' of the line's. **A deletion of several bases** is a run of unknown positions and
+has one window. **An insertion** (`.1C`, `.1CT`) is unknown by its anchor and bases as
+stored. **3107:** a window that holds it is left alone; `3107d` itself is a hotspot the
+tree knows. **The origin:** a window is cut at 1 and at 16569 and does not wrap. **Gap
+10:** the insertion the reader stopped before a listed position is judged where it is
+stored, like any other. **A line that also lists the tree's spelling** (`513d 514d 513A`)
+writes two tokens at 513: it is not one sequence, carries `HSD_TWO_BASES`, and gets no
+second warning. Where the two spellings do not share a position (`310.1T 311T 315.1C`) the
+line is another sequence, with three T, and is judged as that sequence.
+
+### What is not warned of, and why that is right
+
+- `H5'36` with `456.1T` (the fifth gap 7 row of `tests/empop_notation_forms.py`). The
+  tree itself writes `456T 456.1T`, at R8b2, and the line written Huber's way (`455.1T
+  456T`) is read as `456T 456.1T` already: the two spellings give the same row today. What
+  that test waits for is the name of the insertion in `extra_mutations`. No mutation is
+  lost and no call can be shallower, so a warning would be false.
+- `309.1CT 310C` for `309.1C 315.1C`: the tree's spelling gives up `310C`, a state of the
+  tree the line has. Which spelling is right depends on the sample's lineage, which is
+  re-alignment. No warning.
+- `16183d 16189C` for Huber's `16183C 16189C 16193d`, `56.1A` for `57A 60.1T`, `310.1T
+  315.1C` for `311T 315.1C 315.2C`: no node of the bundled tree carries `16193d` with
+  `16189C`, `57A`, or two C after 315, so the tree has no spelling to name. No warning.
+- A private indel that no tree spelling equals: nothing to say.
+
+Silence where a warning might have been given is the safe side; B25 re-aligns these.
+
+### The code and the sentence
+
+`HSD_UNALIGNED_INDEL`, in the row's `warnings`; in `QC_WARNINGS`: "An insertion or
+deletion of the HSD line is written another way than the tree writes the same bases; the
+line is not re-aligned, so a mutation of the tree may go unmatched and the call be
+shallower". It is given under `--notation` too: it is not a matter of convention.
+
+G5, said once for each such place of a sample, after the sample's other notes, under `-q`
+too; anchor `#unaligned-indels`:
+
+"sample S: READ is read where the tree writes the same bases as TREE. eveHap does not
+re-align an HSD line to the tree's spelling, so EFFECT. See PAGE#unaligned-indels"
+
+- READ is X less Y and TREE is Y less X, as HSD tokens in position order (`513d 514d`,
+  `311T 315.1C`; bases inserted at one place as one token, `309.1CT`).
+- EFFECT, where TREE holds a state of a node: "nothing matches the tree's STATES and the
+  call may be shallower", STATES being those states (`513A`).
+- EFFECT, where TREE is hotspots only (`16183d 16189C 16193.1C`, whose tree spelling is the
+  hotspot `16183C`): "the row does not leave out TREE as a hotspot". No node's state is
+  unmatched there, so the call is not said to be at risk.
+
+"May be shallower" is what can be said without re-aligning: the unmatched state may or
+may not be on the sample's branch. HG01842 of the 1000 Genomes file writes `513d 514d`
+and is F1a1a either way; written `513A 523d 524d` its score is 0.959, not 0.968, since
+`513A` is not F1a1a's. The sentence says what was read and what the tree writes, and
+gives no advice.
+
+### Where it sits, and the cost
+
+- `evehap/core/unaligned.py`: the tree's states, local motifs and hotspots (made once a
+  classifier, as the clusters are), and the search in a window. No adapter is imported.
+- `evehap/adapters/hsd_unaligned.py`: which rows are looked at (the row's deletions and
+  insertions against the tree's states), the check that the reader reads Y back as Y, the
+  sentence. Called by `inputs._classified` for an HSD profile after the call, so the CLI,
+  `evehap.classify` and every worker give the code; a worker's sentence is replayed by the
+  parent in row order, as its other lines are.
+- The call is made before and without it: no row's haplogroup, score or list can move.
+- The answer for a window is kept by its tokens, so rows that write the same indel the
+  same way are searched once.
+
+### Tests, first
+
+`tests/test_hsd_unaligned.py`, through the CLI on the bundled tree: each of the four lines
+above carries the code and its sentence names READ and TREE (TREE from the published
+alignment, the row's `sequence_tokens`); `spelled` shows the two spellings are the same
+bases; the lines written the tree's way, H5'36's, a 1000 Genomes line and every motif of a
+slice of the tree carry no code; the tokens in another order give the same row and
+sentence; `rsrs`, `rcrs17` and mitoLeaf; one and two workers give the same bytes; the TSV
+header and JSON keys are unchanged. The gap 7 rows stay strict xfails for the call, now
+naming B25, and their `warnings` expectation (none but a hotspot's, once re-aligned)
+joins them.
