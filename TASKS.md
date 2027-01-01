@@ -2516,8 +2516,11 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   (`HSD_LOWER_CASE`); `D` (`HSD_CAPITAL_D`); `--notation phylotree|empop`; B21's spellings.
   128 expected failures turned green (8, 11, 11, 16, 1, 59 and 22 by commit), and none
   that was not meant to. **105 stay red, which is why the task is not ticked:** 99 of gap 6
-  (a FASTA record is not read as the published alignment; A39) and 6 of gap 7 (the output
-  is not an EMPOP profile; B24). Checked on the laptop at the head against 21e6e63, row by
+  (a FASTA record is not read as the published alignment; merged into A39) and 6 of gap 7
+  (an HSD line that writes an indel at another place of a repeat than the tree does is not
+  re-aligned: `513d 514d` on M30a, `310.1T` on J2a1a1a, `151d 152.1C` on M37+152+151,
+  `456.1T` on H5'36; plan step 7 of this task, after A39, with gap 6's code). So A39 alone
+  does not turn all 105 green. Checked on the laptop at the head against 21e6e63, row by
   row on every field but provenance: 1000 Genomes as HSD, 2,534 rows, 0 differ on each of
   `rcrs`, `rsrs`, `rcrs17` and a mitoLeaf tree; the same without `3107`, 0 of 2,534; the
   fixture, 0 of 4; Haplogrep 3's examples, 0 of 120; a local set of 130, 2 differ, both in
@@ -2529,6 +2532,21 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   builds among them: at least one test fails under each but three, of which two change
   nothing in the built code and one did not take; every passing test of the notation files
   fails under at least one. The fast tier passes with 2 workers.
+  _After the build's review (empop-notation, 2027-01-01, 4e75c50 to 467445b):_ four fixes,
+  each test first. (1) A lower-case inserted base after `ins` in any case (`5752Insa`)
+  follows the lower-case rule; it was firm and silent, H40 called H40a. The same pattern
+  no longer takes 46 s on a corrupt token of 128,000 letters. (2) A deletion range with a
+  space in it (`8281- 8289d`) is refused aloud, both tokens, its span unobserved: a dash
+  with no base before it, directly followed by a deletion written with `d` or `del` 2 to 8
+  positions on. 9 is the longest deleted run of the tree, so `249- 290d 291d` (C1) and
+  `523- 524d` read as before, and a split range longer than 9 is not detected. The rule
+  reads the tokens in the order written: `8289d 8281-` is two deletions. (3) Two tokens at
+  3107 carry `HSD_TWO_BASES` with a sentence that is true there: neither is read. (4) The
+  note of a skipped token quotes it as the line writes it (`5752.2a`, not `5752.2N`).
+  Proved again at the head against 21e6e63: 0 of 2,534 rows differ on each of the four
+  trees, the 130-row set differs in the same 2 rows' `warnings`, the random lines, the
+  workers and the two scorers as above; 68 planted faults on the changed lines, a test
+  fails under each.
 - [ ] **B24** An export in EMPOP's notation _(owner, 2027-01-01, R-287: "Keep; export after the fix (Recommended)")_  
   Not worked. Moved to a point release (owner, 2027-01-01, R-298: "Export and wheel move;
   guidance stays"; R-299 leaves the export out of 2.0.0's EMPOP scope). eveHap's output is
