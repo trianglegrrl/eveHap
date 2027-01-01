@@ -207,22 +207,48 @@ def classify_inputs(
 ) -> Run:
     """Classify every input in order. Ctrl-C stops the run but keeps every row finished
     before it, the samples already classified of the input being read included. With
-    ``workers`` above 1 a multi-sample VCF's batches go to that many processes
-    (``evehap.workers``); the rows and stderr are those of one worker."""
+    ``workers`` above 1 the inputs are read and classified by that many processes
+    (``evehap.worker_run``); the rows and stderr are those of one worker."""
     results: list[HaplogroupResult] = []
-    frozen = None
     if workers > 1:
-        from evehap.workers import frozen_classifier  # the pool's module: only when asked
-
-        frozen = frozen_classifier(classifier)
+        return _classify_with_workers(
+            input_files, input_format, adapter_args, classifier, dmg_filter, quiet, workers
+        )
     for done, path in enumerate(input_files):
         try:
             for result in file_results(
-                path, input_format, adapter_args, classifier, dmg_filter, quiet, workers, frozen
+                path, input_format, adapter_args, classifier, dmg_filter, quiet
             ):
                 results.append(result)
         except KeyboardInterrupt:
             return Run(results, path, len(input_files) - done)
+    return Run(results, None, 0)
+
+
+def _classify_with_workers(
+    input_files: Sequence[str],
+    input_format: str,
+    adapter_args: tuple,
+    classifier: Classifier,
+    dmg_filter: DamageFilter | None,
+    quiet: bool,
+    workers: int,
+) -> Run:
+    """``classify_inputs`` with a pool of ``workers`` processes."""
+    from evehap import workers as pool  # the pool's modules: only when asked
+    from evehap.worker_run import RunOptions, run_rows
+
+    options = RunOptions(
+        input_format, adapter_args, dmg_filter, quiet, workers, pool.frozen_classifier(classifier)
+    )
+    results: list[HaplogroupResult] = []
+    at = 0
+    try:
+        for at, row in run_rows(input_files, options, classifier):
+            if row is not None:
+                results.append(replace(row, input=input_files[at]))
+    except KeyboardInterrupt:
+        return Run(results, input_files[at], len(input_files) - at)
     return Run(results, None, 0)
 
 
@@ -249,16 +275,24 @@ def file_results(
     frozen: bytes | None = None,
 ) -> Iterator[HaplogroupResult]:
     """Classify every sample of one input file, in file order (TASKS.md B3), one row at
-    a time; every row's ``input`` is ``input_file`` as given.
+    a time; every row's ``input`` is ``input_file`` as given. With ``frozen`` (the
+    classifier for worker processes, ``evehap.workers.frozen_classifier``) and ``workers``
+    above 1, by a pool (``evehap.worker_run``).
 
     A sample that cannot be read gets a failed row (status error, TASKS.md B6) naming the
     file and the sample; the others are classified. A file that cannot be read stops
     there with a failed row without a sample id; the samples already classified are kept.
     Every reason also goes to stderr, under -q too.
     """
-    rows = _file_rows(
-        input_file, input_format, adapter_args, classifier, dmg_filter, quiet, workers, frozen
-    )
+    if workers > 1 and frozen is not None:
+        from evehap.worker_run import RunOptions, run_rows
+
+        options = RunOptions(input_format, adapter_args, dmg_filter, quiet, workers, frozen)
+        for _, row in run_rows([input_file], options, classifier):
+            if row is not None:
+                yield replace(row, input=input_file)
+        return
+    rows = _file_rows(input_file, input_format, adapter_args, classifier, dmg_filter, quiet)
     for row in rows:
         yield replace(row, input=input_file)
 
@@ -270,15 +304,10 @@ def _file_rows(
     classifier: Classifier,
     dmg_filter: DamageFilter | None,
     quiet: bool,
-    workers: int = 1,
-    frozen: bytes | None = None,
 ) -> Iterator[HaplogroupResult]:
-    """The rows of ``file_results``, before their ``input`` is set. ``frozen`` is the
-    classifier for worker processes (``evehap.workers.frozen_classifier``); with it and
-    ``workers`` above 1, a VCF of more than one batch of samples is read and classified
-    by the workers."""
-    if not quiet:
-        say(f"Processing: {as_typed_line(input_file)}")
+    """The rows of ``file_results``, before their ``input`` is set, read and classified
+    here: by the one process of a run, or by a worker given the whole file."""
+    say_start(input_file, quiet)
     unreadable = not_a_file(input_file)  # before htslib, which would log its own line
     if unreadable is not None:
         yield _failed("", f"{input_file}: {unreadable}")
@@ -289,23 +318,32 @@ def _file_rows(
             yield _failed("", f"{input_file}: {UNKNOWN_FORMAT}")
             return
         adapter = get_adapter(fmt, *adapter_args)
-        for note in adapter.file_notes(input_file):  # under -q too: no row records it
-            say(f"  Warning: {as_typed_line(note)}")
-        if workers > 1 and frozen is not None and fmt == "vcf" and dmg_filter is None:
-            batches = adapter.batches(input_file)
-            if len(batches) > 1:
-                from evehap.workers import vcf_rows
-
-                yield from vcf_rows(input_file, adapter_args, batches, frozen, quiet, workers)
-                return
+        say_notes(adapter, input_file)
         noted: frozenset = frozenset()
         for sample in adapter.extract_profiles(input_file, damage_filter=dmg_filter):
             noted = _warn_once(sample.notes, noted)
             yield _classify_sample(input_file, sample, classifier, dmg_filter, quiet)
     except Exception as e:  # the file: FILE_ERRORS are bad inputs, others bugs
-        reason = file_error_reason(e)
-        message = reason if input_file in reason else f"{input_file}: {reason}"
-        yield _failed("", message)
+        yield file_failure(input_file, e)
+
+
+def say_start(input_file: str, quiet: bool) -> None:
+    """The line that opens a file's progress."""
+    if not quiet:
+        say(f"Processing: {as_typed_line(input_file)}")
+
+
+def say_notes(adapter: Any, input_file: str) -> None:
+    """The file's own warnings (``file_notes``), under -q too: no row records them."""
+    for note in adapter.file_notes(input_file):
+        say(f"  Warning: {as_typed_line(note)}")
+
+
+def file_failure(input_file: str, error: Exception) -> HaplogroupResult:
+    """The failed row of a file that raised ``error`` while it was read, with its line
+    on stderr."""
+    reason = file_error_reason(error)
+    return _failed("", reason if input_file in reason else f"{input_file}: {reason}")
 
 
 def not_a_file(input_file: str) -> str | None:

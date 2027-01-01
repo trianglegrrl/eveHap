@@ -276,8 +276,9 @@ def main(debug: bool) -> None:
     type=click.IntRange(1),
     default=1,
     show_default=True,
-    help="Processes that read and classify a multi-sample VCF's samples, 512 samples at a "
-    "time; the output is that of one. Other inputs are read by one process",
+    help="Processes that read and classify the inputs: a multi-sample VCF's samples 512 at "
+    "a time, a FASTA's records 32 or fewer at a time, any other file whole. The output is "
+    "that of one process. About 205 MB a process",
 )
 @click.option(
     "--quiet",

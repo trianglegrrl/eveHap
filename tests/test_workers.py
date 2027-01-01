@@ -164,13 +164,17 @@ def test_the_pool_is_loaded_only_for_more_than_one_worker(
 class _InProcess:
     """A pool that runs each unit when it is submitted, here."""
 
-    def __init__(self, fail_from: int | None = None) -> None:
+    def __init__(self, fail_from: int | None = None, refuse_from: int | None = None) -> None:
         self.submitted = 0
         self.fail_from = fail_from
+        #: The unit from which ``submit`` itself raises, as a pool does once it is broken
+        self.refuse_from = refuse_from
 
     def submit(self, unit: Callable[..., Any], *args: Any) -> Future:
         future: Future = Future()
         self.submitted += 1
+        if self.refuse_from is not None and self.submitted >= self.refuse_from:
+            raise BrokenProcessPool("a worker died before this unit was handed over")
         if self.fail_from is not None and self.submitted >= self.fail_from:
             future.set_exception(BrokenProcessPool("a worker died"))
         else:
@@ -256,6 +260,38 @@ def test_a_dead_worker_is_said_with_the_count_finished(
 ) -> None:
     _rows(vcf, 3, monkeypatch, _InProcess(fail_from=2))
     assert f"after the first {SAMPLES_PER_PASS}" in capsys.readouterr().err
+
+
+def test_a_pool_that_breaks_as_a_unit_is_handed_over_keeps_the_rows_before_it(
+    vcf: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """``submit`` raises once a worker has died: the two units handed over before it are
+    finished and their rows are the file's first."""
+    rows = _rows(vcf, 3, monkeypatch, _InProcess(refuse_from=3))
+    assert [row.sample_id for row in rows[:-1]] == [
+        f"s{i:03d}" for i in range(2 * SAMPLES_PER_PASS)
+    ]
+
+
+def test_a_pool_that_breaks_as_a_unit_is_handed_over_ends_the_file_with_a_failed_row(
+    vcf: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    rows = _rows(vcf, 3, monkeypatch, _InProcess(refuse_from=3))
+    assert (rows[-1].status, "a worker process stopped" in rows[-1].error) == ("error", True)
+
+
+def test_a_pool_that_breaks_as_a_unit_is_handed_over_says_the_count_finished(
+    vcf: str, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture
+) -> None:
+    _rows(vcf, 3, monkeypatch, _InProcess(refuse_from=3))
+    assert f"after the first {2 * SAMPLES_PER_PASS}" in capsys.readouterr().err
+
+
+def test_a_pool_broken_from_its_first_unit_gives_the_failed_row_alone(
+    vcf: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    rows = _rows(vcf, 3, monkeypatch, _InProcess(refuse_from=1))
+    assert [(row.status, "after the first 0" in row.error) for row in rows] == [("error", True)]
 
 
 def test_a_worker_is_told_the_debug_flag(monkeypatch: pytest.MonkeyPatch) -> None:

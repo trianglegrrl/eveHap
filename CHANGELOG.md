@@ -31,6 +31,15 @@ All notable changes to eveHap are written here. The format follows
   samples to a unit and before R17, the 2,534-sample 1000 Genomes phase 3 VCF took 140 s on 1
   worker, 38 s on 4 and 12 s on 20, with about 170 MB of memory a worker; it has not been
   timed there since. No calls change: 95,344 calls compared, 0 differ.
+- `evehap classify --workers N` now also covers a FASTA and several input files (TASKS.md
+  R27). A FASTA's records go to the workers 32 or fewer to a unit; a BAM, CRAM, HSD or
+  array file is read whole by a worker, and so is every file of a run with
+  `--damage-filter`, which no longer forces one process. The rows, their order, stderr and
+  the exit code are those of one process: 19,132 rows compared on 1 worker against 2 and 4,
+  0 differ. If a worker stops, the file being given ends with a failed row and the files
+  after it are still classified. On a laptop the 2,534-record 1000 Genomes FASTA took 28 s
+  on 1 worker, 16 s on 2 and 9 to 10 s on 4, at about 205 MB a worker. The default is
+  still 1.
 
 ### Results change
 
@@ -397,6 +406,12 @@ All notable changes to eveHap are written here. The format follows
 
 ### Fixed
 
+- `--workers` on a multi-sample VCF: a worker process that stopped (killed for memory, a
+  crash in a library) while the run was handing over the next batch ended the file with
+  "unexpected error BrokenProcessPool ... (a bug in eveHap ...)" and dropped the rows of up
+  to three batches that were already finished. The file now ends as designed: the rows
+  of every finished batch before the break, then a failed row saying that a worker process
+  stopped and how many samples were finished (TASKS.md R3).
 - A FASTA record holding a letter whose upper case is longer than the letter is read as a
   record holding any other letter that is no base (TASKS.md B22). There are 102 such
   characters: the sharp s (U+00DF, upper case `SS`), U+0149, U+01F0, the ligatures U+FB00
