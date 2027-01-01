@@ -2023,10 +2023,10 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
     `309.1C 315.1C` and `16189C 16193.1C` included. Output spelling is Haplogrep's, whatever
     the input: `249d`, and an insertion's bases on one token (`573.1CCC`), where ISFG and
     EMPOP write `249DEL` and `573.1C 573.2C 573.3C`.
-  - **Tests:** 836 in three files, 604 pass and 232 are strict `xfail` named by the gap or step
+  - **Tests:** 840 in three files, 607 pass and 233 are strict `xfail` named by the gap or step
     below that turns them green (stage 1b had 189). What a decision asks and eveHap does today
     is a plain passing test (`249D` is `H2a5b1`, `4763a` is `H1am`, `152T 152C` is `H+152`);
-    only what fails today is an xfail. `tests/test_empop_notation.py` (402; tables
+    only what fails today is an xfail. `tests/test_empop_notation.py` (406; tables
     in `tests/empop_notation_forms.py`): each form on its node, with the rules the owner
     decided. `tests/test_empop_notation_examples.py` (358; table in
     `tests/empop_notation_examples.py`): SWGDAM's 36 examples as sequences and as lines, on
@@ -2088,20 +2088,20 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
 
     | Id | Planted change (file) | Passing tests that fail | Green | One of them, and its message |
     |---|---|---|---|---|
-    | H1 | a token ending in d is not a deletion (only DEL is) (`hsd.py`) | 90 | 2 | `a_form_of_a_node_is_called_that_node[H2a5b1:249d]`: `assert 'H2a5b' == 'H2a5b1'` |
+    | H1 | a token ending in d is not a deletion (only DEL is) (`hsd.py`) | 92 | 2 | `a_form_of_a_node_is_called_that_node[H2a5b1:249d]`: `assert 'H2a5b' == 'H2a5b1'` |
     | H2 | del and DEL are not read (only d is) (`hsd.py`) | 10 | 0 | `a_form_of_a_node_is_called_that_node[H2a5b1:249DEL]`: `assert 'H2a5b' == 'H2a5b1'` |
     | H2b | del is read in upper case only (`hsd.py`) | 5 | 0 | `a_form_of_a_node_is_called_that_node[H2a5b1:249del]`: `assert 'H2a5b' == 'H2a5b1'` |
     | H2c | a deletion range is not read (one position only) (`hsd.py`) | 5 | 0 | `a_form_of_a_node_leaves_none_of_its_motif_missing[B4:8272-8280d]`: `assert ['8281d', '82... '8286d', ...] == []` |
-    | H3 | a deletion is read as the reference base, in silence (`hsd.py`) | 82 | 2 | `a_form_of_a_node_is_called_that_node[H2a5b1:249d]`: `assert 'H2a5b' == 'H2a5b1'` |
+    | H3 | a deletion is read as the reference base, in silence (`hsd.py`) | 84 | 2 | `a_form_of_a_node_is_called_that_node[H2a5b1:249d]`: `assert 'H2a5b' == 'H2a5b1'` |
     | H3b | only the first base of a deleted run is deleted (`hsd.py`) | 4 | 0 | `a_form_of_a_node_leaves_none_of_its_motif_missing[C1:290-291d]`: `assert ['290d'] == []` |
     | H4 | a deletion is not moved to its 3' placement (`hsd.py`) | 3 | 0 | `a_form_of_a_node_leaves_over_what_the_source_says[H:515d 516d]`: `assert ['515d', '516d'] == []` |
-    | H5 | d and D are the IUPAC code for A, G or T (EMPOP's reading) (`hsd.py`) | 87 | 0 | `a_form_of_a_node_is_called_that_node[H2a5b1:249d]`: `assert 'H2a5b' == 'H2a5b1'` |
+    | H5 | d and D are the IUPAC code for A, G or T (EMPOP's reading) (`hsd.py`) | 89 | 0 | `a_form_of_a_node_is_called_that_node[H2a5b1:249d]`: `assert 'H2a5b' == 'H2a5b1'` |
     | H6 | an IUPAC code is read as its first base, a firm variant (`hsd.py`) | 13 | 0 | `an_unclear_base_leaves_the_sample_its_node[H:3010R]`: `assert 'H1' == 'H'` |
     | H7 | an IUPAC code or N is read as the reference base, in silence (`hsd.py`) | 7 | 0 | `an_unclear_base_reports_the_bases_of_its_code[H:3010R]`: `assert [] == [(3010, 'AG')]` |
     | H8 | a mixed site reports the first base of its code only (`hsd.py`) | 2 | 0 | `an_unclear_base_reports_the_bases_of_its_code[H:3010R]`: `assert [(3010, 'A')] == [(3010, 'AG')]` |
     | H9 | N is not read (refused aloud) (`hsd.py`) | 2 | 0 | `a_form_of_a_node_warns_as_the_source_says[H:3107N]`: `assert ['HSD_SKIPPED_POLYS'] == []` |
     | H10 | a token with the rCRS base written first is not read (`hsd.py`) | 2 | 5 | `a_form_of_a_node_is_called_that_node[H1:G3010A]`: `assert 'H' == 'H1'` |
-    | H11 | a substitution is read as the reference base, in silence (`hsd.py`) | 300 | 7 | `a_form_of_a_node_is_called_that_node[H1:3010A]`: `assert 'H2a2a1' == 'H1'` |
+    | H11 | a substitution is read as the reference base, in silence (`hsd.py`) | 301 | 7 | `a_form_of_a_node_is_called_that_node[H1:3010A]`: `assert 'H2a2a1' == 'H1'` |
     | H12 | the rCRS base as a suffix is refused as no difference (`hsd.py`) | 1 | 3 | `a_form_of_a_node_warns_as_the_source_says[H:3010G]`: `assert ['HSD_SKIPPED_POLYS'] == []` |
     | H13 | an insertion is read as no insertion, in silence (`hsd.py`) | 60 | 5 | `a_form_of_a_node_is_called_that_node[H40a:5752.1A]`: `assert 'H40' == 'H40a'` |
     | H14 | only the first base of a multi-base insertion token is kept (`hsd.py`) | 4 | 0 | `a_form_of_a_node_leaves_none_of_its_motif_missing[N22a:292.1AT]`: `assert ['292.1AT'] == []` |
@@ -2113,7 +2113,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
     | H20 | the range is not used: every position is covered (`hsd.py`) | 6 | 0 | `a_range_covers_its_positions[16024-576]`: `assert 0.99994 == 0.06772` |
     | H21 | a range that wraps through 16569 loses its first part (`hsd.py`) | 1 | 0 | `a_range_covers_its_positions[16024-576]`: `assert 0.03476 == 0.06772` |
     | H22 | range segments are separated by ; only (`hsd.py`) | 2 | 0 | `a_range_covers_its_positions[16024-16569 1-576]`: `assert None == 0.06772` |
-    | H23 | tokens in one column are not split at spaces (`hsd.py`) | 134 | 10 | `a_form_of_a_node_is_called_that_node[H1:3010A]`: `assert 'H2a2a' == 'H1'` |
+    | H23 | tokens in one column are not split at spaces (`hsd.py`) | 137 | 10 | `a_form_of_a_node_is_called_that_node[H1:3010A]`: `assert 'H2a2a' == 'H1'` |
     | H24 | only the first polymorphism column is read (`hsd.py`) | 186 | 2 | `the_line_lists_the_published_variants[rCRS:3]`: `assert [] == ['16188T', '16189C']` |
     | H25 | the third column is always a haplogroup (`hsd.py`) | 1 | 0 | `a_layout_of_the_line_is_read[no haplogroup column]`: `assert 'H2a2a1' == 'H1'` |
     | H26 | lower case is not read at all (refused aloud) (`hsd.py`) | 1 | 7 | `a_lower_case_transversion_is_firm`: `assert 'H1' == 'H1am'` |
@@ -2142,26 +2142,26 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
     | T7 | the hand-built sequence puts a deletion one base 3' (`empop_notation_forms.py`) | 86 | 1 | `a_form_spells_the_sequence_of_its_node[H2a5b1:248d]`: the two sequences differ |
     | H31 | N is a mixed site of A, C, G and T (`hsd.py`) | 3 | 0 | `a_form_of_a_node_warns_as_the_source_says[H:3107N]`: `assert ['AMBIGUOUS_BASE'] == []` |
     | H32 | only a '-' before the position makes an insertion: 315.1C is refused aloud (`hsd.py`) | 70 | 10 | `a_form_of_a_node_is_called_that_node[H40a:5752.1A]`: `assert 'H40' == 'H40a'` |
-    | H33 | a substitution needs the rCRS base first: 3010A is refused aloud (`hsd.py`) | 274 | 11 | `a_form_of_a_node_is_called_that_node[H1:3010A]`: `assert 'H' == 'H1'` |
+    | H33 | a substitution needs the rCRS base first: 3010A is refused aloud (`hsd.py`) | 275 | 11 | `a_form_of_a_node_is_called_that_node[H1:3010A]`: `assert 'H' == 'H1'` |
     | H34 | '.X' is read as '.1' and 'A/G' as its first base (`hsd.py`) | 6 | 0 | `an_unreadable_form_is_refused_aloud[H:3010A/G]`: `assert [] == ['HSD_SKIPPED_POLYS']` |
     | H35 | a base written before the position is the sample's base (alt first) (`hsd.py`) | 1 | 1 | `a_form_of_a_node_is_called_that_node[H1:G3010A]`: `assert 'H' == 'H1'` |
     | T8 | the parent's line keeps the variant of the branch (`empop_notation_forms.py`) | 21 | 8 | `a_form_of_a_node_is_called_that_node[C1f:247d]`: `assert 'C1' == 'C1f'` |
     | H36 | the base written before the position is ignored (A3010A is 3010A) (`hsd.py`) | 1 | 1 | `an_unreadable_form_leaves_the_sample_its_node[H:A3010A]`: `assert 'H1' == 'H'` |
-    | H37 | of two tokens at one position the first wins (`hsd.py`) | 2 | 2 | `two_bases_at_one_position_keep_the_variant[152T 152C]`: `assert 'H' == 'H+152'` |
+    | H37 | of two tokens at one position the first wins (`hsd.py`) | 3 | 3 | `two_bases_at_one_position_keep_the_variant[152T 152C]`: `assert 'H' == 'H+152'` |
     | T9 | an example's alignment is mistyped (60.1T as 61.1T) (`empop_notation_examples.py`) | 1 | 4 | `the_alignment_spells_the_sample_the_supplement_prints[16]`: `assert 'CACTTTCTGTCTGGG' == 'CACTTTTCGTCTGGG'` |
     | W1 | challenger: 249D is IUPAC A/G/T (`hsd.py`) | 1 | 0 | `a_capital_d_is_a_deletion`: `assert 'H2a5b' == 'H2a5b1'` |
     | W3 | challenger: every lower-case base unclear, the transversion too (`hsd.py`) | 1 | 10 | `a_lower_case_transversion_is_firm`: `assert 'H1' == 'H1am'` |
-    | W4 | challenger: lower case firm, one generic warning (`hsd.py`) | 0 | 0 | none fails and none turns green: the xfails of gap 3 stay red, on the call and on the warning's code |
+    | W4 | challenger: lower case firm, one generic warning (`hsd.py`) | 0 | 0 | none fails and none turns green: the xfails of gap 3 stay red |
     | W5 | challenger: two bases, the last wins, with the warning (`hsd.py`) | 0 | 4 | `two_bases_at_one_position_carry_a_warning[152C 152T]`: passes (strict xfail) |
-    | W6 | challenger: two bases, both refused (`hsd.py`) | 2 | 4 | `two_bases_at_one_position_keep_the_variant[152T 152C]`: `assert 'H' == 'H+152'` |
+    | W6 | challenger: two bases, both refused (`hsd.py`) | 3 | 4 | `two_bases_at_one_position_keep_the_variant[152T 152C]`: `assert 'H' == 'H+152'` |
     | W7 | challenger: two bases, one order only made a mixed site (`hsd.py`) | 1 | 0 | `two_bases_at_one_position_keep_the_variant[152A 152C]`: `assert 'H' == 'H+152'` |
-    | G1 | challenger: lower case and D as decided, two bases a mixed site (`hsd.py`) | 2 | 12 | `two_bases_at_one_position_keep_the_variant[152T 152C]`: `assert 'H' == 'H+152'` |
-    | G2 | candidate: the decisions as ruled (lower case split, D warns, two tokens keep the variant) (`hsd.py`) | 0 | 22 | `an_unclear_base_leaves_the_sample_its_node[H:3010a]`: passes (strict xfail) |
-    | G3 | candidate G2, but a deletion wins over a base (`hsd.py`) | 0 | 20 | `an_unclear_base_leaves_the_sample_its_node[H:3010a]`: passes (strict xfail) |
-    | G4 | candidate G2, but the rCRS base wins over a variant (`hsd.py`) | 1 | 21 | `two_bases_at_one_position_keep_the_variant[152T 152C]`: `assert 'H' == 'H+152'` |
-    | G5 | candidate G2, but a transversion wins over a transition (`hsd.py`) | 1 | 21 | `two_bases_at_one_position_keep_the_variant[152A 152C]`: `assert 'H' == 'H+152'` |
-    | G6 | candidate G2, without the two-bases warning (`hsd.py`) | 0 | 16 | `an_unclear_base_leaves_the_sample_its_node[H:3010a]`: passes (strict xfail) |
-    | CP1 | challenger: d silently IUPAC (EMPOP d) (`hsd.py`) | 87 | 0 | `a_form_of_a_node_is_called_that_node[H2a5b1:249d]`: `assert 'H2a5b' == 'H2a5b1'` |
+    | G1 | challenger: lower case and D as decided, two bases a mixed site (`hsd.py`) | 3 | 12 | `two_bases_at_one_position_keep_the_variant[152T 152C]`: `assert 'H' == 'H+152'` |
+    | G2 | candidate: the decisions as ruled (lower case split, D warns, two tokens keep the variant) (`hsd.py`) | 3 | 22 | `two_tokens_at_one_position_list_the_other[152C 152A]`: `assert '152A' in []` |
+    | G3 | candidate G2, but a deletion wins over a base (`hsd.py`) | 1 | 20 | `two_tokens_at_one_position_list_the_other[152C 152A]`: `assert '152A' in []` |
+    | G4 | candidate G2, but the rCRS base wins over a variant (`hsd.py`) | 4 | 21 | `two_bases_at_one_position_keep_the_variant[152T 152C]`: `assert 'H' == 'H+152'` |
+    | G5 | candidate G2, but a transversion wins over a transition (`hsd.py`) | 3 | 22 | `two_bases_at_one_position_keep_the_variant[152A 152C]`: `assert 'H' == 'H+152'` |
+    | G6 | candidate G2, without the two-bases warning (`hsd.py`) | 3 | 16 | `two_tokens_at_one_position_list_the_other[152C 152A]`: `assert '152A' in []` |
+    | CP1 | challenger: d silently IUPAC (EMPOP d) (`hsd.py`) | 89 | 0 | `a_form_of_a_node_is_called_that_node[H2a5b1:249d]`: `assert 'H2a5b' == 'H2a5b1'` |
     | CP2 | challenger: deletion range loses its last position (`hsd.py`) | 4 | 0 | `a_form_of_a_node_leaves_none_of_its_motif_missing[C1:290-291d]`: `assert ['290d'] == []` |
     | CP3 | challenger: multi-base insertion reversed (`hsd.py`) | 4 | 0 | `a_form_of_a_node_leaves_none_of_its_motif_missing[N22a:292.1AT]`: `assert ['292.1AT'] == []` |
     | CP5 | challenger: N is a deletion (`hsd.py`) | 1 | 0 | `an_unclear_base_is_not_a_covered_position[H:3010N]`: `assert 0.99994 == 0.99988` |
@@ -2170,12 +2170,27 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
     | CP8 | challenger: an insertion anchor one base 3' (`hsd.py`) | 84 | 8 | `a_form_of_a_node_is_called_that_node[H40a:5752.1A]`: `assert 'H40' == 'H40a'` |
     | D4 | the reference no longer says the output is not an EMPOP profile (`empop-notation.md`) | 1 | 0 | `the_reference_says_the_output_is_not_an_empop_profile`: `assert "eveHap's output is not an EMPOP profile" in (the document)` |
     | T10 | the insertion beside a substitution is mistyped (5748.1A as 5751.1A, the stored sequence) (`test_empop_notation.py`) | 1 | 0 | `an_insertion_moved_past_a_substitution_is_another_sequence[H40]`: the two sequences differ |
+    | N1 | candidate: --notation as ruled, on the decisions of G2 (`cli.py`) | 3 | 81 | `two_tokens_at_one_position_list_the_other[152C 152A]`: `assert '152A' in []` |
+    | N2 | candidate N1, the two modes swapped in the reader (`cli.py`) | 3 | 31 | `two_tokens_at_one_position_list_the_other[152C 152A]`: `assert '152A' in []` |
+    | N3 | candidate N1, but empop keeps a lower-case transversion firm (`cli.py`) | 3 | 78 | `two_tokens_at_one_position_list_the_other[152C 152A]`: `assert '152A' in []` |
+    | N4 | candidate N1, but empop reads D as a deletion (`cli.py`) | 3 | 77 | `two_tokens_at_one_position_list_the_other[152C 152A]`: `assert '152A' in []` |
+    | N5 | candidate N1, but empop reads d as a deletion (`cli.py`) | 3 | 78 | `two_tokens_at_one_position_list_the_other[152C 152A]`: `assert '152A' in []` |
+    | N6 | candidate N1, but phylotree leaves a lower-case transition unclear (the default's rule) (`cli.py`) | 3 | 73 | `two_tokens_at_one_position_list_the_other[152C 152A]`: `assert '152A' in []` |
+    | N7 | candidate N1, but phylotree warns as the default does (`cli.py`) | 3 | 80 | `two_tokens_at_one_position_list_the_other[152C 152A]`: `assert '152A' in []` |
+    | N8 | candidate N1, but the options column does not carry the notation (`cli.py`) | 3 | 79 | `two_tokens_at_one_position_list_the_other[152C 152A]`: `assert '152A' in []` |
+    | N9 | candidate N1, but the option is accepted for any input (`cli.py`) | 3 | 79 | `two_tokens_at_one_position_list_the_other[152C 152A]`: `assert '152A' in []` |
+    | N10 | candidate N1, but empop keeps a base beside a deletion (`cli.py`) | 3 | 75 | `two_tokens_at_one_position_list_the_other[152C 152A]`: `assert '152A' in []` |
+    | N11 | candidate N1, but the default's warning does not name the option (`cli.py`) | 3 | 80 | `two_tokens_at_one_position_list_the_other[152C 152A]`: `assert '152A' in []` |
+    | N12 | candidate N1, but phylotree leaves a lower-case insertion unknown (`cli.py`) | 3 | 80 | `two_tokens_at_one_position_list_the_other[152C 152A]`: `assert '152A' in []` |
+    | N13 | candidate N1, but empop reports D as a deletion-or-base mixture, not A, G, T (`cli.py`) | 3 | 80 | `two_tokens_at_one_position_list_the_other[152C 152A]`: `assert '152A' in []` |
+    | N14 | candidate N1, but phylotree does not warn of two tokens at one position (`cli.py`) | 3 | 79 | `two_tokens_at_one_position_list_the_other[152C 152A]`: `assert '152A' in []` |
 
-    **Tally:** 82 planted changes: 40 in the HSD reader or the hotspot rule, 7 in the FASTA
+    **Tally:** 96 planted changes: 40 in the HSD reader or the hotspot rule, 7 in the FASTA
     reader or the placement rule both readers share, 10 in the tests' own tables, 4 in the
-    documents, 2 fixes (X), and 19 from the review of stage 1c: the challenger's own plants
-    (W and CP; its P4 edits a text that is not in the file and was not run) and candidate
-    readings of the decisions (G). Each of the 604 passing tests fails under at least one.
+    documents, 2 fixes (X), 19 from the review of stage 1c, the challenger's own plants (W
+    and CP; its P4 edits a text that is not in the file and was not run) and candidate
+    readings of the decisions (G), and 14 stand-ins for `--notation` (N). Each of the 607
+    passing tests fails under at least one.
     H11, H23 and H33 lose every substitution or every token of a line and break 90 tests or
     more each; without them 25 tests are left unbroken, all of them tests of a substitution,
     of the separator or controls on a motif of substitutions, whose own fault these are. The
@@ -2199,11 +2214,12 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
     | a transversion wins over a transition | G5 | `keep_the_variant[152A 152C]` fails |
     | no warning for two bases | G6 | no test fails; the 6 warning xfails stay red |
 
-    G2, the decisions as ruled, turns the 22 xfails of those decisions green and fails no
-    passing test. It is a stand-in, not the fix: it takes "the base the tree knows" to be
-    the transition, and writes no text, so the two xfails on the text of a lower-case
-    transversion stay red under it.
-  - **The strict xfails, conversely.** 232: 85 in the forms, 88 in the examples, 59 for
+    G2, the decisions as ruled, turns the 22 xfails of those decisions green. It is a
+    stand-in, not the fix: it takes "the base the tree knows" to be the transition; it
+    drops the other token, so the three passing `list_the_other` tests fail under it and the
+    fourth stays red; and it writes no text, so the two xfails on the text of a lower-case
+    transversion stay red.
+  - **The strict xfails, conversely.** 233: 86 in the forms, 88 in the examples, 59 for
     `--notation`. Each fails today on the value in its row, not on a bare "not equal"
     (`--runxfail`). The forms: `'H2a5b' == 'H2a5b1'` for the four spellings of gap 1, `'H40' ==
     'H40a'` for the three of gap 2, `'M37' == 'M37+152+151'`, `'M30' == 'M30a'`, `'J2a1a1' ==
@@ -2217,9 +2233,10 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
     == ['16189C', '16191.1C', '16192T']`, and the two calls, as `'H2a2a1' == 'R'`. The option:
     all 59 on the option's absence (click's "No such option '--notation'", or a text that
     does not name it). Under the
-    planted changes, 36 pass under a fix or candidate reading (X1 11, X2 3, H26 7, H27 2, G2
-    22) and 80 only under some fault, with passing tests failing beside them; 116 under none, the
-    option's and most of the examples', which need the code. An xfail asserts one field, so a
+    planted changes, 95 pass under a fix or stand-in (X1 11, X2 3, H26 7, H27 2, G2 22, N1
+    those 22 and the option's 59) and 81 only under some fault, with passing tests failing
+    beside them; 57 under none: 44 of the examples' lists, which need the alignment code, and
+    13 on a warning, a call or a text that no plant writes. An xfail asserts one field, so a
     fault can turn one green for the wrong reason (H28, which drops the last position of a
     range, makes the "not a covered position" xfails pass; a mistyped example made four pass
     until the table was checked against the sample the supplement prints). That is why each
@@ -2240,8 +2257,39 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
     (row 8), by anything. `score` and `quality`, for want of an independent value. Not tested
     here because no single fault in the reader breaks them: the order of tokens at different
     positions, a header line, a comment line, a trailing tab, CR LF. Only the rCRS tree is used;
-    `rsrs`, `rcrs17` and `mitoleaf` are not. The `--notation` tests cannot be broken first: the
-    option does not exist, so all of them fail on its absence and none has been seen to pass.
+    `rsrs`, `rcrs17` and `mitoleaf` are not.
+  - **What each xfail that nothing in today's reader turns green will assert.** The option
+    does not exist, so today every `--notation` test fails on its absence. Each was therefore
+    run against a stand-in option planted in the scratch copy (N1: a `--notation` choice in
+    `cli.py`, the three readings in `hsd.py`, `notation=` in the options text), under which
+    all 59 pass with the 22 xfails of the decisions, and then against wrong variants of it:
+
+    | Test (`tests/test_empop_notation_option.py`) | Exact value asserted | Wrong variant that leaves it red |
+    |---|---|---|
+    | `phylotree_notation_calls_as_haplogrep_does` | `haplogroup ==` `H1am` (`4763a`), `H1` (`3010a`), `H+152` (`152c`, `152C 152d`, `152d 152C`), `H40a` (`5752.1a`), `H2a5b` (`249a`), `H2a5b1` (`249D`, `249d`) | N2 modes swapped; N6 a transition unclear; N12 an insertion unknown |
+    | `phylotree_notation_covers_the_position` | `coverage_fraction == 0.99994` for all nine | N2; N6 |
+    | `phylotree_notation_gives_no_warning` | `warnings == []` for the seven single tokens | N2; N7 warns as the default (`249D` only: the stand-in's phylotree branch never reaches the lower-case warning) |
+    | `phylotree_notation_warns_of_two_tokens` | `warnings == ['HSD_TWO_BASES']` for the two pairs | N14 |
+    | `empop_notation_leaves_the_sample_its_node` | `haplogroup ==` `H1`, `H`, `H`, `H40`, `H2a5b`, `H2a5b`, `H2a5b`, `H`, `H` | N2; N3 transversion firm; N4 `D` a deletion; N5 `d` a deletion; N10 a base kept beside a deletion |
+    | `empop_notation_does_not_cover_the_position` | `coverage_fraction == 0.99988`; `0.99994` for `5752.1a` | N2; N3; N4; N5; N10 |
+    | `empop_notation_scores_no_firm_variant` | the firm token (`4763A`, `3010A`, `152C`, `5752.1A`, `249d`) in neither list | N3; N4; N5; N10 |
+    | `empop_notation_reports_a_capital_d_as_a_g_or_t` | `mixed_site_list == [(249, 'AGT')]` | N4; N13 a mixture with a gap |
+    | `the_options_column_names_the_notation` | `notation=phylotree`, `notation=empop` among the `;`-separated options | N8 |
+    | `the_warning_with_no_option_names_the_option` | `--notation` in what the CLI says of the token file | N11 |
+    | `the_option_is_refused_for_an_input_that_is_not_hsd` | `HSD` in the message, for a FASTA | N9 |
+
+    Weak, and said plainly: the last two assert a word, not a sentence (the texts are not
+    written; step 11's table of sentences and claims is where each is held to its
+    behaviour); "scores no firm variant" is an absence, and stands beside the call and the
+    coverage for that reason; "no warning" under `phylotree` is asserted for nine rows, not
+    for every token a file may hold; and nothing asserts what `--notation empop` warns or
+    says beyond the options column. The 88 xfails on SWGDAM's examples assert equality with
+    the published list (`sorted(found + extra) ==` the motif and the example's tokens, less
+    Haplogrep's hotspots) and one call for the sequence and the line: a reader that gives
+    any other alignment leaves them red, and the faults in the FASTA reader that turn some
+    green (F5, F6) break passing tests beside them. The gap 10 pair asserts `'H40'` and
+    `'16191.1C' in extra_mutations`; the text xfails of the transversion assert two words,
+    and are weak as the two above are.
   - **Fixture trees.** `tests/test_empop_notation.py` uses no fixture tree. Of the five HSD
     test files under `tests/test_adapters/`, four assert the profile and no call. The fifth,
     `test_hsd_code_deletion_placement.py`, has five tests on the bundled tree and two on a
@@ -2282,9 +2330,13 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
     5. **Contradictions.** Two tokens at one position (R-286, R-293), whether the other is
        the rCRS base, another base or a deletion: the tree's variant is scored whatever the
        order, with `HSD_TWO_BASES`; today the last base wins and a deletion wins over a base,
-       so `152C 152T`, `152C 152A` and `152C 152d` in either order are `H`. To settle when
-       built: how the reader knows which of two bases the tree carries (the tests use one
-       the tree has and one it has not). A base beside a code (`152C 152Y`) is a mixed site
+       so `152C 152T`, `152C 152A` and `152C 152d` in either order are `H`. The behaviour
+       pinned is Haplogrep's: the variant the tree knows is scored, and the other token is
+       listed as private (`152A` or `152d` in `extra_mutations`). **The fix needs a design
+       for it:** eveHap's profile holds one observation a position, and the reader does not
+       know the tree, so which of two bases is "the one the tree knows" and where the other
+       is kept are to be designed (the tests use one base the tree has and one it has not;
+       whether the rCRS base `152T` is listed is left to that design and not asserted). A base beside a code (`152C 152Y`) is a mixed site
        already, in both orders (`tests/test_adapters/test_hsd_ambiguity.py`), and stays
        one. Refused aloud, as `3010A/G` is: a base before the position that
        is not the rCRS base (`A3010G`, `A3010A`) and an insertion numbered from 2 (`5752.2A`
@@ -2324,9 +2376,11 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
         column carries `notation=`, so two runs differ visibly; the default's value is to be
         named when built (`docs/outputs.md` fills the defaults in). Tests:
         `tests/test_empop_notation_option.py`, strict xfails that fail today on "No such
-        option". Not settled by the ruling, read from Haplogrep and put in the tests as such:
-        under `phylotree` a lower-case transition and a lower-case insertion are firm, as
-        Haplogrep 3.3.2 calls them (`3010a` `H1`, `152c` `H+152`, `5752.1a` `H40a`).
+        option". Under `phylotree` a lower-case transition and a lower-case insertion are firm
+        too, as Haplogrep 3.3.2 calls them (`3010a` `H1`, `152c` `H+152`, `5752.1a` `H40a`).
+        That follows from R-292, not from words of the owner's: what the lead put to her and
+        she accepted was "the PhyloTree reading applies throughout, with no warning" (lead,
+        2027-01-01).
     11. **Guidance in the output (R-285).** Where eveHap's reading of a token depends on the
         convention (lower case, `D`, two tokens at one position, the spelling of the
         length-variant regions, output that is not an EMPOP profile), the output says what was
