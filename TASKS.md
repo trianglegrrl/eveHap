@@ -1350,6 +1350,50 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
     `rsrs`, `rcrs17` and mitoLeaf, 0 differ with the rule on or off); on a local copy of
     the mitoLeaf tree, not the pinned version, 3,999 complete made sequences, 0 differ
     from an independent version of the rule.
+  _Rebased (depth-cumulative, 2027-01-01):_ `depth-rule` and `depth-cumulative` were
+  rebased from `d38594e` onto the speed stack, `workers-start` at `29719c7` (R12 to R29:
+  the scorer in Rust, the fast FASTA and VCF readers, R20, `--workers` for FASTA and HSD).
+  The same 7 and 18 commits, none squashed. The commits this task's notes and
+  `validation/results/a42/` name are now, old to new (the old ones stay on
+  `backup/depth-rule-3c92250` and `backup/depth-cumulative-c1d83ec`): `c4d999e` `5f97d24`,
+  `1bb03c2` `3d0d946`, `331e8ff` `f32d027`, `3c92250` `9180358`, `44df1b6` `6cb16b8`,
+  `2bc740a` `cb4439a`, `92f4130` `170852f`, `11c6a18` `b6a3edf`, `19d0f49` `2d11365`,
+  `3023d5a` `5db5ff4`, `f9fb903` `2ecb618`, `5d9c27c` `e589ac5`, `c1d83ec` `c5479b7`. The
+  stored results and the VM's runs are of the old ones.
+  Changed in the rebase, two things. `profile_is_complete`
+  (`evehap/core/complete_input.py`, in `3d0d946`) takes the depth from the profile's facts
+  (R15) and asks it only of reads: as written it read all 16,569 observations of every
+  FASTA and HSD sample for a depth nothing uses. Six tests in
+  `tests/test_core/test_complete_input.py`, seen to fail first. No output changes, so
+  `CHANGELOG.md` has no entry for it. And the harness's patch of `Classifier._place`
+  (`tests/truth/simulation/depth_candidate.py`, in `ceae429`) takes and hands on the
+  facts, as `_place` now does. The rule itself is in the back-off, which reads the Rust
+  scorer's ranking as it reads the Python scorer's list: nothing was needed of the crate,
+  and no sample is sent to the Python scorer.
+  Proved on a Mac, the stack without the rule (`e381520`) against the rebased head
+  (`f2ed69c`, which `c5479b7` differs from by the help text and documents of `29719c7`
+  alone), every column but `input` and `evehap_version`: the golden set (129) and the
+  2,534 phase 3 sequences as FASTA and as HSD, each on `rcrs`, `rsrs` and `rcrs17`, and
+  the HSD fixture (4): 15,603 calls, 720 moved (golden 12, 7, 9; FASTA 142, 101, 103; HSD
+  the same; fixture 0), every one listed in `validation/results/a42/rebase/`. Against this
+  task's record: 0 recorded and not moved, 0 moved and not recorded, 0 moved to another
+  call, score or label; HG04182 on `rsrs` is `D4 0.899 medium` on both. With
+  `EVEHAP_SCORER=python` (FASTA and HSD) and `EVEHAP_FASTA=reference` (FASTA), 2,534 on
+  `rcrs` and `rsrs`: the same bytes as the default. `--workers` 1 against 4, FASTA and HSD
+  on `rcrs` and `rsrs`: the same bytes. The 18 FASTA rows of `pinned_cases.tsv` through
+  the CLI under each engine: as recorded. Fast tier at `f2ed69c`, 9,269 passed, with the
+  default engines and again with the Python scorer and the reference FASTA and VCF
+  readers. Time, 2,534 on `rcrs`, one process, on a busy laptop: FASTA about 25 s and HSD
+  about 9.7 s with and without the rule; the rule's own work is about 0.1 s.
+  Stale stored results. By content, three files made at `331e8ff`, before `EHCAW`:
+  `validation/results/1kg-phase3/fasta.rsrs.json` and `vcf.rsrs.json` (HG04182,
+  `D4j+16311T!`, now `D4`) and `validation/results/hgdp/bam.rsrs.vs-haplogrep3-fasta.json`
+  (HGDP01386, `H3am`, now `H`). By provenance only (they name `331e8ff`): every other
+  file of `validation/results/` but `a42`, and `tests/truth/simulation/results/`.
+  Left for the end verification, on the VM: the 80,000-sample simulation and the depth
+  harness on it; every validation set (the phase 3 VCF, the HGDP, NYGC and AADR reads),
+  and with them the stored results made again; `scripts/compare_scorer_engines.py`;
+  Linux; the slow tier. Not run, as before: CRAM input, the mitoLeaf tree.
 
 - [ ] **A44** On `rsrs`, common back-mutated states carry a rare change's weight _(review of A42, 2026-12-31; not worked; for the owner's rule)_  
   `evehap/data/phylotree/weights-rsrs.txt` gives 16311C a weight of 8.8 and 182T 10.0,
