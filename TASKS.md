@@ -4975,6 +4975,116 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
     with the slow tests; the validation sets; the timing on the VM; a review of this
     change in a fresh context.
 
+- [x] **R27** `--workers` for a FASTA and for several files _(lead, 2027-01-01 UTC, owner's R-273)_  
+  Haplogrep 3 uses every core it is given; eveHap's `--workers` (R3) covered one
+  multi-sample VCF. R14, R20 and further one-core FASTA work are stopped (R-273), and this
+  is done in their place. Design, its review and the challenge (3 findings hold, 2
+  corrected, 0 wrong, 0 not required, 1 added): `docs/design/workers.md`, "R27".  
+  _Done (`fasta-workers`, 2027-01-01):_ with `--workers N` above 1 a FASTA's records go to
+  the workers 32 or fewer to a unit (closed at about 1 MB of sequence), a VCF's samples a
+  batch a unit as before, and every other file whole; one pool serves the run. The TSV, the
+  JSON, stderr and the exit code are those of one worker. The default is still 1.
+  - **What reads what.** The parent reads a FASTA as one process does and sends records as
+    text (`FASTAAdapter.chosen_records`); a worker places, aligns and classifies
+    (`workers.fasta_unit`). A BAM, CRAM, HSD or array file, a FASTA of one record and a
+    file that cannot be read are a unit each, read by the worker with the code of a
+    one-worker run (`workers.file_unit`), its stderr taken at the file descriptor so that
+    htslib's own lines come in the file's turn. With the damage filter every file is a
+    unit; it no longer forces one process. A run of one unit starts no pool.
+    `evehap/worker_run.py` is the parent's side.
+  - **A worker that stops.** The file in hand ends with a failed row, its earlier rows
+    kept; the files after it are read by a new pool (exit code 1). Seen with a real
+    SIGKILL on 2 workers: the 2,534-record FASTA stopped at 448 rows and a failed row, and
+    the golden FASTA after it gave its 129; with a BAM before and after, both BAMs called.
+    Before R27, first commit (`fix: ... (R3)`): `pool.submit` raises `BrokenProcessPool`
+    itself once a pool is broken, and R3 guarded only `.result()`, so a worker that stopped
+    as a batch was handed over gave "unexpected error ... a bug in eveHap" in place of the
+    designed row.
+  - **A damaged gzip FASTA** gives one failed row and no call on any number of workers
+    (`file_notes` reads the whole file first); the design's first text was wrong and is
+    corrected. "An error after earlier rows" is tested by a fault put in the second pass.
+  - **`--debug`:** the frames of a traceback for an error raised in the parent differ from
+    a one-worker run's, as R3's do; the tests compare stderr without frames. On the sets
+    below `--debug` stderr was the same bytes, frames included.
+  - **Quick proof (R-262), laptop, 1 worker against 2 and 4** (3 where said): exit code,
+    TSV, JSON, stderr and stdout, whole files, byte for byte.
+
+    | Set | Rows | Exit | Differ |
+    |---|---|---|---|
+    | The 2,534-record FASTA, rcrs; and with `-q` (1 against 4) | 2,534 | 0 | 0 |
+    | Golden FASTA (gzip, 129), on rcrs, rsrs, rcrs17 and mitoleaf; and `--top-n 3 --debug` | 129 | 0 | 0 |
+    | R19's 42 odd and broken FASTA files (gzip, damaged gzip, bytes that are not text, no header, duplicates) in one run: as given, `-q`, `--sample-id a`, `--sample-id nobody`, `--format fasta`; `--debug` (1 against 3) | 57, 57, 45, 42, 57 | 1 | 0 |
+    | Each of the 42 alone (1 against 3) | 42 runs | | 0 |
+    | 14 files mixed: BAM, CRAM, HSD, a 1,046-sample VCF (three units) twice, the golden FASTA, an array export, a BAM repeated, a directory, a text file, a damaged gzip, a three-record FASTA; and with `-q` | 2,237 | 1 | 0 |
+    | The same with a file that does not exist: refused before any is read | 0 | 2 | 0 |
+    | 12 BAMs with `--damage-filter`; without | 12 | 0 | 0 |
+    | 200 of the 2,534 with `EVEHAP_SCORER=python`; with `EVEHAP_FASTA=reference`; and each on 4 workers against the default engines on 1 | 200 | 0 | 0 |
+
+    19,132 rows compared with one worker's (a row counted once for each worker count), 0
+    differ; stderr the same bytes in every run.
+  - **Planted faults** (31, each against `tests/test_workers.py`,
+    `tests/test_workers_fasta.py` and `tests/test_workers_files.py`, stopped at the first
+    failure):
+
+    | Fault | A test that fails |
+    |---|---|
+    | Rows out of order: the newest unit given first; units given as they finish | `test_the_tsv_is_the_one_worker_runs`, `test_units_run_here_give_the_one_worker_rows` |
+    | A worker's warning lost: a FASTA worker's lines; a whole file's lines; a split file's opening lines | `test_stderr_is_the_one_worker_runs`, `test_mixed_files_are_the_one_worker_runs` |
+    | A warning said twice: a sample's lines; a whole file's lines; a file's note once a unit | `test_stderr_is_the_one_worker_runs`, `test_mixed_files_are_the_one_worker_runs`, `test_quiet_stderr_is_the_one_worker_runs` |
+    | A batch dropped: the last; a full one | `test_the_tsv_is_the_one_worker_runs`, `test_a_unit_is_closed_at_its_bases_too` |
+    | A batch read twice; a batch not emptied | `test_the_tsv_is_the_one_worker_runs` |
+    | The cap ignored | `test_a_unit_is_closed_at_its_bases_too` |
+    | The submit guard removed | `test_a_pool_that_breaks_as_a_unit_is_handed_over_keeps_the_rows_before_it` |
+    | No new pool after a break; a new pool, the waiting units not handed to it | `test_a_pool_that_breaks_fails_the_fasta_in_hand_and_no_other`, `test_a_pool_that_breaks_fails_the_file_in_hand_and_no_other` |
+    | A broken pool does not end its file; a file that ended keeps its waiting units; is still read | `test_a_dead_worker_keeps_the_rows_before_it`, `test_a_dead_worker_keeps_the_rows_of_the_units_before` |
+    | The records before a parent error lost; the error swallowed | `test_a_file_failing_in_its_second_pass_keeps_the_rows_before` |
+    | The finished samples not counted | `test_a_dead_worker_is_said_with_the_count_finished` |
+    | A pool for a run of one unit; a FASTA of one record split | `test_one_record_chosen_starts_no_pool` |
+    | The damage filter ignored by a split file | `test_with_the_damage_filter_every_file_is_a_unit` (added for it) |
+    | A unit a worker, not four | `test_a_unit_holds_a_sixteenth_of_the_file_a_four_worker_and_at_most_32` |
+    | No bound on the units handed over ahead | `test_units_are_handed_over_two_a_worker_ahead_at_most` (added for it) |
+    | htslib's own stderr not taken | `test_what_htslib_says_itself_comes_in_its_file_s_turn` (rewritten for it: a CRAM without an index) |
+    | A unit's exception raised in the parent | `test_a_unit_that_raises_fails_its_file_as_a_bug` |
+
+    **Two are not caught, and are equivalent:** a FASTA worker's notes lost (no FASTA
+    sample carries a note; a VCF's are R3's, and tested), and a worker making its FASTA
+    adapter again for every unit (the same rows, more time).
+  - **Laptop timing**, the 2,534 on rcrs, one run each beside the proof (busy laptop):
+    28.4 and 28.3 s on 1 worker, 15.7 s on 2, 9.7 and 9.4 s on 4. Golden 129: 2.3, 1.9
+    and 1.7 s. 12 BAM fixtures of 0.1 s each: 1.1, 1.2 and 1.4 s (the pool's start is what
+    a small run pays). Memory, from the design's prototype, not measured again: about 205
+    MB a worker and 90 MB for the parent.
+  - **Tests.** Fast tier once, 2 workers: 8,174 passed, 16 skipped, 2 failed, both checks
+    of the repository on the new module: three constants not named in
+    `tests/test_readme_thresholds.py`, and two records of the scheduler that were
+    dataclasses not frozen. The constants are named and the records made immutable
+    (NamedTuples, replaced, not written to); those two files, the three worker test files
+    and four others were run again (254 passed), not the tier, and the proof above and the
+    planted faults were run again on that code. `ruff`, `black`: clean; `mypy`: the 4
+    errors every base has. The new tests with a real pool (about 25) have no recorded
+    time, so they run in the fast tier, as `tests/test_workers.py` does: about 90 s on 2
+    workers; `tests/durations.json` is not refreshed (it wants a 4-core machine).
+  - **Open, for the owner: should `--workers` default to every core?** Recommendation:
+    keep 1. The facts:
+    - The output is identical either way.
+    - About 205 MB a worker: about 9 GB on 44 cores (an estimate, not measured).
+    - `os.cpu_count()` ignores a container's and a scheduler's limits; Python 3.11 and
+      3.12 have no `os.process_cpu_count`, and macOS no `sched_getaffinity`. A default of
+      every core would start 44 processes in a job given 4.
+    - The Nextflow pipeline gives a multi-sample input 4 GB.
+    - Haplogrep 3 with every core uses little of them: CPU over wall 1.09 on the bulk
+      FASTA, 1.2 on the VCF, 1.8 on 129 records, 4.4 on one FASTA. On the VM (44 cores,
+      median of 3) its bulk FASTA took 73.98 s on one core and 72.22 s on all, its VCF
+      29.95 s and 27.57 s, with 530 to about 1,080 MB. eveHap at `c219d0d`: the VCF 18.76
+      s on 1 worker, 8.77 on 4, 6.08 on 20, 6.09 on 44, same bytes; the FASTA in one
+      process 57.47 s.
+  - **Left for the R16 end verification:** 1, 4, 20 and 44 workers on three trees on the
+    VM, the FASTA and the VCF, same bytes; the all-core timing beside Haplogrep 3's; memory
+    summed over the processes (the 205 MB a worker is a laptop figure); the BAM and CRAM
+    sets of many files on workers; a worker killed for memory by the kernel, not by a
+    signal sent by hand; Linux and Python 3.11 to 3.14; the whole suite with the slow
+    tests; a review of this change in a fresh context.
+
 - [x] **R21** The Rust call hands back only what `classify` reads _(lead, from R16's profile and R15's "Left", 2026-12-31)_  
   R15 asked for timers inside `Scorer.score` before any design. Done here, in a scratch build
   of the crate (`std::time::Instant` round each part; the 2,534 records; ms a call):

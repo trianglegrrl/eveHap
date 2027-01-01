@@ -3,7 +3,8 @@
 Draft 2, 2026-12-29: draft 1 reviewed (adversarial-reviewer), the review challenged
 (review-challenger: 2 findings hold, 4 corrected, 0 wrong, 1 not required). What changed is
 under "Review outcome" at the end, and that section overrides the text above it where they
-differ. Built as `evehap/workers.py`.
+differ. Built as `evehap/workers.py`. R27, at the end, extends it to a FASTA and to
+several files, and overrides what is above it where they differ.
 
 ## What it is for
 
@@ -125,3 +126,82 @@ like any other.
    `--workers` in the pipelines, which run one process an input.
 
 Phrase corrected: 20 BAMs on 20 processes ran 13 times as fast as on one, not 20 times.
+
+## R27: a FASTA and several files
+
+Designed 2027-01-01, reviewed (adversarial-reviewer) and the review challenged
+(review-challenger: 3 findings hold, 2 corrected, 0 wrong, 0 not required, 1 added); built
+as `evehap/worker_run.py` (the parent's side) and `evehap/workers.py` (a worker's). Why:
+Haplogrep 3 uses every core it is given, and R14 and R20, the remaining one-core FASTA work,
+were stopped (owner, R-273).
+
+**Units.** One pool serves the run, and each input file is split or whole:
+
+- **A FASTA of two or more records to report** is read by the parent exactly as one process
+  reads it (`FASTAAdapter.chosen_records`: gzip, line numbers in errors, duplicate ids,
+  `--sample-id`), and the records go to workers as text: at most 32 a unit
+  (`UNIT_RECORDS`), fewer where the file is small, so that it is cut into four units a
+  worker or more (`unit_records`), and a unit is closed at about 1 MB of sequence
+  (`UNIT_BASES`) whatever its records. A worker places, aligns and classifies. Reading is
+  about 1% of a FASTA's time, so the parent is no bottleneck; the review's first draft of R3
+  was right that a worker cannot seek into the file, and this does not.
+  The cap is for a file of long records (padded, or not mtDNA): without it 32 such records
+  a unit, two units ahead a worker, took 2,633 MB on 2 workers where the cap takes 1,122
+  MB; on genomes it changes nothing (80 units of the 2,534 either way).
+- **A VCF of more than one batch** goes a batch a unit, as in R3.
+- **Any other file is one unit**: a BAM, a CRAM, an HSD, an array export, a FASTA of one
+  record, a VCF of one batch, a file that cannot be read. The worker runs
+  `inputs._file_rows`, the code of a one-worker run, with its stderr taken at the file
+  descriptor, so that what htslib writes there itself comes back in the file's turn.
+- **With the damage filter** every file is a unit, FASTA and VCF included: the filter is
+  configuration, with no state that passes from one file to the next, and it no longer
+  forces one process.
+- **A run that is one unit** (one BAM; a FASTA from which `--sample-id` takes one record)
+  starts no pool: the parent reads it.
+
+**Order.** The parent hands out at most two units a worker ahead of the one it is giving,
+across files, and gives each file's progress lines, warnings and rows in the order of the
+command line. A FASTA's or a split VCF's opening lines ("Processing:", the file's notes)
+are the parent's, said when the file's turn comes; a whole file's come back from its worker.
+Nothing in a call depends on the samples before it (155 records reversed and shuffled: 0
+rows differ), and only the parent writes output.
+
+**Errors.**
+
+- A record that cannot be read fails that record, in the worker, as before.
+- A file that cannot be read gives its one failed row. A gzip FASTA that is damaged is such
+  a file **on any number of workers**: `file_notes` reads the whole file before the first
+  record is classified, so there is one failed row and no call (the first draft of this
+  design said the rows before the damage were kept; they are not, with one worker either).
+- If the second pass over a FASTA raises where the first did not (the file changed), the
+  records read before it are classified and given, then the file's failed row, as with one
+  worker. The tests inject this.
+- **A worker that stops** breaks the pool for every unit it holds, and the pool cannot say
+  which unit the worker had. The file whose unit the parent was waiting for ends with a
+  failed row ("a worker process stopped; the samples after the first N were not
+  classified", or "the file was not classified" for a whole file), its earlier rows kept.
+  **The files after it are not failed**: the parent starts a new pool and hands it their
+  units that had no answer yet. (As R3 shipped: a killed worker in the first of two VCFs
+  stopped the first at 1,024 samples and gave all 2,534 rows of the second.) The exit code
+  is 1. If the new pool breaks too, the next file in hand fails the same way, so a run
+  ends; it does not loop.
+- `pool.submit` raises `BrokenProcessPool` itself once the pool is broken; that is the
+  same failure, met earlier (fixed for the shipped VCF path in the commit before R27).
+- Ctrl-C: the rows given are kept and the run ends at the file in hand, as before.
+
+**`--debug`.** A traceback made in a worker comes back as its lines. For an error raised
+while the parent reads (a FASTA's second pass) or raised in a worker's own frame, the
+frames named differ from a one-worker run's; the error's last line and every other line
+are the same. The tests compare `--debug` stderr without the frames, as R3's do.
+
+**Environment.** Spawned workers inherit the environment, so `EVEHAP_SCORER`,
+`EVEHAP_FASTA` and `EVEHAP_VCF` choose the same engines in them. Standard input is not an
+input (`not_a_file` refuses a pipe), with or without workers. The Python API
+(`evehap.classify`) and the pipelines are unchanged: one process.
+
+**Memory.** About 205 MB a worker and about 90 MB for the parent, measured on a laptop
+(490 to 530 MB on 2 workers, 863 to 1,025 MB on 4, the 2,534-record FASTA). The default
+stays 1 (TASKS.md R27, open question).
+
+**Proof** is in TASKS.md under R27: 1 worker against 2 and 4 on the TSV, the JSON, stderr
+and the exit code, and the planted faults.

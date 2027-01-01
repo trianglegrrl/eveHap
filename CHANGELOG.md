@@ -31,6 +31,15 @@ All notable changes to eveHap are written here. The format follows
   samples to a unit and before R17, the 2,534-sample 1000 Genomes phase 3 VCF took 140 s on 1
   worker, 38 s on 4 and 12 s on 20, with about 170 MB of memory a worker; it has not been
   timed there since. No calls change: 95,344 calls compared, 0 differ.
+- `evehap classify --workers N` now also covers a FASTA and several input files (TASKS.md
+  R27). A FASTA's records go to the workers 32 or fewer to a unit; a BAM, CRAM, HSD or
+  array file is read whole by a worker, and so is every file of a run with
+  `--damage-filter`, which no longer forces one process. The rows, their order, stderr and
+  the exit code are those of one process: 19,132 rows compared on 1 worker against 2 and 4,
+  0 differ. If a worker stops, the file being given ends with a failed row and the files
+  after it are still classified. On a laptop the 2,534-record 1000 Genomes FASTA took 28 s
+  on 1 worker, 16 s on 2 and 9 to 10 s on 4, at about 205 MB a worker. The default is
+  still 1.
 
 ### Results change
 
