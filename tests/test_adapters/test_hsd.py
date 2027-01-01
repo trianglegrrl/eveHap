@@ -143,4 +143,4 @@ class TestHSDAdapterExtractProfile:
 
 def test_the_hsd_adapter_reads_no_reference_file() -> None:
     """An HSD line lists differences from rCRS within its range; nothing else is read."""
-    assert list(inspect.signature(HSDAdapter).parameters) == ["sample_id"]
+    assert "reference_path" not in inspect.signature(HSDAdapter).parameters

@@ -99,6 +99,14 @@ Options:
                                   where no record says otherwise; calls outside them are not scored,
                                   and the coverage is measured. A gVCF's reference blocks need no
                                   BED
+  --notation [phylotree|empop]    HSD only: the notation the polymorphisms are written in.
+                                  phylotree: a base is firm whatever its case, and d or D is a
+                                  deletion (as Haplogrep reads). empop: ISFG and EMPOP notation,
+                                  where a lower-case base is a mixture with a deletion, D is A, G or
+                                  T and d is that or a deletion; each is a mixed site that is not
+                                  scored. Without it: a lower-case transversion is firm, any other
+                                  lower-case base is not scored, d and D are a deletion, and a
+                                  warning says so. Refused for any other input
   --workers INTEGER RANGE         Processes that read and classify the inputs: a multi-sample VCF's
                                   samples 512 at a time, a FASTA's records or an HSD file's rows 32
                                   or fewer at a time, any other file whole. The output is that of
@@ -138,7 +146,8 @@ refuses `-`, which would be a file named `-`. For standard output, leave `-o` ou
 An option that would do nothing for an input is refused with exit 2 before any input is read, and
 the message names the input and its format. The read options (`--damage-filter`, `--library-type`,
 `--min-depth`, `--min-major-fraction`) need BAM or CRAM; `--include-filtered` and
-`--callable-bed` need a VCF; `--sample-id` needs a VCF, HSD or FASTA. One input the option cannot
+`--callable-bed` need a VCF; `--notation` needs an HSD file; `--sample-id` needs a VCF, HSD or
+FASTA. One input the option cannot
 use refuses the whole run, so a batch of mixed formats gives each format's options in a run of its
 own.
 

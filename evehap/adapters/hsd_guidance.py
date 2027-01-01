@@ -14,6 +14,11 @@ TWO_BASES = "HSD_TWO_BASES"
 LOWER_CASE = "HSD_LOWER_CASE"
 #: The warning code of a line that writes a deletion with a capital D
 CAPITAL_D = "HSD_CAPITAL_D"
+#: The values of ``--notation``: PhyloTree's and Haplogrep's reading of an HSD line, and
+#: ISFG's and EMPOP's (TASKS.md B23, R-292)
+PHYLOTREE = "phylotree"
+EMPOP = "empop"
+NOTATIONS = (PHYLOTREE, EMPOP)
 
 #: The codes whose sentence is the same for every sample, and so is said once for a file
 ONCE_A_FILE = (LOWER_CASE, CAPITAL_D)
@@ -25,11 +30,12 @@ PAGE = "https://github.com/trianglegrrl/eveHap/blob/v{version}/docs/notation.md"
 
 
 class Guidance(NamedTuple):
-    """A sentence, and the anchor of its section of the notation page. An anchor a release
-    has printed is never renamed."""
+    """A sentence, the anchor of its section of the notation page, and the words between
+    the sentence and the link. An anchor a release has printed is never renamed."""
 
     anchor: str
     text: str
+    lead: str = "See"
 
 
 GUIDANCE = {
@@ -39,19 +45,32 @@ GUIDANCE = {
         "it in lower case is unclear and not scored (EMPOP writes a mixture with a deletion "
         "so), and so is an inserted base (with and without the insertion); a lower-case "
         "transversion is read as the firm base PhyloTree writes so (as 4763a is 4763A), "
-        "where EMPOP means a mixture with a deletion.",
+        "where EMPOP means a mixture with a deletion. --notation phylotree or --notation "
+        "empop reads the whole file one way.",
     ),
     CAPITAL_D: Guidance(
         "d-and-d",
         "a capital D after a position is read as a deletion, as Haplogrep reads it; in ISFG "
-        "and EMPOP notation D is A, G or T.",
+        "and EMPOP notation D is A, G or T. --notation phylotree or --notation empop reads "
+        "the whole file one way.",
     ),
     TWO_BASES: Guidance(
         "two-tokens",
         "two different tokens at one position ({tokens}): both are kept, as Haplogrep 3 "
         "keeps them. A state the called haplogroup expects counts for it; any other is "
         "listed as private, unless it is the rCRS base or an excluded hotspot. Write one "
-        "token a position, or an IUPAC code for a mixture.",
+        "token a position, or an IUPAC code for a mixture; --notation empop reads a base "
+        "beside a deletion as a mixture.",
+    ),
+    # of the option, not of a token: said for every HSD file read with --notation empop
+    EMPOP: Guidance(
+        "empop",
+        "read as ISFG and EMPOP notation: a lower-case base is a mixture with a deletion, D "
+        "is A, G or T, and d is that or a deletion: each a mixed site that is not scored. An "
+        "inserted base in lower case is not scored. The output is written as Haplogrep "
+        "writes it and is not an EMPOP profile: its lists leave out hotspots such as 16519C, "
+        "309.1C and 315.1C.",
+        "How to write one:",
     ),
 }
 
@@ -66,4 +85,4 @@ def page_link(anchor: str) -> str:
 def said(key: str, **values: str) -> str:
     """The sentence ``key`` with ``values`` filled in and its link."""
     guidance = GUIDANCE[key]
-    return f"{guidance.text.format(**values)} See {page_link(guidance.anchor)}"
+    return f"{guidance.text.format(**values)} {guidance.lead} {page_link(guidance.anchor)}"

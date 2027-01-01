@@ -47,6 +47,11 @@ class Claim:
 TWO_BASES = "HSD_TWO_BASES"
 LOWER_CASE = "HSD_LOWER_CASE"
 CAPITAL_D = "HSD_CAPITAL_D"
+#: The sentence of ``--notation empop``, which is of the option and has no code
+EMPOP = "empop"
+MIXED = "AMBIGUOUS_BASE"
+AS_EMPOP = ("--notation", "empop")
+AS_PHYLOTREE = ("--notation", "phylotree")
 HOTSPOT = "HOTSPOT_VARIANT"
 
 CLAIMS = [
@@ -102,6 +107,113 @@ CLAIMS = [
         "B4",
         without=" ".join(f"{position}d" for position in range(8281, 8290)),
         warnings=(CAPITAL_D,),
+    ),
+    Claim(
+        LOWER_CASE,
+        "--notation phylotree reads the whole file one way: a transition is firm",
+        "H",
+        "152c",
+        "H+152",
+        options=AS_PHYLOTREE,
+    ),
+    Claim(
+        LOWER_CASE,
+        "--notation empop reads the whole file one way: a transversion is a mixture",
+        "H1",
+        "4763a",
+        "H1",
+        options=AS_EMPOP,
+        unlisted=("4763A",),
+        mixed=((4763, "A-"),),
+        uncovered=1,
+        warnings=(MIXED,),
+    ),
+    Claim(
+        CAPITAL_D,
+        "--notation phylotree reads the whole file one way: D is a deletion, in silence",
+        "H2a5b",
+        "249D",
+        "H2a5b1",
+        options=AS_PHYLOTREE,
+    ),
+    Claim(
+        CAPITAL_D,
+        "--notation empop reads the whole file one way: D is A, G or T",
+        "H2a5b",
+        "249D",
+        "H2a5b",
+        options=AS_EMPOP,
+        mixed=((249, "AGT"),),
+        uncovered=1,
+        warnings=(MIXED,),
+    ),
+    Claim(
+        TWO_BASES,
+        "--notation empop reads a base beside a deletion as a mixture",
+        "H",
+        "152C 152d",
+        "H",
+        options=AS_EMPOP,
+        unlisted=("152C", "152d"),
+        mixed=((152, "C-"),),
+        uncovered=1,
+        warnings=(MIXED,),
+    ),
+    Claim(
+        EMPOP,
+        "a lower-case base is a mixture with a deletion",
+        "H",
+        "152c",
+        "H",
+        options=AS_EMPOP,
+        unlisted=("152C",),
+        mixed=((152, "C-"),),
+        uncovered=1,
+        warnings=(MIXED,),
+    ),
+    Claim(
+        EMPOP,
+        "D is A, G or T",
+        "H2a5b",
+        "249D",
+        "H2a5b",
+        options=AS_EMPOP,
+        mixed=((249, "AGT"),),
+        uncovered=1,
+        warnings=(MIXED,),
+    ),
+    Claim(
+        EMPOP,
+        "d is that or a deletion",
+        "H2a5b",
+        "249d",
+        "H2a5b",
+        options=AS_EMPOP,
+        mixed=((249, "AGT-"),),
+        uncovered=1,
+        warnings=(MIXED,),
+    ),
+    Claim(
+        EMPOP,
+        "An inserted base in lower case is not scored",
+        "H40",
+        "5752.1a",
+        "H40",
+        options=AS_EMPOP,
+        unlisted=("5752.1A",),
+    ),
+    Claim(
+        EMPOP,
+        "its lists leave out hotspots such as 16519C, 309.1C and 315.1C",
+        "H",
+        "16519C 309.1C 315.1C",
+        "H",
+        options=AS_EMPOP,
+        unlisted=("16519C", "309.1C", "315.1C"),
+        # a hotspot substitution is left out by leaving its position unobserved
+        # (``evehap.core.hotspots.exclude_hotspots``); an insertion's anchor stays observed
+        uncovered=1,
+        warnings=(HOTSPOT,),
     ),
     Claim(
         TWO_BASES,

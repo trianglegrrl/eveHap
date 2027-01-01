@@ -112,6 +112,10 @@ def _download_reference(tmp: Path) -> list[str]:
     return ["download", "--outdir", str(tmp), "--category", "reference"]
 
 
+def _notation_on_vcf(tmp: Path) -> list[str]:
+    return _classify(_vcf(tmp), "--notation", "empop")
+
+
 def _include_filtered_on_hsd(tmp: Path) -> list[str]:
     return _classify(_hsd(tmp), "--include-filtered")
 
@@ -454,6 +458,16 @@ OPTION_TRIGGERS = [
         "no FILTER column",
         "leave --include-filtered out",
         sites=("inputs.py:refuse_include_filtered",),
+    ),
+    Trigger(
+        "notation-on-vcf",
+        _notation_on_vcf,
+        2,
+        "sample.vcf",
+        None,
+        "not written in either notation",
+        "leave --notation out",
+        sites=("inputs.py:refuse_notation",),
     ),
     Trigger(
         "download-list-force",

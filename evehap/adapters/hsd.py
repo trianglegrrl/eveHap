@@ -17,9 +17,9 @@ from typing import TYPE_CHECKING, Any, NamedTuple
 from evehap.adapters.base import InputAdapter, SampleProfile
 from evehap.adapters.deletions import placements_across_codes
 from evehap.adapters.fasta import IUPAC_CODES
-from evehap.adapters.hsd_guidance import TWO_BASES
+from evehap.adapters.hsd_guidance import EMPOP, TWO_BASES, said
 from evehap.adapters.hsd_line import Parsed, by_stored_anchor, read_states, refusals
-from evehap.adapters.hsd_notation import by_convention, joined
+from evehap.adapters.hsd_notation import by_convention, checked, joined
 from evehap.adapters.hsd_notes import (
     SKIPPED_POLYS_KEY,
     SKIPPED_REASONS_KEY,
@@ -377,14 +377,26 @@ class HSDAdapter(InputAdapter):
     Polymorphisms describe differences from the rCRS reference.
     """
 
-    def __init__(self, sample_id: str | None = None) -> None:
+    def __init__(self, sample_id: str | None = None, notation: str | None = None) -> None:
         """Initialize HSD adapter.
 
         Args:
             sample_id: The one sample ``extract_profiles`` reads (None: every sample), and
                 ``extract_profile``'s default (None: the first)
+            notation: ``--notation``: the convention the polymorphisms are read by,
+                ``phylotree`` or ``empop`` (None: eveHap's default reading, with a warning
+                where the conventions differ; ``evehap.adapters.hsd_notation``)
+
+        Raises:
+            ValueError: If ``notation`` is neither
         """
         self.sample_id = sample_id
+        self.notation = checked(notation)
+
+    def file_notes(self, file_path: str) -> list[str]:
+        """What ``--notation empop`` says of the file's reading and of the output, which
+        is not an EMPOP profile (TASKS.md B23, R-287); nothing without the option."""
+        return [f"{file_path}: {said(EMPOP)}"] if self.notation == EMPOP else []
 
     def can_handle(self, file_path: str) -> bool:
         """Check if file is an HSD file."""
@@ -556,11 +568,11 @@ class HSDAdapter(InputAdapter):
 
         profile = AlleleProfile(sample_id=target_id, source_format=self.format_name)
         profile.mixed_site_warning = AMBIGUOUS_BASE
-        convention = by_convention(sample_data.get("polymorphisms", []))
+        convention = by_convention(sample_data.get("polymorphisms", []), self.notation)
         profile.input_warnings.extend(convention.warnings)
         polymorphisms, unclear = _unclear_calls(convention.tokens, convention.unclear)
         parsed = [_parsed(token) for token in polymorphisms]
-        refused, unreadable = refusals(parsed)
+        refused, unreadable = refusals(parsed, convention.refused)
         said_unclear = frozenset(unclear.keys() | unreadable)
         if observed_range is not None and said_unclear:
             observed_range = observed_range - said_unclear

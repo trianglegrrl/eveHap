@@ -72,22 +72,23 @@ def _insertions_reason(tokens: list[Insertion]) -> str | None:
     return None
 
 
-def refusals(parsed: list[Parsed]) -> tuple[dict[str, str], set[int]]:
+def refusals(parsed: list[Parsed], already: dict[str, str]) -> tuple[dict[str, str], set[int]]:
     """The tokens that can be parsed and are refused all the same, each with the reason,
     and the positions in 1-16569 named by every token that is not read: those and the ones
     that cannot be parsed (``73G!``, a back mutation; ``(16519C)``; ``188U``). All are
     skipped (HSD_SKIPPED_POLYS) and say nothing usable, so their positions are unobserved,
     not read as the reference base inside the range.
 
-    Refused: a base before the position that is not the rCRS base (``A3010G``: the line is
+    Refused: the tokens the notation refuses (``already``, each with its reason: a range
+    with ``d`` as EMPOP's), a base before the position that is not the rCRS base (``A3010G``: the line is
     mistyped, or written against another reference), and the insertion tokens of an anchor
     that are not numbered from 1 or give two bases for one place."""
     rcrs = rcrs_sequence()
-    reasons: dict[str, str] = {}
+    reasons: dict[str, str] = dict(already)
     positions: set[int] = set()
     insertions: dict[int, list[tuple[str, Insertion]]] = {}
     for token, ref, state in parsed:
-        if state is None:
+        if state is None or token in already:
             positions.update(_named_positions(token))
         elif not 1 <= state.position <= MTDNA_LENGTH:
             continue

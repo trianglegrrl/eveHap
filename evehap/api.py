@@ -39,6 +39,7 @@ def classify(
     sample_id: str | None = None,
     include_filtered: bool = False,
     callable_bed: str | None = None,
+    notation: str | None = None,
 ) -> list[HaplogroupResult]:
     """Classify every sample of one input file: the rows ``evehap classify PATH -q``
     writes, in file order, with the same ``tree`` and ``provenance``.
@@ -56,21 +57,10 @@ def classify(
             cannot be loaded (exit 3 there), with the command's message
     """
     check_method(method)
-    options = ClassifyOptions(
-        tree_type=tree_type,
-        input_format=input_format,
-        tree=tree,
-        root=root,
-        damage_filter=damage_filter,
-        library_type=library_type,
-        min_depth=min_depth,
-        min_major_fraction=min_major_fraction,
-        method=method,
-        top_n=top_n,
-        sample_id=sample_id,
-        include_filtered=include_filtered,
-        callable_bed=callable_bed,
-    )
+    # each keyword is the field of ClassifyOptions of its name: one that is missing here
+    # is a KeyError at once
+    given = locals()
+    options = ClassifyOptions(**{name: given[name] for name in ClassifyOptions._fields})
     _refuse_bad_keywords(options)
     return _rows(_checked_path(path), options)
 

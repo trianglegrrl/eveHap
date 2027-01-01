@@ -17,7 +17,7 @@ import evehap
 from evehap.adapters.hsd_guidance import GUIDANCE, page_link
 from tests.empop_notation_forms import COVERED, GENOME, motif
 from tests.hsd_lines import Ran, run_lines
-from tests.notation_claims import CAPITAL_D, CLAIMS, LOWER_CASE, TWO_BASES, Claim
+from tests.notation_claims import CAPITAL_D, CLAIMS, EMPOP, LOWER_CASE, TWO_BASES, Claim
 from tests.test_notation_page import ANCHORS, PAGE, heading_ids
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -30,22 +30,39 @@ SENTENCES = {
         "it in lower case is unclear and not scored (EMPOP writes a mixture with a deletion "
         "so), and so is an inserted base (with and without the insertion); a lower-case "
         "transversion is read as the firm base PhyloTree writes so (as 4763a is 4763A), "
-        "where EMPOP means a mixture with a deletion."
+        "where EMPOP means a mixture with a deletion. --notation phylotree or --notation "
+        "empop reads the whole file one way."
     ),
     CAPITAL_D: (
         "a capital D after a position is read as a deletion, as Haplogrep reads it; in ISFG "
-        "and EMPOP notation D is A, G or T."
+        "and EMPOP notation D is A, G or T. --notation phylotree or --notation empop reads "
+        "the whole file one way."
     ),
     TWO_BASES: (
         "two different tokens at one position ({tokens}): both are kept, as Haplogrep 3 "
         "keeps them. A state the called haplogroup expects counts for it; any other is "
         "listed as private, unless it is the rCRS base or an excluded hotspot. Write one "
-        "token a position, or an IUPAC code for a mixture."
+        "token a position, or an IUPAC code for a mixture; --notation empop reads a base "
+        "beside a deletion as a mixture."
+    ),
+    EMPOP: (
+        "read as ISFG and EMPOP notation: a lower-case base is a mixture with a deletion, D "
+        "is A, G or T, and d is that or a deletion: each a mixed site that is not scored. An "
+        "inserted base in lower case is not scored. The output is written as Haplogrep "
+        "writes it and is not an EMPOP profile: its lists leave out hotspots such as 16519C, "
+        "309.1C and 315.1C."
     ),
 }
-ANCHOR_OF = {LOWER_CASE: "lower-case", CAPITAL_D: "d-and-d", TWO_BASES: "two-tokens"}
+#: What comes between a sentence and its link
+LEAD = {EMPOP: "How to write one:"}
+ANCHOR_OF = {
+    LOWER_CASE: "lower-case",
+    CAPITAL_D: "d-and-d",
+    TWO_BASES: "two-tokens",
+    EMPOP: "empop",
+}
 #: The sentences said once a file, whatever the number of samples that earn them
-ONCE_A_FILE = (LOWER_CASE, CAPITAL_D)
+ONCE_A_FILE = (LOWER_CASE, CAPITAL_D, EMPOP)
 
 
 @pytest.fixture(scope="module")
@@ -97,6 +114,11 @@ def test_the_anchor_is_a_heading_of_the_page(key: str) -> None:
 @pytest.mark.parametrize("key", sorted(SENTENCES))
 def test_the_anchor_is_one_of_the_released_ones(key: str) -> None:
     assert GUIDANCE[key].anchor in ANCHORS
+
+
+def _whole(key: str) -> str:
+    """The sentence ``key`` as it is printed: with its link."""
+    return f"{SENTENCES[key]} {LEAD.get(key, 'See')} {page_link(ANCHOR_OF[key])}"
 
 
 def _section(anchor: str) -> str:
@@ -157,7 +179,8 @@ def test_the_claim_lists_nowhere_what_it_says(claim: Claim, claimed: dict[str, A
 @pytest.mark.parametrize("claim", CASES)
 def test_the_claim_reports_the_mixed_sites_it_says(claim: Claim, claimed: dict[str, Any]) -> None:
     sites = claimed[claim.id]["mixed_site_list"]
-    assert [(s["position"], "".join(s["alleles"])) for s in sites] == list(claim.mixed)
+    reported = [(s["position"], "".join(sorted(s["alleles"]))) for s in sites]
+    assert reported == [(position, "".join(sorted(alleles))) for position, alleles in claim.mixed]
 
 
 @pytest.mark.parametrize("claim", CASES)
@@ -240,7 +263,7 @@ def lower(tmp_path_factory: pytest.TempPathFactory) -> Ran:
 
 
 def test_the_lower_case_sentence_is_said_whole_with_its_link(lower: Ran) -> None:
-    assert lower.warnings_said() == [f"{SENTENCES[LOWER_CASE]} See {page_link('lower-case')}"]
+    assert lower.warnings_said() == [_whole(LOWER_CASE)]
 
 
 def test_the_lower_case_sentence_is_said_once_for_three_samples(lower: Ran) -> None:
@@ -278,7 +301,7 @@ def capital(tmp_path_factory: pytest.TempPathFactory) -> Ran:
 
 
 def test_the_capital_d_sentence_is_said_whole_once_for_two_samples(capital: Ran) -> None:
-    assert capital.warnings_said() == [f"{SENTENCES[CAPITAL_D]} See {page_link('d-and-d')}"]
+    assert capital.warnings_said() == [_whole(CAPITAL_D)]
 
 
 @pytest.mark.parametrize("key", ["d", "DEL", "del", "Del"])
@@ -290,3 +313,63 @@ def test_a_deletion_written_another_way_does_not_carry_the_code(key: str, capita
 def test_a_deletion_written_another_way_is_the_deletion(key: str, capital: Ran) -> None:
     """H2a5b1 is H2a5b with 249d."""
     assert capital.rows[key]["haplogroup"] == "H2a5b1"
+
+
+# --- under --notation
+
+
+@pytest.fixture(scope="module")
+def modes(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Ran]:
+    """One file of tokens that earn every sentence, under each value of the option."""
+    lines = {
+        "lower": f"{motif('H')} 152c",
+        "D": f"{motif('H2a5b')} 249D",
+        "two": f"{motif('H')} 3010C 3010T",
+        "plain": motif("H"),
+    }
+    ran = {}
+    for mode in ("phylotree", "empop"):
+        ran[mode] = run_lines(tmp_path_factory.mktemp(mode), lines, "--notation", mode)
+    return ran
+
+
+def test_empop_notation_says_its_sentence_once_and_the_two_tokens_one(modes: dict) -> None:
+    said = modes["empop"].warnings_said()
+    assert [line for line in said if not line.startswith("sample ")] == [_whole(EMPOP)]
+
+
+def test_phylotree_notation_says_no_sentence_of_a_convention(modes: dict) -> None:
+    said = modes["phylotree"].warnings_said()
+    assert [line for line in said if not line.startswith("sample ")] == []
+
+
+@pytest.mark.parametrize("mode", ["phylotree", "empop"])
+def test_two_tokens_are_said_under_either_notation(mode: str, modes: dict) -> None:
+    assert modes[mode].stderr.count("two different tokens at one position (3010C 3010T)") == 1
+
+
+@pytest.mark.parametrize("mode", ["phylotree", "empop"])
+@pytest.mark.parametrize("code", [LOWER_CASE, CAPITAL_D])
+def test_no_row_carries_a_convention_code_under_a_notation(
+    code: str, mode: str, modes: dict
+) -> None:
+    assert [key for key, row in modes[mode].rows.items() if code in row["warnings"]] == []
+
+
+def test_empop_notation_says_its_sentence_for_a_file_with_nothing_to_read_so(
+    tmp_path: Path,
+) -> None:
+    """The sentence is of the option, not of a token: the output is not an EMPOP profile
+    whatever the file holds."""
+    ran = run_lines(tmp_path, {"plain": motif("H")}, "--notation", "empop")
+    assert ran.warnings_said() == [_whole(EMPOP)]
+
+
+@pytest.mark.parametrize("mode", ["phylotree", "empop"])
+def test_the_bytes_are_the_same_for_one_worker_and_two(mode: str, tmp_path: Path) -> None:
+    lines = {f"row {i}": f"{motif('H')} 152c 249D 3010C 3010T 16183g 16183d" for i in range(6)}
+    runs = []
+    for workers in ("1", "2"):  # in one directory: the rows name the file
+        ran = run_lines(tmp_path, lines, "--notation", mode, "--workers", workers)
+        runs.append((ran.tsv, ran.json, ran.stderr))
+    assert runs[0] == runs[1]

@@ -72,10 +72,11 @@ QC_WARNINGS = {
     ),
     "HSD_LOWER_CASE": (
         "A lower-case base in the HSD line was read by eveHap's default: unclear and not "
-        "scored unless it is a transversion"
+        "scored unless it is a transversion; --notation phylotree or empop reads one way"
     ),
     "HSD_CAPITAL_D": (
-        "A capital D in the HSD line was read as a deletion; ISFG and EMPOP mean A, G or T " "by it"
+        "A capital D in the HSD line was read as a deletion; ISFG and EMPOP mean A, G or T "
+        "by it; --notation phylotree or empop reads one way"
     ),
     "HSD_TWO_BASES": (
         "Two different tokens at one position of the HSD line were both kept: a state the "

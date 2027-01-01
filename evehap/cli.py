@@ -16,6 +16,7 @@ import click
 
 from evehap import __version__
 from evehap.adapters.base import InputAdapter
+from evehap.adapters.hsd_guidance import NOTATIONS
 from evehap.cli_text import CLASSIFY_HELP
 from evehap.cli_version import (  # noqa: F401 - re-exported, as before the move (TASKS.md I4)
     BUNDLED_TREE_RCRS,
@@ -272,6 +273,17 @@ def main(debug: bool) -> None:
     "reference blocks need no BED",
 )
 @click.option(
+    "--notation",
+    type=click.Choice(NOTATIONS),
+    default=None,
+    help="HSD only: the notation the polymorphisms are written in. phylotree: a base is "
+    "firm whatever its case, and d or D is a deletion (as Haplogrep reads). empop: ISFG "
+    "and EMPOP notation, where a lower-case base is a mixture with a deletion, D is A, G "
+    "or T and d is that or a deletion; each is a mixed site that is not scored. Without "
+    "it: a lower-case transversion is firm, any other lower-case base is not scored, d "
+    "and D are a deletion, and a warning says so. Refused for any other input",
+)
+@click.option(
     "--workers",
     type=click.IntRange(1),
     default=1,
@@ -306,6 +318,7 @@ def classify(
     sample_id: str | None,
     include_filtered: bool,
     callable_bed: str | None,
+    notation: str | None,
     workers: int,
     quiet: bool,
 ) -> None:
@@ -325,6 +338,7 @@ def classify(
         sample_id=sample_id,
         include_filtered=include_filtered,
         callable_bed=callable_bed,
+        notation=notation,
     )
     outputs = Outputs(output, output_format, json_output)
     checked = _checked_options(input_files, options, outputs)

@@ -179,8 +179,8 @@ eveHap to the rows below, and carries each row marked **gap** as an expected fai
 the token, and its position is treated as not observed. Haplogrep refuses the whole file
 for one token it cannot read.
 
-These are today's readings. Decided for the next major version and not built yet:
-`--notation phylotree|empop` will apply one convention throughout an HSD file.
+These are the readings with no `--notation`. `--notation phylotree` or `--notation empop`
+reads the whole HSD file by one convention; "EMPOP", below, has the table.
 
 ### Read in an HSD file
 
@@ -321,7 +321,7 @@ the file:
 > lower case is unclear and not scored (EMPOP writes a mixture with a deletion so), and so
 > is an inserted base (with and without the insertion); a lower-case transversion is read
 > as the firm base PhyloTree writes so (as 4763a is 4763A), where EMPOP means a mixture with
-> a deletion.
+> a deletion. --notation phylotree or --notation empop reads the whole file one way.
 
 - Unclear means the position is not observed, as for `N`: nothing is scored there and no
   mixed site is reported, since eveHap does not know that a mixture was meant. `152c` on
@@ -343,7 +343,8 @@ that mixture with a deletion. `249d` is so common as a deletion that it is read 
 A row with a capital `D` carries `HSD_CAPITAL_D`, and stderr says, once for the file:
 
 > a capital D after a position is read as a deletion, as Haplogrep reads it; in ISFG and
-> EMPOP notation D is A, G or T.
+> EMPOP notation D is A, G or T. --notation phylotree or --notation empop reads the whole
+> file one way.
 
 `249DEL`, `249del` and `249Del` are a deletion in every notation and carry no warning.
 
@@ -356,7 +357,7 @@ A line that writes two different tokens at one position (`152C 152T`, `152C 152A
 > two different tokens at one position (152C 152T): both are kept, as Haplogrep 3 keeps
 > them. A state the called haplogroup expects counts for it; any other is listed as private,
 > unless it is the rCRS base or an excluded hotspot. Write one token a position, or an IUPAC
-> code for a mixture.
+> code for a mixture; --notation empop reads a base beside a deletion as a mixture.
 
 - The order of the tokens does not matter. H's motif with `152C 152T`, `152C 152A` or `152C
   152d` is `H+152` in either order, as in Haplogrep v3.3.2.
@@ -370,8 +371,35 @@ A line that writes two different tokens at one position (`152C 152T`, `152C 152A
 
 ### EMPOP
 
-Decided, not built yet. `--notation empop` reads the whole HSD file as ISFG and EMPOP write
-it. eveHap's output stays in Haplogrep's spelling and is not an EMPOP profile; "Converting",
+`evehap classify --notation phylotree` or `--notation empop` reads every line of an HSD
+file by one convention, with no warning of a convention, and records `notation=` in the
+row's `options`. It is refused for any other input. With `--notation empop`, stderr says
+once for the file:
+
+> read as ISFG and EMPOP notation: a lower-case base is a mixture with a deletion, D is A, G
+> or T, and d is that or a deletion: each a mixed site that is not scored. An inserted base
+> in lower case is not scored. The output is written as Haplogrep writes it and is not an
+> EMPOP profile: its lists leave out hotspots such as 16519C, 309.1C and 315.1C.
+
+| Token | No option | `--notation phylotree` | `--notation empop` |
+|-------|-----------|------------------------|--------------------|
+| `152c`, `3010a` (a transition) | unclear, `HSD_LOWER_CASE` | firm `152C`, `3010A` | a mixed site: the base and a deletion |
+| `249a`, `c299` (the rCRS base) | unclear, `HSD_LOWER_CASE` | the rCRS base: nothing | a mixed site: the rCRS base and a deletion |
+| `4763a` (a transversion) | firm `4763A`, `HSD_LOWER_CASE` | firm `4763A` | a mixed site: the base and a deletion |
+| `5752.1a` (an inserted base) | the insertion unknown, `HSD_LOWER_CASE` | firm `5752.1A` | the insertion unknown, no code |
+| `152r` (a code in lower case) | a mixed site: A and G | the same | a mixed site: A, G and a deletion |
+| `249d` | a deletion | a deletion | a mixed site: A, G, T and a deletion |
+| `249D` | a deletion, `HSD_CAPITAL_D` | a deletion | a mixed site: A, G and T |
+| `249DEL`, `249del` | a deletion | a deletion | a deletion |
+| `8281-8289d` | a deletion of the range | the same | refused aloud: a range with `d` is not EMPOP notation, and nothing is guessed |
+| `152C 152d` | both kept, `HSD_TWO_BASES` | the same | a mixed site: C and a deletion |
+| `16183g 16183t 16183d` | 16183 unclear, `HSD_LOWER_CASE` | `16183G 16183T 16183d` all kept, `HSD_TWO_BASES` | a mixed site: G, T and a deletion |
+| `152C 152T`, `152C 152A` | both kept, `HSD_TWO_BASES` | the same | the same |
+
+A mixed site is reported in `mixed_site_list` with `AMBIGUOUS_BASE`, as an IUPAC code is,
+and nothing is scored at its position. A deletion among its states is written `-`.
+
+eveHap's output stays in Haplogrep's spelling and is not an EMPOP profile; "Converting",
 below, says how to write one.
 
 ## Converting

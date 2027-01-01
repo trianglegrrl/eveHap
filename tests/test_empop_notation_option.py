@@ -1,7 +1,6 @@
 """``--notation phylotree|empop`` for HSD input (TASKS.md B23, step 10; owner, R-292).
 
-The option is not built yet: every test that passes it is a strict ``xfail`` that fails today
-with click's "No such option '--notation'". Each row is a token on the motif of a node of the
+Each row is a token on the motif of a node of the
 bundled rCRS tree whose own branch is the token's firm reading, so the two conventions give
 different output:
 
@@ -32,7 +31,6 @@ from evehap.cli import main
 from tests.empop_notation_forms import COVERED, GENOME, TWO_BASES, WHOLE, motif, spelled
 from tests.truth.writers import write_fasta
 
-NOT_BUILT = pytest.mark.xfail(strict=True, reason="TASKS.md B23 step 10: --notation is not built")
 MODES = ("phylotree", "empop")
 
 
@@ -134,13 +132,11 @@ def test_the_firm_reading_is_the_firm_node(token_id: str, controls: dict[str, An
     assert controls[f"firm {token_id}"]["haplogroup"] == BY_ID[token_id].firm_node
 
 
-@NOT_BUILT
 @pytest.mark.parametrize("token_id", TOKEN_IDS)
 def test_phylotree_notation_calls_as_haplogrep_does(token_id: str, by_mode: dict[str, Any]) -> None:
     assert by_mode["phylotree"][token_id]["haplogroup"] == BY_ID[token_id].phylotree
 
 
-@NOT_BUILT
 @pytest.mark.parametrize("token_id", TOKEN_IDS)
 def test_phylotree_notation_covers_the_position(token_id: str, by_mode: dict[str, Any]) -> None:
     covered = round((COVERED - BY_ID[token_id].phylotree_unknown) / GENOME, 5)
@@ -151,14 +147,12 @@ def test_phylotree_notation_covers_the_position(token_id: str, by_mode: dict[str
 PAIRS = [token.id for token in TOKENS if " " in token.written]
 
 
-@NOT_BUILT
 @pytest.mark.parametrize("token_id", [t for t in TOKEN_IDS if t not in PAIRS])
 def test_phylotree_notation_gives_no_warning(token_id: str, by_mode: dict[str, Any]) -> None:
     """R-292: "no convention warning"."""
     assert by_mode["phylotree"][token_id]["warnings"] == []
 
 
-@NOT_BUILT
 @pytest.mark.parametrize("token_id", PAIRS)
 def test_phylotree_notation_warns_of_two_tokens(token_id: str, by_mode: dict[str, Any]) -> None:
     """R-293: kept both "by default and under `--notation phylotree`", with the warning of
@@ -166,55 +160,84 @@ def test_phylotree_notation_warns_of_two_tokens(token_id: str, by_mode: dict[str
     assert by_mode["phylotree"][token_id]["warnings"] == [TWO_BASES]
 
 
-@NOT_BUILT
 @pytest.mark.parametrize("token_id", TOKEN_IDS)
 def test_empop_notation_leaves_the_sample_its_node(token_id: str, by_mode: dict[str, Any]) -> None:
     assert by_mode["empop"][token_id]["haplogroup"] == BY_ID[token_id].node
 
 
-@NOT_BUILT
 @pytest.mark.parametrize("token_id", TOKEN_IDS)
 def test_empop_notation_does_not_cover_the_position(token_id: str, by_mode: dict[str, Any]) -> None:
     covered = round((COVERED - BY_ID[token_id].empop_unknown) / GENOME, 5)
     assert by_mode["empop"][token_id]["coverage_fraction"] == covered
 
 
-@NOT_BUILT
 @pytest.mark.parametrize("token_id", [t.id for t in TOKENS if t.firm])
 def test_empop_notation_scores_no_firm_variant(token_id: str, by_mode: dict[str, Any]) -> None:
     row = by_mode["empop"][token_id]
     assert BY_ID[token_id].firm not in row["found_mutations"] + row["extra_mutations"]
 
 
-@NOT_BUILT
 def test_empop_notation_reports_a_capital_d_as_a_g_or_t(by_mode: dict[str, Any]) -> None:
     """IUPAC's D (ISFG 3.2): a mixed site, as ``3010R`` is today."""
     sites = by_mode["empop"]["H2a5b:249D"]["mixed_site_list"]
     assert [(site["position"], "".join(site["alleles"])) for site in sites] == [(249, "AGT")]
 
 
-@NOT_BUILT
 @pytest.mark.parametrize("mode", MODES)
 def test_the_options_column_names_the_notation(mode: str, by_mode: dict[str, Any]) -> None:
     row = by_mode[mode]["H1:4763a"]
     assert f"notation={mode}" in row["provenance"]["options"].split(";")
 
 
-@NOT_BUILT
 def test_the_warning_with_no_option_names_the_option(token_file: Path) -> None:
     """R-292: "Each warning now names the option that settles the reading"."""
     _, said = _classify(token_file, token_file.with_suffix(".said.json"))
-    assert "--notation" in said
+    clause = "--notation phylotree or --notation empop reads the whole file one way."
+    assert said.count(clause) == 2  # the lower-case sentence and the capital D's, once each
 
 
-@NOT_BUILT
-@pytest.mark.parametrize("mode", MODES)
-def test_the_option_is_refused_for_an_input_that_is_not_hsd(mode: str, tmp_path: Path) -> None:
-    """A usage error that names HSD, as ``--root`` is refused for a tree that is not XML.
-    Today the error is "No such option", which does not."""
-    fasta = write_fasta(tmp_path / "one.fasta", [("s", spelled(motif("H1")))])
-    out = tmp_path / "one.json"
+@pytest.fixture(scope="module")
+def refused(tmp_path_factory: pytest.TempPathFactory) -> tuple[Any, Path]:
+    """The run of ``--notation empop`` on a FASTA file, and where its rows would be."""
+    directory = tmp_path_factory.mktemp("empop_refused")
+    fasta = write_fasta(directory / "one.fasta", [("s", spelled(motif("H1")))])
+    out = directory / "one.json"
     result = CliRunner().invoke(
-        main, ["classify", str(fasta), "--json-output", str(out), "--notation", mode]
+        main, ["classify", str(fasta), "--json-output", str(out), "--notation", "empop"]
     )
-    assert "HSD" in result.output
+    return result, out
+
+
+def _said(refused: tuple[Any, Path]) -> str:
+    """The usage error as one line, without click's box."""
+    return " ".join(refused[0].output.replace("\u2502", " ").split())
+
+
+def test_the_option_is_refused_for_an_input_that_is_not_hsd(refused: tuple[Any, Path]) -> None:
+    """A usage error, as ``--include-filtered`` is refused for an input that is not a VCF."""
+    assert refused[0].exit_code == 2
+
+
+def test_the_refusal_says_what_the_option_is_for(refused: tuple[Any, Path]) -> None:
+    assert "--notation says how an HSD file's polymorphisms are read;" in _said(refused)
+
+
+def test_the_refusal_says_what_the_file_is_and_what_to_do(refused: tuple[Any, Path]) -> None:
+    assert (
+        "one.fasta is fasta, which is not written in either notation, so it would do "
+        "nothing; leave --notation out"
+    ) in _said(refused)
+
+
+def test_a_refused_run_writes_no_row(refused: tuple[Any, Path]) -> None:
+    assert not refused[1].exists()
+
+
+def test_a_notation_that_is_neither_is_refused_by_the_command(token_file: Path) -> None:
+    result = CliRunner().invoke(main, ["classify", str(token_file), "--notation", "isfg"])
+    assert result.exit_code == 2
+
+
+def test_no_option_is_not_recorded_in_the_options_column(token_file: Path) -> None:
+    rows, _ = _classify(token_file, token_file.with_suffix(".none.json"), "-q")
+    assert "notation" not in rows[0]["provenance"]["options"]

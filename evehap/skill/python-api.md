@@ -24,7 +24,7 @@ adapter), and a `Classifier` that turns a profile into a `HaplogroupResult`.
 `evehap.classify(path, *, tree_type=None, input_format="auto", tree=None, root=None,
 damage_filter=False, library_type=None, method="auto", min_depth=None,
 min_major_fraction=None, top_n=None, sample_id=None, include_filtered=False,
-callable_bed=None)` returns the rows `evehap classify PATH -q` writes for one input file,
+callable_bed=None, notation=None)` returns the rows `evehap classify PATH -q` writes for one input file,
 as `HaplogroupResult`s, `tree` and `provenance` included: the command and the function
 share the steps that check the options, load the tree and read the input. Each keyword is
 the option of its name (`input_format` is `--format`), with its default; `tree_type=None`
@@ -100,8 +100,10 @@ reached only from Python:
   `force_alignment` aligns a 16,569-base sequence too, which is otherwise compared base by
   base when it differs from rCRS at few positions. `sample_id` is `--sample-id`: the one
   sequence `extract_profiles` reads.
-- `HSDAdapter(sample_id=None)`: an HSD line lists its differences from rCRS within its
-  range, so no reference is read. `sample_id` is `--sample-id`.
+- `HSDAdapter(sample_id=None, notation=None)`: an HSD line lists its differences from rCRS
+  within its range, so no reference is read. `sample_id` is `--sample-id`. `notation` is
+  `--notation`: `phylotree`, `empop` or None (eveHap's default reading, with a warning
+  where the conventions differ); any other value raises `ValueError`.
 - `MicroarrayAdapter(format_type="auto")`. `format_type` is `23andme` or `ancestry` to take
   the file as that export without detecting it, or `auto`; the layout is still read from
   each row's column count.

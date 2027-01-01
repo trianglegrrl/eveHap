@@ -7,6 +7,17 @@ All notable changes to eveHap are written here. The format follows
 
 ### Added
 
+- `evehap classify --notation phylotree|empop`, for HSD input (TASKS.md B23, R-292), and
+  the keyword `notation` of `evehap.classify` and `HSDAdapter`. An HSD line does not say
+  which notation it is written in. `phylotree` reads every base as firm whatever its case,
+  and `d` and `D` as a deletion, as Haplogrep does, with no warning of a convention. `empop`
+  reads the file as ISFG and EMPOP write it: a lower-case base or code is a mixture with a
+  deletion, `D` is A, G or T, `d` is that or a deletion (or the deletion part of the
+  mixture the other tokens at its position spell, as in `152C 152d`), each a mixed site
+  that is not scored; a range with `d` is refused aloud. The option is recorded in the
+  rows' `options` as `notation=`, and is refused with exit 2 for any input that is not an
+  HSD file. With `empop`, stderr says once for the file how it was read and that the
+  output is not an EMPOP profile. A run without the option gives the rows it gave.
 - The agent skill has a reference for EMPOP and ISFG notation, `empop-notation.md`: how
   substitutions, mixtures, insertions, deletions, length variants and ranges are written,
   each rule with its source, and which forms eveHap's HSD input reads, refuses or misreads
