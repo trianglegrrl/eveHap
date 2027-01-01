@@ -268,6 +268,17 @@ All notable changes to eveHap are written here. The format follows
   observations equal to the version before and to the reader kept as the reference on
   4,382 records, 0 differ. On a busy laptop, three runs each, the 2,534 sequences take
   27.9 to 28.2 s where they took 28.7 to 29.2 s.
+- An HSD file of many rows is read faster (TASKS.md R22). A row with a range is the
+  reference at every position it does not list, and an observation was made for each:
+  16,568 a row of a complete sequence. They are now made once and shared between rows, and
+  a range column is read once for the rows that write it the same way. No call, no output
+  field and no reading of any token changes: the 2,534 1000 Genomes phase 3 sequences
+  written as HSD rows, on rcrs and rsrs, the fixture and 846 aimed rows on rcrs, rsrs and
+  rcrs17, 4,000 random rows and 13 broken files, 15,916 rows compared with the version
+  before, 0 differ, with stderr and the exit code the same in all 47 runs; every attribute
+  of the profile and the order of its observations equal on 10,173 readings, 0 differ. On
+  a busy laptop, three runs each, the 2,534 rows take 12.3 to 12.4 s where they took 86.7
+  to 87.8 s (4.9 ms a row for 34.4); peak memory 187 to 198 MB for 190 to 196 MB.
 - A FASTA record is placed and cut with less work (TASKS.md R25). The record is not turned
   to look for the other strand where half of its 20-base stretches already match the
   reference as given, the anchors found when it is placed are used again to cut its
