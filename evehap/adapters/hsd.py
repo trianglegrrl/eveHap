@@ -10,8 +10,9 @@ HSD files contain tab-delimited polymorphism data with notation like:
 import dataclasses
 import re
 from collections.abc import Iterator
+from functools import lru_cache
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, NamedTuple
 
 from evehap.adapters.base import InputAdapter, SampleProfile
 from evehap.adapters.deletions import placements_across_codes, right_align_deleted
@@ -39,6 +40,11 @@ NO_SAMPLES = (
 
 #: The adapter's format name, and the source of the observations it makes
 HSD_FORMAT = "HSD"
+#: The source of the observation of a position a row's range covers and the row does not list
+REFERENCE_SOURCE = "reference"
+#: How many range columns, as written, are kept read (``_range_reading``). A file's rows
+#: nearly all have one range; each kept is at most about a megabyte
+RANGES_KEPT = 8
 
 # Substitution to an IUPAC ambiguity code or N: no clear call (e.g. "16519Y", "188N").
 # Not D (A/G/T): in HSD "568d" or "568D" is a deletion (DELETE_PATTERN)
@@ -161,6 +167,70 @@ def parse_range(text: str) -> frozenset[int] | None:
             positions.update(range(start, MTDNA_LENGTH + 1))
             positions.update(range(1, end + 1))
     return frozenset(positions)
+
+
+class _RangeReading(NamedTuple):
+    """A range column, read once for the rows that write it the same way (TASKS.md R22)."""
+
+    #: ``parse_range`` of the column
+    positions: frozenset[int] | None
+    #: The reference's observation at each of ``positions`` that has one, in position
+    #: order. Never handed out or changed: a profile takes what it needs into its own
+    #: dictionary (``_observed``)
+    reference: dict[int, AlleleObservation]
+
+
+@lru_cache(maxsize=1)
+def _reference_observations() -> dict[int, AlleleObservation]:
+    """The observation of the rCRS's own base at each position that has one (3107, its
+    placeholder N, has none), made once a process and shared by every row's profile. An
+    ``AlleleObservation`` cannot change; this dictionary of them never leaves the module."""
+    observations: dict[int, AlleleObservation] = {}
+    for position, base in enumerate(rcrs_sequence(), start=1):
+        if base in "ACGT":
+            obs = AlleleObservation(
+                position=position, ref_allele=base, alleles={base: 1.0}, source=REFERENCE_SOURCE
+            )
+            # found now, so that nothing is ever written to a shared observation
+            _ = obs.major_allele
+            observations[position] = obs
+    return observations
+
+
+@lru_cache(maxsize=RANGES_KEPT)
+def _range_reading(text: str) -> _RangeReading:
+    """The range column ``text`` read, and the reference's observations in it. Kept by the
+    column as written, not by any object; a column that cannot be read is refused each
+    time it is met.
+
+    Raises:
+        ValueError: As ``parse_range``
+    """
+    positions = parse_range(text)
+    if positions is None:
+        return _RangeReading(None, {})
+    shared = _reference_observations()
+    in_range = {position: shared[position] for position in sorted(positions & shared.keys())}
+    return _RangeReading(positions, in_range)
+
+
+def _observed(
+    variants: dict[int, AlleleObservation], reading: _RangeReading, unclear: frozenset[int]
+) -> dict[int, AlleleObservation]:
+    """A profile's own dictionary of a row's observations: its ``variants`` in their
+    order, then the reference's base at every other position of its range, in position
+    order, but for the ``unclear`` ones (listed as a code, an N or a token that cannot be
+    read), which are observed only where a variant is (TASKS.md A6). With no range, only
+    the variants are observed: such a reading has no reference observations. Those of a
+    range are shared between profiles (TASKS.md R22)."""
+    observed = dict(variants)
+    # the reference's, after the variants and in position order; then the variants back
+    # in the places they had
+    observed.update(reading.reference)
+    observed.update(variants)
+    for position in unclear - variants.keys():
+        observed.pop(position, None)
+    return observed
 
 
 def _refuse_lost_dash(text: str, part: str) -> None:
@@ -449,14 +519,16 @@ class HSDAdapter(InputAdapter):
                 "the line has no tab-separated range column after the id: not an HSD line; "
                 "separate the id and the range with a tab"
             )
-        observed_range = parse_range(sample_data["range"])
+        reading = _range_reading(sample_data["range"])
+        observed_range = reading.positions
 
         profile = AlleleProfile(sample_id=target_id, source_format=self.format_name)
         profile.mixed_site_warning = AMBIGUOUS_BASE
         polymorphisms, unclear = _unclear_calls(sample_data.get("polymorphisms", []))
         unreadable = _unreadable_positions(polymorphisms)
-        if observed_range is not None:
-            observed_range = observed_range - unclear.keys() - unreadable
+        said_unclear = frozenset(unclear.keys() | unreadable)
+        if observed_range is not None and said_unclear:
+            observed_range = observed_range - said_unclear
         variant_positions, inserted, skipped = self._read_polymorphisms(
             polymorphisms, observed_range
         )
@@ -473,8 +545,10 @@ class HSDAdapter(InputAdapter):
 
         if observed_range is None:
             profile.input_warnings.append(NO_RANGE_WARNING)
-        for obs in self._observations(variant_positions, observed_range):
-            profile.add_observation(obs)
+        profile.observations = _observed(variant_positions, reading, said_unclear)
+        # from an iterator: added one by one, as ``add_observation`` did, so the set is
+        # the size it was and iterates in the order it did
+        profile.covered_positions = set(iter(profile.observations))
         _add_unclear(profile, unclear)
         for position in unreadable - variant_positions.keys():
             profile.mark_unobserved(position)
@@ -530,25 +604,6 @@ class HSDAdapter(InputAdapter):
                 deleted.extend(span)
         placed = _with_deletions(variants, deleted, observed_range, self.format_name)
         return placed, inserted, skipped
-
-    def _observations(
-        self, variants: dict[int, AlleleObservation], observed_range: frozenset[int] | None
-    ) -> list[AlleleObservation]:
-        """The listed variants, and the reference base at every other position in the range
-        (TASKS.md A6). With no range, only the listed variants are observed."""
-        if observed_range is None:
-            return list(variants.values())
-        rcrs = rcrs_sequence()
-        observations = list(variants.values())
-        for pos in sorted(observed_range - variants.keys()):
-            base = rcrs[pos - 1]
-            if base in "ACGT":
-                observations.append(
-                    AlleleObservation(
-                        position=pos, ref_allele=base, alleles={base: 1.0}, source="reference"
-                    )
-                )
-        return observations
 
     def _parse_hsd(self, file_path: str) -> dict[str, dict]:
         """Parse HSD file into dictionary.
@@ -629,6 +684,8 @@ def _with_deletions(
     to its 3'-most placement in rCRS, where the tree's deletions are compared
     (evehap.core.indels): only across positions in ``observed_range``, or across any
     unlisted position with no range (``HSDAdapter._read_polymorphisms``)."""
+    if not deleted:
+        return dict(variants)
     rcrs = rcrs_sequence()
     deletions = {
         pos: AlleleObservation(
