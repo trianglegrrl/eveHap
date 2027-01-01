@@ -2370,11 +2370,17 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
         deletion): all unclear, nothing guessed, and the output says which convention was
         applied. A base and a deletion at one position (R-293): kept both, with
         `HSD_TWO_BASES`, with no option and under `phylotree`; under `empop` unclear and not
-        scored, as `152c` is. Given with an input that is not HSD it is a usage error naming HSD (exit 2),
+        scored, as `152c` is. Under `phylotree` the two-tokens warning stays and the
+        convention warnings (lower case, capital `D`) are silent: a contradicting pair is not
+        a matter of convention. That follows from R-292 and R-293 (lead, 2027-01-01): what
+        the owner said yes to was "`152C 152d` keeps both with the warning by default and
+        under `--notation phylotree`". Given with an input that is not HSD it is a
+        usage error naming HSD (exit 2),
         as `--root` is for a tree that is not XML and `--top-n` for output that lists no
         alternatives: the CLI's existing pattern, so nothing else is proposed. The `options`
-        column carries `notation=`, so two runs differ visibly; the default's value is to be
-        named when built (`docs/outputs.md` fills the defaults in). Tests:
+        column carries `notation=`, so two runs differ visibly; the design proposes no entry
+        when the option is not given, as `root` and `callable_bed` are recorded
+        (`docs/design/hsd-notation.md`, question 8). Tests:
         `tests/test_empop_notation_option.py`, strict xfails that fail today on "No such
         option". Under `phylotree` a lower-case transition and a lower-case insertion are firm
         too, as Haplogrep 3.3.2 calls them (`3010a` `H1`, `152c` `H+152`, `5752.1a` `H40a`).
@@ -2397,7 +2403,10 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
         - **Where the text goes.** The code in `warnings` (TSV and JSON), which is the
           machine-readable part and is already a stable column. The sentence on stderr, once a
           file for each code, by the route `HSD_SKIPPED_POLYS` already uses for its note, and
-          not under `-q`. The one-line meaning of each code in `docs/outputs.md`, which a test
+          so under `-q` too, as every warning is (an earlier draft of this step said "not
+          under `-q`", against the CLI's rule that errors and warnings are still printed;
+          `docs/design/hsd-notation.md`, question 6). The one-line meaning of each code in
+          `docs/outputs.md`, which a test
           already holds to the program. No new TSV column and no prose in a JSON row: a list
           of rows has no place for a once-a-file text, and the columns stay as they are.
         - **Each sentence is tested against the behaviour it describes.** The texts live in one
@@ -2405,8 +2414,13 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
           node of the bundled tree and the call or field the sentence promises. One test runs
           every claim through the CLI, so "read as a deletion" fails if the reader stops; one
           fails for a text with no claim.
-        - **Stable output.** `-q` silences the sentences, never the codes; the TSV header and
+        - **Stable output.** The codes are in every row that earns them; the TSV header and
           the JSON keys do not change.
+    The design of steps 4, 5, 10 and 12 and of the warnings of R-284 to R-286, written before
+    any package code and not yet reviewed, is `docs/design/hsd-notation.md` (2027-01-01): how
+    two tokens are held, the fit with R20, R22 and R28, the texts, the calls that move (0 of
+    2,534 on the 1000 Genomes HSD file), the speed, the order of commits and nine questions
+    for the owner.
     12. **Gap 10: an insertion beside a listed substitution is stored as another sequence.**
         The HSD reader moves an insertion 3' along the rCRS, not along the sample, and so
         past a substitution the line lists: `16191.1C 16192T` (Bandelt 2008 Table 1; SWGDAM
