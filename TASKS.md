@@ -5346,6 +5346,104 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
     the simulation's HSD cells are single rows and do not reach this; the whole suite with
     the slow tests; a review of this change in a fresh context.
 
+- [x] **R29** A worker is handed the classifier in a file, not down its pipe _(lead, 2027-01-01 UTC, owner's R-295: "yes, build the start-up fix"; proposed in R28)_  
+  On the VM at `21e6e63` (44 cores, 2,534 samples, rcrs) 44 workers were slower than 20: a
+  FASTA 16.20 s on 4, 7.83 s on 20, 10.19 s on 44; an HSD 7.41, 5.57, 6.58 s. The goal:
+  more workers never make a run slower, or failing that the help says what is useful.  
+  _Done (`workers-start`, 2027-01-01):_ the parent writes the classifier once to a private
+  file and each worker reads it when it starts (`evehap/worker_handover.py`), so starting
+  a worker is no longer waited for. The help now says what is useful. No output changes.
+  Design and the alternatives: `docs/design/workers.md`, "R29".
+  - **The route taken: the file,** as the owner's yes. Not taken, and why: the pool's
+    `initializer`/`initargs` is the hand-over that was slow (under `spawn` the arguments
+    are written to the worker's pipe when it is started, at `submit`, and a pipe holds 64
+    KiB of the 1.4 MB); building the classifier in each worker from the tree's path was
+    turned down in R3's review (the tree's warnings said again, a tree that may not be the
+    one hashed, about 1 s of parsing a worker); shared memory has a name in a shared
+    namespace and a tracker to satisfy; an inherited descriptor does not survive `spawn`.
+  - **The file is unpickled, so:** `mkstemp` (mode 0600, a name not to be guessed) inside
+    a `mkdtemp` directory (0700) of the pool's own; the worker is sent the SHA-256 and
+    loads nothing without it; removed when the pool ends, on every path (done, a worker
+    killed, the pool broken, Ctrl-C, an exception in the parent); a pool made after a
+    break writes its own after the broken one's is gone. Not removed if the parent itself
+    is killed with SIGKILL.
+  - **No file can be written** (no temporary directory, a full disk): chosen, the present
+    hand-over down the pipe, silently, since stderr must not depend on it. Tested for
+    `mkdtemp` failing, `mkstemp` failing and a write failing part-way (nothing left).
+  - **Start method:** `spawn` on Linux and macOS alike (`workers.START_METHOD`). The
+    hand-over is tested under `fork` too (the command run with it, on the Mac).
+  - **Quick proof, laptop: base `21e6e63` and the branch, each on 1, 2 and 4 workers**
+    (3 where said): exit code, TSV, JSON, stderr and stdout, all the same bytes as the
+    base's one-worker run.
+
+    | Set | Rows | Differ |
+    |---|---|---|
+    | The 2,534-record FASTA, rcrs | 2,534 | 0 |
+    | `/tmp/hsd-speed/kg2534.hsd`, rcrs; rsrs with `-q` (1 and 4) | 2,534 | 0 |
+    | Golden FASTA, mitoleaf with `--debug`; rcrs17 (1 and 4) | 129 | 0 |
+    | The 42 odd and broken FASTA files in one run; with `--debug` (1 and 3) | 57 | 0 |
+    | The 13 odd and broken HSD files and the fixture in one run; the 13 with `-q` (1 and 3) | 27; 23 | 0 |
+    | Each of those 55 files alone: base on 3, branch on 3 and on 1 | 55 files | 0 |
+    | 9 files mixed: BAM, CRAM, the 2,534 HSD, golden FASTA, HSD fixture, a directory, a text file, an array, a BAM | 2,673 | 0 |
+    | 12 BAMs with the damage filter | 12 | 0 |
+    | 64 HSD rows on 16 workers, 20 runs, against one worker (the run ends while workers are still starting) | 64 | 0 |
+
+    48,059 rows compared with the base's one-worker run in 47 runs, 0 differ. (A first run
+    of the script showed 14 runs differing on stderr, the branch on 1 worker among them:
+    the script had put the two checkouts' paths into the text differently. Corrected and
+    run whole again: 0.)
+  - **Laptop times, before and after** (16 logical cores, 12 fast; `-q`; two alternated
+    runs each, the better; a busy laptop, and one pair on 4 workers was 13.0 and 17.7 s):
+
+    | Workers | FASTA before | after | HSD before | after | First N submits before | after |
+    |---|---|---|---|---|---|---|
+    | 1 | 26.9 s | 25.9 s | 9.99 s | 9.79 s | | |
+    | 2 | 13.84 | 13.58 | 5.73 | 5.64 | 0.20 to 0.49 s | 0.00 s |
+    | 4 | 8.40 | 7.63 | 3.80 | 3.98 | 0.40 to 1.19 | 0.01 to 0.02 |
+    | 8 | 8.65 | 5.90 | 3.14 | 2.66 | 0.88 to 1.24 | 0.01 to 0.07 |
+    | 12 | 6.38 | 6.64 | 3.41 | 2.72 | 1.15 to 2.53 | 0.02 to 0.04 |
+    | 16 | 7.06 | 5.77 | 4.48 | 3.40 | 1.28 to 2.88 | 0.03 to 0.06 |
+
+    Scratch: `/tmp/workers-start/sweep.log`.
+  - **Does more still make a run slower?** On the laptop the HSD is still slower on 16
+    than on 8 or 12 after the change (3.40 s against 2.66 and 2.72 s): 16 is more than the
+    12 fast cores. What is left is a worker's own start: 0.9 to 1.2 s of CPU each (the CPU
+    of a run on N workers less one process's, over N: FASTA 1.17 s on 8, 1.09 s on 16; HSD
+    0.87 and 0.89 s), the same before and after. Whether 44 is still slower than 20 on the
+    VM is not known until it is run there.
+  - **A cap: proposed, not built.** It would change what `--workers N` does. The options:
+    (a) start no more workers than `os.cpu_count()`: wrong on the VM, whose 44 are 22 real
+    cores, and the standard library does not give real cores; (b) start no more workers
+    than the run has units over some number: the units are known only for the first file;
+    (c) say on stderr that N is more than the cores: changes stderr by worker count, which
+    the proof forbids. Recommended: none; the help text only, as built: "about a second
+    of CPU to start one: more of them than the machine has cores, or than the run has
+    seconds of work, do not make it faster".
+  - **Planted faults** (22, each against `tests/test_workers_start.py`; 22 caught): the
+    file not removed; removed only when the run ends well; its directory left; a removal
+    that fails failing the run; removed before the pool starts; the digest not checked;
+    the newest file read, not the one sent (first not caught: a test with two pools open
+    at once was added); the digest of something else; a stale classifier, the first
+    pool's file kept for later pools; a name that can be guessed in the shared directory;
+    a file others can read; a directory others can enter; the fallback not taken (no
+    directory, no file, a failed write); a part-written file handed over, or left; the
+    bytes still sent down the pipe, or sent with the path; a worker taking the hand-over
+    for the bytes; one file for two hand-overs.
+  - **Tests.** Written first; against a stand-in that handed the bytes over as before, 12
+    of 30 failed for want of the file, and the clean-up tests, which pass where there is
+    nothing to clean, are shown to bite by the faults above. A real SIGKILL of a worker
+    and a real Ctrl-C leave nothing (tested with the command). Fast tier on the Mac, 2
+    pytest workers, on the code as committed: 8,837 passed, 16 skipped; no
+    `evehap-workers-*` directory left in the temporary directory after it. `ruff`,
+    `black`: clean; `mypy`: the 4 errors every base has. One error site added to the
+    inventory (`worker_handover.handed_bytes`).
+  - **Left for the R16 end verification (VM):** the FASTA and the HSD on 1, 4, 8, 12, 16,
+    20, 32 and 44 workers, same bytes, and whether 44 is now no slower than 20; the time
+    the parent spends starting 44 workers; a temporary directory on a network or a slow
+    disk; Linux, where `/tmp` may be a tmpfs counted as memory (1.4 MB); Python 3.11 to
+    3.14; the whole suite with the slow tests; a review of this change in a fresh
+    context.
+
 - [x] **R21** The Rust call hands back only what `classify` reads _(lead, from R16's profile and R15's "Left", 2026-12-31)_  
   R15 asked for timers inside `Scorer.score` before any design. Done here, in a scratch build
   of the crate (`std::time::Instant` round each part; the 2,534 records; ms a call):

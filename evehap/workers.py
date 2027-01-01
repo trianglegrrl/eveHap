@@ -33,6 +33,7 @@ from evehap.debug import debug_enabled, force_debug
 from evehap.inputs import _classify_sample, _file_rows, file_error_reason, get_adapter
 from evehap.messages import say
 from evehap.output.result import HaplogroupResult
+from evehap.worker_handover import Filed, handed_bytes, handed_over
 
 #: Units handed to the pool ahead of the one being written, for each worker: enough to keep
 #: every worker busy, few enough that the parent holds little that is not yet written
@@ -66,21 +67,29 @@ def frozen_classifier(classifier: Any) -> bytes:
     return pickle.dumps(classifier, protocol=pickle.HIGHEST_PROTOCOL)
 
 
-def _start(frozen: bytes, debug: bool, quiet: bool) -> None:
+def _start(handed: Filed | bytes, debug: bool, quiet: bool) -> None:
     """Set a worker up: Ctrl-C is the parent's to act on (the terminal sends it to every
-    process), ``--debug`` is passed on, and the classifier is the parent's."""
+    process), ``--debug`` is passed on, and the classifier is the parent's, read from the
+    file it was handed over in (``evehap.worker_handover``)."""
     signal.signal(signal.SIGINT, signal.SIG_IGN)
     force_debug(debug)
+    frozen = handed_bytes(handed)
     _STATE["classifier"] = pickle.loads(frozen)  # noqa: S301 - the parent's own bytes
     _STATE["quiet"] = quiet
 
 
-def _pool(workers: int, frozen: bytes, quiet: bool) -> ProcessPoolExecutor:
+#: How workers are started, on every platform. ``fork`` would share the parent's tables
+#: on Linux, but it is not safe on macOS, the two platforms would run different code, and
+#: htslib and the aligners hold state a forked child should not inherit
+START_METHOD = "spawn"
+
+
+def _pool(workers: int, handed: Filed | bytes, quiet: bool) -> ProcessPoolExecutor:
     return ProcessPoolExecutor(
         max_workers=workers,
-        mp_context=multiprocessing.get_context("spawn"),
+        mp_context=multiprocessing.get_context(START_METHOD),
         initializer=_start,
-        initargs=(frozen, debug_enabled(), quiet),
+        initargs=(handed, debug_enabled(), quiet),
     )
 
 
@@ -123,8 +132,8 @@ def _running_pool(workers: int, frozen: bytes, quiet: bool) -> Iterator[Any]:
     units are handed over). On the way out, Ctrl-C included, unstarted units are dropped
     and the workers stopped: one left to finish its unit would hold the run for seconds."""
     before = set(multiprocessing.active_children())
-    with _workers_start_clean():
-        pool = _pool(workers, frozen, quiet)
+    with _workers_start_clean(), handed_over(frozen) as handed:
+        pool = _pool(workers, handed, quiet)
         try:
             yield pool
         finally:

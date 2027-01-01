@@ -181,6 +181,7 @@ SITES = {
     "inputs.py:refuse_include_filtered": 1,
     "inputs.py:check_callable_bed": 2,
     "inputs.py:get_adapter": 2,
+    "worker_handover.py:handed_bytes": 1,
     "notice.py:bundled_sources": 3,
     "output/output_path.py:check_output_path": 4,
     "output/output_path.py:_write_target": 2,
@@ -274,6 +275,11 @@ EXEMPT = {
     "adapters/hsd.py:HSDAdapter.list_samples": API_ONLY,
     "adapters/hsd.py:HSDAdapter.extract_profile": API_ONLY,
     "adapters/hsd.py:HSDAdapter.chosen_rows": API_ONLY,
+    "worker_handover.py:handed_bytes": (
+        "in a worker process: the file it was handed is not the one the run wrote, which "
+        "takes another process writing in the run's own 0700 directory "
+        "(tests/test_workers_start.py)"
+    ),
     "adapters/region_alleles.py:_index": INVARIANT,
     "adapters/region_alleles.py:_pair": INVARIANT,
     "adapters/vcf.py:VCFAdapter.list_samples": API_ONLY,
