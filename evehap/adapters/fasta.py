@@ -21,6 +21,7 @@ from evehap.adapters.fasta_alignment import (
     FREE_RIGHT_END,
     MAX_ALIGNED_CELLS,
     NO_FREE_ENDS,
+    Found,
     align,
     anchor_chain,
 )
@@ -42,8 +43,9 @@ from evehap.adapters.fasta_placement import (
     COMPLETE_GENOME_SLACK,
     MAX_UNANCHORED_LENGTH,
     ROTATED,
+    Anchors,
     Placement,
-    place,
+    placed,
 )
 from evehap.adapters.fasta_profile import (
     aligned_profile,
@@ -194,8 +196,11 @@ class FASTAAdapter(InputAdapter):
             and upper_case(sample[i]) not in AMBIGUITY_CODES
         )
 
-    def _needs_alignment(self, ref_sequence: str, sample_sequence: str) -> bool:
-        """Determine if alignment is needed.
+    def _needs_alignment(
+        self, ref_sequence: str, sample_sequence: str, anchors: Anchors | None = None
+    ) -> bool:
+        """Determine if alignment is needed. ``anchors`` are the sample's as the placement
+        found them, if it handed them on (``fasta_placement.Placed``).
 
         Returns False (skip alignment) if:
         - force_alignment is False
@@ -217,10 +222,13 @@ class FASTAAdapter(InputAdapter):
             return True
         # An insertion and a deletion that keep the length shift the bases between them,
         # which Ns may hide from the count: every anchor must lie on its own position
-        chain = anchor_chain(ref_sequence, sample_sequence, self.engine)
+        found = (anchors, 0) if anchors is not None else None
+        chain = anchor_chain(ref_sequence, sample_sequence, self.engine, found)
         return any(i != r for i, r in chain)
 
-    def _align_sequences(self, ref: str, sample: str, fragment: bool = False) -> tuple[str, str]:
+    def _align_sequences(
+        self, ref: str, sample: str, fragment: bool = False, found: Found | None = None
+    ) -> tuple[str, str]:
         """Align sample to reference globally, in pieces between exact matches
         (``fasta_alignment``; TASKS.md F1).
 
@@ -228,11 +236,13 @@ class FASTAAdapter(InputAdapter):
             ref: Reference sequence
             sample: Sample sequence
             fragment: Align semi-globally (free reference ends): the sample is a fragment
+            found: The sample's anchors as the placement found them, and the index
+                ``ref`` starts at (``fasta_alignment.anchor_chain``)
 
         Returns:
             Tuple of (aligned_ref, aligned_sample) with gaps inserted
         """
-        return align(self._get_aligner, ref, sample, fragment, self.engine)
+        return align(self._get_aligner, ref, sample, fragment, self.engine, found)
 
     def _extract_variants_from_alignment(
         self,
@@ -452,7 +462,7 @@ class FASTAAdapter(InputAdapter):
         """The profile of one sample sequence, aligned to the reference if needed.
 
         A reverse-complemented record is read turned, and a record that runs past the
-        reference's end is aligned to the reference rotated to its start (``place``);
+        reference's end is aligned to the reference rotated to its start (``placed``);
         the profile's warnings say so (TASKS.md B4).
         """
         ref_sequence = self._get_reference()
@@ -461,14 +471,17 @@ class FASTAAdapter(InputAdapter):
         too_long = len(sample_sequence) > MAX_UNANCHORED_LENGTH
         if too_long or len(sample_sequence) * len(ref_sequence) > MAX_ALIGNED_CELLS:
             sample_sequence = sample_sequence.strip("Nn")
-        placement = place(sample_sequence, ref_sequence, self.engine)
+        placement, anchors = placed(sample_sequence, ref_sequence, self.engine)
         sequence, rotation = placement.sequence, placement.rotation
         if placement.cut is not None:
             return self._cut_genome_profile(sample_id, placement)
-        if rotation or self._needs_alignment(ref_sequence, sequence):
+        if rotation or self._needs_alignment(ref_sequence, sequence, anchors):
             fragment = len(sequence) < len(ref_sequence) - COMPLETE_GENOME_SLACK
             reference = ref_sequence[rotation:] + ref_sequence[:rotation]
-            aligned_ref, aligned_sample = self._align_sequences(reference, sequence, fragment)
+            found = (anchors, rotation) if anchors is not None else None
+            aligned_ref, aligned_sample = self._align_sequences(
+                reference, sequence, fragment, found
+            )
             profile = self._extract_variants_from_alignment(
                 aligned_ref, aligned_sample, sample_id, rotation, fragment
             )

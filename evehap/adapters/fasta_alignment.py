@@ -21,14 +21,14 @@ call changed from aligning whole, on these sets. A record without anchors (maske
 than MAX_ALIGNED_CELLS is refused before it is aligned (TASKS.md B5).
 """
 
-from bisect import bisect_left
+from bisect import bisect_left, bisect_right
 from collections.abc import Callable
 from functools import lru_cache
 from itertools import islice
 from operator import lt
 from typing import Any
 
-from evehap.adapters.fasta_placement import ANCHOR_LENGTH, COMPLETE_GENOME_SLACK
+from evehap.adapters.fasta_placement import ANCHOR_LENGTH, COMPLETE_GENOME_SLACK, Anchors
 from evehap.adapters.fasta_switch import FAST, REFERENCE
 from evehap.adapters.region_alleles import MATCH_SCORE, MISMATCH_SCORE, OPEN_GAP_SCORE
 from evehap.core.letter_case import upper_case
@@ -73,21 +73,31 @@ FREE_LEFT_END = "left"
 FREE_RIGHT_END = "right"
 FREE_ENDS = "both"
 
+#: What the placement found of a record (``fasta_placement.Placed``): its anchors on the
+#: circular reference as written, and the index the reference handed here starts at
+Found = tuple[Anchors, int]
+
 
 def align(
-    aligner_for: Callable[[str], Any], ref: str, sample: str, fragment: bool, engine: str = FAST
+    aligner_for: Callable[[str], Any],
+    ref: str,
+    sample: str,
+    fragment: bool,
+    engine: str = FAST,
+    found: Found | None = None,
 ) -> tuple[str, str]:
     """``ref`` and ``sample`` aligned end to end (for a ``fragment``, the reference's
     ends free), with "-" for gaps, joined from the pieces between ``cuts``. Each piece
     is aligned by ``aligner_for(ends)``, the aligner with those of the reference's ends
     free: the first piece of a fragment its left end, the last its right. ``engine`` is
-    the reader that finds the chain (``anchor_chain``).
+    the reader that finds the chain, ``found`` what the placement found of the record
+    (``anchor_chain``).
 
     Raises:
         InputError: If a piece is larger than MAX_ALIGNED_CELLS (checked before any
             piece is aligned)
     """
-    points = [(0, 0)] + cuts(ref, sample, engine) + [(len(sample), len(ref))]
+    points = [(0, 0)] + cuts(ref, sample, engine, found) + [(len(sample), len(ref))]
     _check_pieces(points)
     aligned_ref: list[str] = []
     aligned_sample: list[str] = []
@@ -149,12 +159,22 @@ def _free_ends(fragment: bool, first: bool, last: bool) -> str:
     return FREE_LEFT_END if first else FREE_RIGHT_END
 
 
-def cuts(ref: str, sample: str, engine: str = FAST) -> list[tuple[int, int]]:
+def cuts(
+    ref: str, sample: str, engine: str = FAST, found: Found | None = None
+) -> list[tuple[int, int]]:
     """The (sample, reference) indices the alignment is cut at, in order: the middle of
     an anchor of the longest chain (anchors in order on both sequences) at the centre of
     CUT_RUN chain anchors in a row on its diagonal, at least SPLIT_SPACING sample bases
-    after the last cut and before the sample's end."""
-    chain = anchor_chain(ref, sample, engine)
+    after the last cut and before the sample's end. The fast reader knows such a run by
+    its two ends (``_cuts_by_ends``)."""
+    chain = anchor_chain(ref, sample, engine, found)
+    if engine == REFERENCE:
+        return _cuts_by_lookup(chain, len(sample))
+    return _cuts_by_ends(chain, len(sample))
+
+
+def _cuts_by_lookup(chain: Anchors, sample_length: int) -> list[tuple[int, int]]:
+    """``cuts`` of a chain, each anchor of a run looked up."""
     linked = set(chain)
     side = CUT_RUN // 2
     found: list[tuple[int, int]] = []
@@ -163,7 +183,7 @@ def cuts(ref: str, sample: str, engine: str = FAST) -> list[tuple[int, int]]:
     for i, r in chain:
         if i + middle - last < SPLIT_SPACING:
             continue
-        if len(sample) - (i + middle) < SPLIT_SPACING:
+        if sample_length - (i + middle) < SPLIT_SPACING:
             break
         if all((i + t, r + t) in linked for t in range(-side, side + 1)):
             found.append((i + middle, r + middle))
@@ -171,14 +191,59 @@ def cuts(ref: str, sample: str, engine: str = FAST) -> list[tuple[int, int]]:
     return found
 
 
-def anchor_chain(ref: str, sample: str, engine: str = FAST) -> list[tuple[int, int]]:
+def _cuts_by_ends(chain: Anchors, sample_length: int) -> list[tuple[int, int]]:
+    """What ``_cuts_by_lookup`` gives. A chain rises from each anchor to the next by at
+    least one in the sample and in the reference, so the anchor 60 places on is at least
+    60 further in both, and exactly 60 in both only if the 59 between rise by one each:
+    the run is there if the anchors 60 places before and after are 60 bases away. The
+    anchors too near the last cut are stepped over, not each looked at."""
+    side, middle = CUT_RUN // 2, ANCHOR_LENGTH // 2
+    found: list[tuple[int, int]] = []
+    place, last = side, 0
+    while True:
+        # the first anchor at least SPLIT_SPACING after the last cut (no index is below 0)
+        place = max(place, bisect_left(chain, (last + SPLIT_SPACING - middle, -1)))
+        if place >= len(chain) - side:
+            return found
+        i, r = chain[place]
+        if sample_length - (i + middle) < SPLIT_SPACING:
+            return found
+        before, after = (i - side, r - side), (i + side, r + side)
+        if chain[place - side] == before and chain[place + side] == after:
+            found.append((i + middle, r + middle))
+            last = i + middle
+        place += 1
+
+
+def anchor_chain(
+    ref: str, sample: str, engine: str = FAST, found: Found | None = None
+) -> list[tuple[int, int]]:
     """The longest chain of anchors (sample index, reference index) in order on both
     sequences (``_anchors``). The fast reader (``fasta_switch``) finds the same anchors
-    without a list for every stretch (``_lone_anchors``) and does not search for the chain
-    where every anchor is on it (``_chain``)."""
+    without a list for every stretch (``_lone_anchors``), or takes them from those the
+    placement ``found`` (``_placed_anchors``), and does not search for the chain where
+    every anchor is on it (``_chain``)."""
     if engine == REFERENCE:
         return _longest_chain(_anchors(ref.upper(), upper_case(sample)))
+    if found is not None:
+        return _chain(_placed_anchors(found[0], found[1], len(ref)))
     return _chain(_lone_anchors(ref.upper(), upper_case(sample)))
+
+
+def _placed_anchors(anchors: Anchors, rotation: int, genome: int) -> Anchors:
+    """What ``_lone_anchors`` gives for a record against the reference started at
+    ``rotation``, from the record's ``anchors`` on the circular reference as written,
+    where every stretch of that circle occurs once (``fasta_placement.stretches_sound``).
+    The rotated text's stretches are then the circle's that do not run over the text's
+    end, each once; so those of the record's anchors that lie within the text are the
+    stretches of it found in the reference, and what is left is to drop the copies."""
+    if rotation:
+        anchors = [(i, (r - rotation) % genome) for i, r in anchors]
+    last = genome - ANCHOR_LENGTH
+    refs = [r for _, r in anchors]
+    if all(map(lt, refs, islice(refs, 1, None))):  # they rise: no copy, and the end is last
+        return anchors[: bisect_right(refs, last)]
+    return _without_copies([(i, r) for i, r in anchors if r <= last], genome)
 
 
 @lru_cache(maxsize=4)
