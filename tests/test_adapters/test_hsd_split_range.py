@@ -83,8 +83,11 @@ def test_a_node_with_a_variant_of_its_own_beside_the_deletion_keeps_its_call(
 
 
 @pytest.mark.parametrize("key", AS_BEFORE)
-def test_deletions_that_are_no_split_range_are_read(key: str, ran: Ran) -> None:
-    assert ran.rows[key]["haplogroup"] == AS_BEFORE[key][0]
+def test_deletions_that_are_no_split_range_leave_every_position_observed(
+    key: str, ran: Ran
+) -> None:
+    """The call would not show a refusal: these nodes keep it with the deletions unread."""
+    assert ran.rows[key]["coverage_fraction"] == round(COVERED / GENOME, 5)
 
 
 @pytest.mark.parametrize("key", AS_BEFORE)

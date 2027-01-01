@@ -47,7 +47,8 @@ def test_the_token_is_skipped_all_the_same(key: str, ran: dict) -> None:
     assert SKIPPED in ran[key].rows[key]["warnings"]
 
 
-@pytest.mark.parametrize("key", LINES)
+@pytest.mark.parametrize("key", [key for key in LINES if LINES[key][1].lower() == "5752.2a"])
 def test_the_refused_insertion_is_not_read(key: str, ran: dict) -> None:
-    """H40a is H40 with 5752.1A."""
+    """H40a is H40 with 5752.1A, which `5752.2a` read as a first, firm base would be; the
+    other lines would be no node's insertion however they were read."""
     assert ran[key].rows[key]["haplogroup"] == "H40"
