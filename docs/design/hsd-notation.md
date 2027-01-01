@@ -15,13 +15,18 @@ not the code to merge.
 In:
 
 1. Lower case in an HSD token (owner, R-284).
-2. `d` and `D` (R-285): the reading and the warning. Not the longer guidance in the output,
-   which is plan step 11 and may move to a point release.
+2. `d` and `D` (R-285): the reading and the warning.
 3. Two different tokens at one position (R-286, R-293).
 4. Tokens that are misread in silence today: a base before the position that is not the
    rCRS base (`A3010A`, `A3010G`), and an insertion not numbered from 1 (`5752.2A` alone).
 5. `--notation phylotree|empop` (R-292).
 6. An insertion written 5' of a substitution the line lists (B23 gap 10).
+7. The guidance in the output (R-285, plan step 11), which stays in 2.0.0 (owner, R-298:
+   "Export and wheel move; guidance stays").
+
+R-299 makes EMPOP compliance a requirement of 2.0.0 for "that whole scope": this note, the
+length-variant alignment fix for FASTA and the notation page; the EMPOP export (B24) is
+excluded and moves to a point release (R-298).
 
 Out, each its own design or task: the alignment of the length-variant regions (gap 6 with
 A38 and A39, and gap 7, an HSD line re-aligned); the spellings refused aloud today (`249-`,
@@ -205,21 +210,91 @@ The names are proposals (the tests assert them from three constants).
 | `HSD_CAPITAL_D` | A capital D in the HSD line was read as a deletion; ISFG and EMPOP mean A, G or T by it; --notation phylotree or empop reads one way |
 | `HSD_TWO_BASES` | Two different tokens at one position of the HSD line were both kept: the one the tree knows is scored, the other is listed as private |
 
-The sentence on stderr, once a file for each code, as `  Warning: FILE: ...`:
+## The guidance in the output
 
-- `HSD_LOWER_CASE`: "a lower-case base is read by eveHap's default: the rCRS base, a
-  transition from it or an inserted base in lower case is unclear and not scored (EMPOP
-  writes a mixture with a deletion so); a lower-case transversion is read as the firm base
-  PhyloTree writes so (as 4763a is 4763A), where EMPOP means a mixture with a deletion.
-  --notation phylotree or --notation empop reads the whole file one way"
-- `HSD_CAPITAL_D`: "a capital D after a position is read as a deletion, as Haplogrep reads
-  it; in ISFG and EMPOP notation D is A, G or T. --notation phylotree or --notation empop
-  reads the whole file one way"
-- `HSD_TWO_BASES`: "two different tokens at one position: both are kept, as Haplogrep 3
-  keeps them; the one the tree knows is scored and the other is listed as private. Write
-  one token a position, or an IUPAC code for a mixture"
+Where eveHap's reading depends on the convention, the output says what was read, what the
+other convention means by it, and where to read more.
 
-The first names a sample's own token only as an example. To name the row's tokens, as the
+**Where.** Three places, and only the second is new text at run time:
+
+1. The code, in the `warnings` column of each row that earns it (TSV and JSON). This is
+   the machine-readable part. No column, no JSON key and no prose is added to a row.
+2. One sentence on stderr for each case, once a file, never once a row, as
+   `  Warning: FILE: SENTENCE`. stdout and the files written are the same bytes with and
+   without it.
+3. `docs/notation.md`, one section for each case, which quotes the sentence word for word.
+   Each sentence ends with the link to its section.
+
+**The link.** `https://github.com/trianglegrrl/eveHap/blob/main/docs/notation.md#ANCHOR`:
+the default branch, so the link in a released version keeps working; the anchors are
+never renamed once released (a test lists them). The skill's `empop-notation.md` is
+generated from the page, so the text is also in the installed package for a reader with
+no network (plan step 11 in `TASKS.md`).
+
+**The sentences.** PAGE stands for the link above without its anchor.
+
+| Case | Code | When it is said | Anchor |
+|---|---|---|---|
+| G1 | `HSD_LOWER_CASE` | no `--notation`; a line has a lower-case base | `#lower-case` |
+| G2 | `HSD_CAPITAL_D` | no `--notation`; a line has a capital `D` after a position | `#d-and-D` |
+| G3 | `HSD_TWO_BASES` | always; a line writes two different tokens at one position (under `empop` not a base beside a deletion, which is a mixture there, R-293) | `#two-tokens` |
+| G4 | none | `--notation empop`; once a file | `#empop` |
+| G5 | none | a line writes an indel at another place than eveHap stores and lists it | `#length-variants` |
+
+- G1: "a lower-case base is read by eveHap's default: the rCRS base, a transition from it
+  or an inserted base in lower case is unclear and not scored (EMPOP writes a mixture with
+  a deletion so); a lower-case transversion is read as the firm base PhyloTree writes so
+  (as 4763a is 4763A), where EMPOP means a mixture with a deletion. --notation phylotree or
+  --notation empop reads the whole file one way. See PAGE#lower-case"
+- G2: "a capital D after a position is read as a deletion, as Haplogrep reads it; in ISFG
+  and EMPOP notation D is A, G or T. --notation phylotree or --notation empop reads the
+  whole file one way. See PAGE#d-and-D"
+- G3: "two different tokens at one position: both are kept, as Haplogrep 3 keeps them; the
+  one the tree knows is scored and the other is listed as private. Write one token a
+  position, or an IUPAC code for a mixture. See PAGE#two-tokens"
+- G4: "read as ISFG and EMPOP notation: a lower-case base is a mixture with a deletion and
+  D is A, G or T, each a mixed site that is not scored. The output is written as Haplogrep
+  writes it and is not an EMPOP profile: its lists leave out 16519C and the length variants
+  PhyloTree does not use. See PAGE#empop"
+- G5: "an insertion or deletion in a repeat is stored and listed at its 3'-most place on
+  the rCRS, where PhyloTree and the ISFG rule put it, not where the line writes it (as
+  309-310d is 310-311d). See PAGE#length-variants"
+
+Under `--notation phylotree` G1 and G2 are not said (R-292: "no warning") and nothing
+replaces them: the `options` column records the notation.
+
+G5 is new in this draft and is question 10. It is rare in files written as the tree
+writes: 1 of the 2,534 rows of the 1000 Genomes file, none of the 120 of Haplogrep's
+example file, none of the 130 of the other set. It has no code, because nothing about the
+call is in doubt; with a code, that one row's `warnings` would change. Its text waits for
+the alignment design (gap 6), which decides the places; it is built with that task.
+
+"The output is not an EMPOP profile" is said at run time only by G4, when the user has
+named EMPOP. Otherwise it is in `--help` of `--notation`, `docs/outputs.md` and the page
+(question 11). Saying it on every run would be a warning every file earns.
+
+**Each sentence is tied to a test and to the page.** The sentences live in one table in
+`evehap/adapters/hsd_notation.py`: code, sentence, anchor, and the claim as data (a token,
+a node of the bundled tree, and the field and value the sentence promises). The tests, in
+`tests/test_notation_guidance.py`, written first:
+
+| Test | Asserts | A wrong build it rejects |
+|---|---|---|
+| the sentence is said | the whole sentence, on one stderr line after `  Warning: FILE: ` | a text that has the words and says something else |
+| the claim holds | each claim run through the CLI: G1 `152c` on H is `H`, 152 not covered, and `4763a` on H1 is `H1am`; G2 `249D` on H2a5b is `H2a5b1`; G3 `152C 152A` on H is `H+152` with `152A` in `extra_mutations`; G4 `249D` on H2a5b under `empop` is `H2a5b` with 249 a mixed site of A, G, T; G5 the stored token | a reader that stops doing what the text says |
+| every entry has a claim | no entry of the table is without one | a sentence nothing checks |
+| once a file | 3 rows that earn G1 in a file of 2,534: one line on stderr | a line a row |
+| the same on any worker count | `--workers 1` and `2`: stdout, the TSV, the JSON and stderr are the same bytes | a note said in a worker |
+| machine output is stable | the TSV header and the JSON keys are those of the base; rows differ only in `warnings` | a new column or key |
+| the page has the sentence | under the entry's anchor, `docs/notation.md` holds the sentence word for word | page and program drifting apart |
+| the anchors are the released ones | the set of anchors equals a list in the test | a renamed anchor breaking old links |
+| the skill copy is the page | the generated `evehap/skill/empop-notation.md` is what the script writes from the page | two texts |
+| `-q` | the sentences are printed under `-q` (question 6) | |
+
+The expected values are from the tree and from Haplogrep 3.3.2's recorded calls
+(`TASKS.md` B23), not from the program's own output.
+
+G1 names a token only as an example. To name the row's tokens, as the
 note of `HSD_SKIPPED_POLYS` does, would print a line a row; these say it once.
 
 - **Once a file, the same on any worker count.** The sentence is a note of the sample
@@ -233,8 +308,6 @@ note of `HSD_SKIPPED_POLYS` does, would print a line a row; these say it once.
   (question 6).
 - **The rows do not change shape.** The codes go in the `warnings` column. No column and no
   JSON key is added.
-- Each sentence is held by a test against the behaviour it states (`TASKS.md` B23, plan
-  step 11): the tokens it names are run, and the reading it gives is asserted.
 
 ## With R22, R20 and R28
 
@@ -333,12 +406,16 @@ pass together, 607 passing tests stay green, and 127 xfails stay red (gaps 1, 2,
 
 | # | Commit | Turns green |
 |---|---|---|
+| 0 | `docs/notation.md` with its anchors; the skill's page generated from it; the tests of the page | none (documents) |
 | 1 | Tokens misread in silence: a base before the position, an insertion not numbered from 1 | N: `an_unreadable_form_*` for `A3010A`, `A3010G`, `5752.2A` (8) |
 | 2 | An insertion is not moved past a listed position | N: `an_insertion_beside_a_substitution_*` (2); E: `the_line_lists_the_published_variants` for examples 1, 2, 13 on three backgrounds (9) |
 | 3 | `other_states`: two tokens at one position, `HSD_TWO_BASES`, the hotspot rule, the comparators | N: `two_bases_at_one_position_keep_the_variant` (4), `..._carry_a_warning` (6), `two_tokens_at_one_position_list_the_other` (1) |
 | 4 | Lower case by the split rule, `HSD_LOWER_CASE`, its sentence | N: `an_unclear_base_*` for `3010a`, `152c`, `5752.1a`, `249a` (13), `a_lower_case_transversion_carries_a_warning` (1), the two text tests (2) |
 | 5 | `HSD_CAPITAL_D` and its sentence | N: `a_capital_d_carries_a_warning` (1) |
-| 6 | `--notation`: the option, the two readings, provenance, the usage error, the documents | O: all 59 |
+| 6 | `--notation`: the option, the two readings, provenance, the usage error, the documents, sentence G4 | O: all 59 |
+
+Commits 3, 4 and 5 each add their sentence (G3, G1, G2) to the table with its claim and
+its section of the page. G5 comes with the alignment task.
 
 Commits 1 and 2 move calls only on the lines named above; 3 to 5 as well; each commit's
 message states "N rows, M differ" for the five sets of the table. Commit 6 changes no row
@@ -394,3 +471,8 @@ So that an implementation that is wrong cannot satisfy it:
 9. **A range with `d` (`8281-8289d`) under `--notation empop`: refuse aloud?** Recommended:
    yes. EMPOP writes no range, so the line is not in the notation the option names, and
    R-292 says nothing is guessed under it.
+10. **A sentence for an indel stored at another place than written (G5), with no code?**
+    Recommended: yes to the sentence, once a file, and no code. It waits for the alignment
+    design.
+11. **"The output is not an EMPOP profile": said at run time only under `--notation
+    empop`, and otherwise in the help and the documents?** Recommended: yes.

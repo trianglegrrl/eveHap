@@ -1928,6 +1928,16 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   phylotree` both are kept, as Haplogrep 3 does (`H+152` in either order, `152d` private),
   with the warning of two bases; under `--notation empop` the pair is the mixture it spells,
   unclear and not scored, as `152c` is.
+  _Decided (owner, 2027-01-01, R-298):_ to the lead's question "Do all three [EMPOP export
+  B24, the in-output guidance text, the Intel Mac wheel] move to a point release?" she chose
+  "Export and wheel move; guidance stays". So the guidance in the output (R-285, plan step
+  11) stays in 2.0.0, and B24, the EMPOP export, moves to a point release.
+  _Decided (owner, 2027-01-01, R-299):_ to the lead's question "Is EMPOP compliance a
+  requirement for 2.0.0 ... Scope: the notation tests, the HSD reader fixes (lower case, d
+  and D, two tokens at one position, malformed tokens, insertion beside a substitution), the
+  --notation option, the length-variant alignment fix for FASTA, the notation page, and the
+  in-output guidance text; the EMPOP export is excluded" she chose "Yes, that whole scope
+  (Recommended)".
   _Decided (owner, 2027-01-01, R-292):_ "yes to --notation and HSD row batches": B23 gains
   `--notation phylotree|empop` for HSD input, in 2.0.0 (step 10 of the plan).
   - **Reference:** `evehap/skill/empop-notation.md`, linked from `SKILL.md`: every rule with
@@ -2391,9 +2401,9 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
         convention (lower case, `D`, two tokens at one position, the spelling of the
         length-variant regions, output that is not an EMPOP profile), the output says what was
         read, what the other convention would mean, and where to read more. Planned, not
-        built; it may move to a point release (relayed by the lead, not yet confirmed by the
-        owner), while the warning text that names `--notation` is part of step 10 and stays in
-        2.0.0. Design:
+        built; it stays in 2.0.0 (R-298). The sentences, when each is said, its anchor on
+        the page and the tests that hold each are in `docs/design/hsd-notation.md`, "The
+        guidance in the output". Design:
         - **One page.** `docs/notation.md`, linked as
           `https://github.com/trianglegrrl/eveHap/blob/main/docs/notation.md`, a stable URL on
           the default branch. It becomes the one source. The skill's
@@ -2419,8 +2429,8 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
     The design of steps 4, 5, 10 and 12 and of the warnings of R-284 to R-286, written before
     any package code and not yet reviewed, is `docs/design/hsd-notation.md` (2027-01-01): how
     two tokens are held, the fit with R20, R22 and R28, the texts, the calls that move (0 of
-    2,534 on the 1000 Genomes HSD file), the speed, the order of commits and nine questions
-    for the owner.
+    2,534 on the 1000 Genomes HSD file), the speed, the guidance sentences, the order of commits and
+    eleven questions for the owner.
     12. **Gap 10: an insertion beside a listed substitution is stored as another sequence.**
         The HSD reader moves an insertion 3' along the rCRS, not along the sample, and so
         past a substitution the line lists: `16191.1C 16192T` (Bandelt 2008 Table 1; SWGDAM
@@ -2461,7 +2471,9 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
     only reads the `d` of one GenBank record as a deletion; mitoLEAF converts a capital `D`
     only.
 - [ ] **B24** An export in EMPOP's notation _(owner, 2027-01-01, R-287: "Keep; export after the fix (Recommended)")_  
-  Not worked. Aimed at 2.0.0. eveHap's output is not an EMPOP profile: its lists leave out the
+  Not worked. Moved to a point release (owner, 2027-01-01, R-298: "Export and wheel move;
+  guidance stays"; R-299 leaves the export out of 2.0.0's EMPOP scope). eveHap's output is
+  not an EMPOP profile: its lists leave out the
   length variants PhyloTree does not use and `16519C`, and EMPOP reads a position inside the
   range that is not listed as the rCRS base (B23). Write the sample's whole profile in
   EMPOP's notation (`DEL`, one token for each inserted base, capital IUPAC codes for mixed
