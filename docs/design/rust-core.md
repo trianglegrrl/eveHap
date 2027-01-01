@@ -592,6 +592,30 @@ s of the FASTA run there and about 18 s of the VCF's: the VCF's 111.1 s would be
 against a target of 33.8 s (measured: 89.38 s, 20.8 s saved). R13's reader had not been
 timed there, so the FASTA's whole was not estimated.
 
+### R20: a profile read where it differs
+
+Built 2027-01-01 on `differs-only`, in Python (`TASKS.md` R20 has the proof and the
+planted faults). "What is left" above names the two steps that read all 16,569 observations
+of a complete sequence: the profile's facts and its answers for the tree's states. Both
+readers of such input give every profile the same objects for the rCRS's own base (R13 for
+FASTA, R22 for HSD), so `shared_observations.differences` finds the positions where a
+profile is not the reference by identity, in one pass of C loops (`map`, `compress`,
+`frozenset.difference`), and the two steps read those positions alone. The answers start
+from the table's own answers for the rCRS, `StateTable.assumed`, which the table says it
+may be used for (`rcrs_read`).
+
+Nothing is kept on the profile or the scorer: the positions are found again each time a
+profile's facts are read, so no place that copies, filters or rewrites a profile has
+anything to keep true, and a profile that shares nothing is read in full as before. The
+variant that kept a list on the profile was faster in the prototype (4.2 s against 2.0 s)
+and was rejected: five of six faults planted in the list's upkeep passed every check.
+
+No Rust: the walk was tried in a scratch crate for the design and was slower than the C
+loops Python already has (0.45 ms a profile against 0.39 ms), the reference counting
+costing as much as the loop. On a busy laptop the 2,534 records went from 29.2 s to 26.1 s
+as FASTA and from 11.9 s to 9.7 s as HSD (medians of three); the VM figures are for the
+R16 end verification.
+
 ## The FASTA piece
 
 Phase A of R13 (2026-12-31): measured and designed, nothing built. `TASKS.md` R13 has the

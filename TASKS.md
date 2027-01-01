@@ -4869,7 +4869,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
     other references than the rCRS were not timed; a review of this change in a fresh
     context.
 
-- [ ] **R20** A complete sequence's profile says where it differs (**designed, reviewed, held: not built unless R25's VM time calls for it**) _(lead, from R16's profile and R15's "Left", 2026-12-31)_  
+- [x] **R20** A complete sequence's profile is read where it differs (**built as the derived variant: nothing is kept on the profile**) _(lead, from R16's profile and R15's "Left", 2026-12-31)_  
   `classify` reads all 16,569 observations of a complete sequence to find the 40 that
   differ: `profile_facts` 3.00 s and `state_answers` 1.24 s of the 13.5 s of classifying the
   2,534 records (1.18 and 0.49 ms a sample, timers). A VCF sample's profile holds only what
@@ -4902,6 +4902,137 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
     cache on the scorer; a test that they equal the full pass over the shared dictionary;
     the rCRS with one N at 16223 as the smallest test of an absent position; the tests
     unset `EVEHAP_FASTA`.
+  _Decided (owner, 2027-01-01):_ "lets do r20". Built as the derived variant above, with
+  the review's and the challenge's corrections.  
+  _Done (`differs-only`, 2027-01-01):_ a profile that is mostly its reader's shared
+  observations of the rCRS (a complete FASTA record of the fast reader, and since R22 an
+  HSD row of most of the range) has its facts and its answers read from the positions
+  where it is not. No call, field, score or message changes on the sets below.
+  - **What was built.** `evehap/core/shared_observations.py`: `differences(profile)` gives
+    `own`, the positions whose observation is not the shared object at that key (compared
+    by identity, `is`, in the profile's order), and `absent`, the shared positions the
+    profile has no observation for; or None, and the profile is read in full as before.
+    It is worked out from the dictionary each time `profile_facts` reads a profile. The
+    facts carry it (`ProfileFacts.apart`) and `Classifier` hands it to
+    `KulczynskiScorer.sample_answers`, so the facts and the answers come from one reading
+    of one dictionary (`apart_of` refuses the facts of another profile and gives None if
+    the profile has been given another dictionary since; `state_answers` itself uses the
+    positions only if they were found in the dictionary the profile has now). `state_answers` then starts
+    from copies of `StateTable.assumed` and `assumed_shows` and writes `absent` (no
+    answer) and `own` (read as before); insertion states are read as before.
+  - **Nothing is kept.** No attribute on `AlleleProfile`, nothing on the scorer or the
+    classifier, no cache, no `id()` key. The one thing held is each reader's shared
+    dictionary itself, by source format (`register`, called where `fasta_profile._shared`
+    and `hsd._reference_observations` make it: two lines in each reader). `register`
+    refuses anything but the rCRS read plainly: its own base at every position that has
+    one, no depth, no second allele. So a shared observation is no variant, no mixed
+    site and has no depth, by a check and not by trust.
+  - **When the short answers are taken.** Only with `StateTable.rcrs_read`, a new field
+    worked out once with the table: the scorer's reference is the rCRS and no base or
+    deletion state is at a position where the rCRS has no base (3107). A tree given by
+    the user that has a state at 3107, a scorer with no reference or another one, and a
+    profile read as the reference where it lists nothing (`uses_reference`) take the
+    full pass. `assumed` holds no True on any bundled tree or the mitoLeaf fixture (no
+    informative state is the rCRS's own base; the design said some were).
+  - **Read in full, unchanged:** a format with nothing registered (BAM, VCF, microarray);
+    a profile holding under half the shared dictionary (a fragment, an HSD row of the
+    control region or with no range), before any walk; a profile that shares under half
+    of what it holds (the `reference` FASTA reader's, one made by hand), after the walk.
+  - **Rejected, and why.** The list kept on the profile (R20 as first written): 4.2 s in
+    the design's prototype, but five of six faults planted in its upkeep passed every
+    check, rows, facts and answers, and `profile.observations` is a plain dictionary a
+    caller may write to. A cache of the shared answers on the scorer (the design): the
+    table already holds them, and a read-only view kept there broke pickling (review). A
+    one-entry cache to hand the walk from the facts to the answers (the prototype): the
+    facts carry it instead.
+  - **Two tests' doubles changed, no expectation:** the counting doubles of
+    `KulczynskiScorer.state_answers` in `test_state_answers.py` and `test_scoring_once.py`
+    took one argument; they now pass on the second. `register`'s refusal is a new error
+    site, inventoried as an invariant (`tests/test_error_sites.py`).
+  - **Facts and answers, inside the real command.** Every short reading compared with the
+    full one for the same profile, and `own` and `absent` with a plain loop
+    (`/tmp/r20-build/verify.py`, `matrix.sh`), on rcrs, rsrs, rcrs17 and mitoLeaf (the
+    pinned tree):
+
+    | Input | Readings, four trees | Read short | Facts differ | Answers differ |
+    |---|---|---|---|---|
+    | The 2,534 FASTA records | 10,136 | 10,136 | 0 | 0 |
+    | The 2,534 as HSD rows (`kg2534.hsd`) | 10,136 | 10,136 | 0 | 0 |
+    | Golden FASTA, 129 | 516 | 516 | 0 | 0 |
+    | Generated records, 672 (12 refused) | 2,652 | 2,132 | 0 | 0 |
+    | Fragments: control region, HVS-I, 1001-6000, 100 each | 1,200 | 0 | | |
+    | HSD fixture, 4 rows | 16 | 12 | 0 | 0 |
+    | All | 24,656 | **22,932 facts, 22,932 answers** | **0 differ** | **0 differ** |
+
+    The walk against the loop: 22,932, 0 differ (841,028 own positions, 98,764 absent).
+  - **Calls, base `38b6d7c` against the branch** (`/tmp/r20-build/cli_cmp.py`): stdout
+    (TSV) and the JSON on its 42 fields but provenance, stderr and the exit code. The
+    2,534 FASTA and the 2,534 HSD on rcrs and rsrs, the golden FASTA on rcrs, rsrs and
+    rcrs17, the generated records, 100 HVS-I fragments, the HSD fixture, a VCF of the
+    golden set's substitutions (129 samples), the two BAM fixtures and the microarray
+    fixture: **11,431 calls, 0 differ**; stdout byte for byte, stderr and the exit code
+    the same in all 14 runs.
+  - **Planted faults: 19, all caught** (each against `test_differing_positions.py`,
+    `test_differing_paths.py`, `test_profile_facts.py` and `test_state_answers.py`, 492
+    tests; `/tmp/r20-build/faults.py`). The first failing assertion of each:
+
+    | Fault | Failed | First failure |
+    |---|---|---|
+    | Compared by base, not identity | 32 | `test_the_positions_that_differ_are_those_a_loop_finds`: `[73, 263, 750...8, 4769, 8860] == [73, 263, 750...69, 7028, ...]` |
+    | The last absent position lost | 11 | `test_the_positions_not_there_are_those_a_loop_finds`; `test_the_rcrs_with_one_n_lacks_that_position` |
+    | An absent position in the middle lost | 11 | the same two, and `test_a_dropped_run_is_not_there` |
+    | Another tree's `assumed` (the first table's kept) | 58 | `test_each_state_is_carried_as_it_is_state_by_state[rsrs-...]` |
+    | A differing observation treated as shared | 151 | `test_the_positions_that_differ_are_those_a_loop_finds`: `[73, 263, 750, 1438, 4769] == [73, 263, 750...8, 4769, 8860]` |
+    | Insertion states not read on the short path | 80 | `test_each_state_is_carried_as_it_is_state_by_state`; `test_an_insertion_is_carried` |
+    | A key the shared dictionary lacks not listed (3107) | 2 | `test_a_base_at_the_placeholder_differs`: `assert 3107 in (73, 263, 750, 1438, 4769, 8860)` |
+    | Shares nothing, the half rule dropped | 3 | `test_a_profile_that_shares_little_is_read_in_full`: `Apart(own=(1, 2, 3, ...)) is None`. **Equivalent in results:** only the tests of which path is taken fail |
+    | Shares nothing, read as if all shared | 14 | the same test: `Apart(own=(), absent=()) is None`; then the variants and the answers |
+    | A format with nothing registered given another's | 1 | the same test, `[a format with no shared observations]` |
+    | `assumed_shows` altered at 16223, the pinning tests deselected | 41 | `test_each_state_shows_the_reference_as_it_does_state_by_state` |
+    | `assumed` altered at 2706, the pinning tests deselected | 72 | `test_each_state_is_carried_as_it_is_state_by_state` |
+    | `own` in position order, not the profile's | 14 | `test_a_key_added_again_is_listed_where_the_profile_has_it` |
+    | A variant read from the observation's position, not its key | 8 | `test_a_variant_is_at_the_key_it_is_held_under` |
+    | Short answers for a profile read as the reference | 3 | `test_a_profile_read_as_the_reference_is_carried_state_by_state`: `[None, None, ...] == [False, False, ...]` |
+    | Short answers whatever the table's reference | 1 | `test_a_table_that_is_not_the_rcrs_read_is_answered_in_full[a state at 3107]` |
+    | A fragment walked | 3 | `test_a_profile_of_under_half_the_reference_is_not_walked` |
+    | Positions found in another dictionary used | 3 | `test_positions_found_in_a_dictionary_since_replaced_are_not_used`: `Apart(own=(73, 263, 750, 1438, 4769, 8860), absent=()) is None` |
+    | `register` accepts anything | 7 | `test_observations_that_are_not_the_rcrs_read_plainly_are_refused`: `DID NOT RAISE` |
+
+  - **Tests.** 396 new in the two files: the hand-made profiles, on a FASTA record and an
+    HSD row (an equal observation that is another object, the reference's base with a
+    depth, a mixed site whose major allele is the reference's, a shared object under the
+    wrong key, an observation of another position, a base replaced in place, a key added
+    again last, a run dropped, the rCRS with one N at 16223, a base at 3107, an
+    insertion, a profile read as the reference, two trees in turn); `assumed` and
+    `assumed_shows` equal to the full pass over each reader's shared dictionary on rcrs,
+    rsrs, rcrs17 and the mitoLeaf fixture; each kind of profile that is read in full; a
+    scorer that has scored pickles byte for byte as one that has not, and holds no
+    observation; both engines make one call. A classifier that has classified does not
+    pickle, before or after (its rooting is a read-only mapping): the test is of one
+    pickled first, as `--workers` sends it. The two files unset `EVEHAP_FASTA` and pass
+    with it set to `reference`, and with `EVEHAP_SCORER=python`.
+    The fast tier, once, 2 workers, on the Mac: 8,694 passed, 16 skipped. The scorer's
+    and the classifier's test files with `EVEHAP_SCORER=python`: 545 passed. ruff and
+    black clean; mypy as the base (4 errors in 3 test files, none new).
+  - **Time, laptop, busy (load average 13 to 18), three alternated rounds, the whole
+    command on the 2,534, rcrs, `--top-n 5 -q`, TSV and JSON:**
+
+    | | Base `38b6d7c` | Branch | Saved, round by round | Peak memory, base | Branch |
+    |---|---|---|---|---|---|
+    | FASTA | 30.19, 29.23, 28.77 s | 26.63, 26.09, 25.88 s | 3.56, 3.14, 2.89 s | 201 to 218 MB | 203 to 217 MB |
+    | HSD | 11.94, 12.15, 11.77 s | 10.13, 9.69, 9.65 s | 1.81, 2.46, 2.12 s | 191 to 200 MB | 194 to 236 MB |
+
+    Timed at `e55250d`, before `state_answers` gained its one check of the dictionary.
+    Medians 29.23 s to 26.09 s and 11.94 s to 9.69 s. The FASTA saving is more than the
+    design's 2.0 s: the answers start from the table and the walk's result is not copied.
+    Two of the three HSD runs of the branch peaked at 235 and 236 MB; nothing is kept
+    from one profile to the next, and the runs of one code have differed this much
+    before (R19: 216 to 274 MB), but it is not explained here.
+  - **Left for the R16 end verification:** the timing and peak memory on the VM (the HSD
+    peak above among them); the simulation (80,000 samples) and its hash; the slow tests
+    and the whole suite; the validation sets; Linux and Python 3.11 to 3.14 (here Python
+    3.15, macOS); base against branch row by row on mitoLeaf (here only the short
+    readings against the full ones); a review of this change in a fresh context.
 
 - [x] **R26** FASTA: a record with a base at 3107 is not rebuilt _(lead, 2027-01-01 UTC, from R20's design and its review)_  
   The rCRS has a placeholder N at 3107 and so no observation there. A record with a base
