@@ -243,3 +243,98 @@ interpreter to start, about 0.13 s a worker. So past the point where a worker's 
 the work is less than its start-up, more workers make a run slower: on the VM 44 workers
 were slower than 20 for a FASTA (10.57 s against 8.18 s). TASKS.md R28 has the figures
 and a change proposed, not built.
+
+## R29: a worker is handed the classifier in a file
+
+Built 2027-01-01 (owner, R-295: "yes, build the start-up fix"), as
+`evehap/worker_handover.py`. On the VM (44 cores, 2,534 samples, at `21e6e63`) a FASTA took
+16.20 s on 4 workers, 7.83 s on 20 and 10.19 s on 44, and an HSD 7.41, 5.57 and 6.58 s: 44
+slower than 20.
+
+**What was slow.** A pool sends a new worker its start-up arguments down a pipe and the
+parent waits for the write. The classifier (1.4 MB) was one of them and a pipe holds 64
+KiB, so each `submit` that started a worker waited for that worker's interpreter to start
+and read: 0.10 to 0.25 s a worker on a laptop, one after another, 1.3 to 2.9 s for 16.
+
+**What is done.** The parent writes the classifier once to a file and sends each worker
+the path and the SHA-256 of the bytes; the worker reads it when it starts. The first 16
+submits take 0.03 to 0.06 s.
+
+**The file is unpickled, so it is the run's alone.** It is made with `mkstemp` (a name
+that cannot be guessed, opened exclusively, mode 0600) inside a directory made with
+`mkdtemp` (mode 0700) for that pool. A worker loads nothing whose digest is not the one it
+was sent: not another file at the path, not one cut short, not an earlier pool's. The
+directory is removed when the pool ends (done, a worker killed, the pool broken, Ctrl-C,
+an exception in the parent), and a pool made after a break writes its own.
+
+**What a signal leaves.** A parent ended by a signal other than Ctrl-C (SIGTERM, SIGHUP,
+SIGKILL) removes nothing: the directory `evehap-workers-*` and its file stay in the
+temporary directory, about 1.4 MB, mode 0600, the tree's data (and the path of the weights
+file) and no sample's. Seen in the review's challenge: SIGTERM and SIGHUP, to the parent
+or to its process group, 4 workers; the base left nothing, having no file. Signal handlers
+were proposed and not taken: with SIGHUP ignored, as `nohup` leaves it, a run finishes and
+writes its output today, and with a handler it stopped with exit 129 and none; the parent
+would exit 143 where it now dies by the signal; and the pool is reached from the Python
+API, whose caller's process a handler would change. Removing the file once every worker
+has read it needs a channel the pool does not have, and a kill in the first second would
+still leave it. The temporary directory is Python's: the current directory when no other
+can be written to, so the file can be made there (private, checked and removed all the
+same). R30 is the task for the older fault beside this one: workers left running when the
+parent alone is killed.
+
+**No file can be written** (no temporary directory that can be written to, a full disk):
+the bytes go down the pipe as before. The run is the same and its start slower; nothing is
+said, since a run's stderr must not depend on the hand-over.
+
+**Start method.** Workers are started with `spawn` on Linux and on macOS alike
+(`workers.START_METHOD`; why, under "Design" above). The hand-over does not depend on it:
+a test runs the command with `fork` as well.
+
+**Alternatives not taken.**
+
+- *The pool's `initializer` and `initargs`:* that is the hand-over that was slow. Under
+  `spawn` the arguments are pickled into the bytes written to the worker's pipe when it is
+  started, which is at `submit`; there is no later, unwaited moment to send them.
+- *Each worker builds the classifier from the tree's path:* it gets most of the gain, and
+  was not taken for what it adds, not for its cost. The cost is small: about 0.1 s of CPU
+  a worker to build from the path (0.09 to 0.13 s over six kinds of tree), against 0.01
+  to 0.05 s to unpickle. (This section first said "about 1 s"; that was wrong.) The
+  challenge built it and timed the 2,534-row HSD on rcrs, median seconds: 8 workers, base
+  4.02, the file 2.61, the path 2.75; 16 workers, 4.46, 3.27, 3.45; and 3,308 rows on 1
+  worker against 3, 0 differ. The reasons that stand for the file: the path is a recipe
+  (tree and weights with their checksums, root, method, `top_n`, the loader's warnings
+  silenced) that must be kept in step with the parent, so that any later option that
+  alters the classifier and is left out of it changes calls on workers only; and a tree
+  changed or removed while a run goes on breaks the workers, where the file holds what
+  the parent hashed. For the path: no pickle on disk and nothing to clean up.
+- *Shared memory (`multiprocessing.shared_memory`):* a name in a shared namespace, a
+  resource tracker to satisfy on every exit path, and no gain over a file read once.
+- *A file descriptor inherited by the workers:* `spawn` closes every descriptor but the
+  ones multiprocessing itself passes.
+
+**What is not fixed.** A worker still costs about 1 s of CPU to start (its interpreter,
+its imports, the classifier's tables): 0.9 to 1.2 s on a laptop, measured as the CPU of a
+run on N workers less that of one process, over N. More workers than cores do not make
+a run faster. (The help first said so, and added "or than the run has seconds of
+work"; that was false and is gone: 400 HSD rows took 2.24 s on 1 worker and 1.33 s on 8.)
+A cap on the
+workers started was considered and not built: it would change what `--workers N` does,
+and the number of real cores is not to be had from the standard library (TASKS.md R29).
+
+**Measured on the VM at `e381520`** (44 cores, 2,534 samples, rcrs, median of 3; memory is
+the proportional set size summed over the processes, about 150 MB a worker):
+
+| Workers | FASTA, 2,534 records | One HSD file, 2,534 rows | Memory, FASTA, all processes |
+|---|---|---|---|
+| 1 | 51.86 s | 19.98 s | 162 MB |
+| 4 | 15.85 s | 7.22 s | 650 MB |
+| 8 | 9.91 s | 5.21 s | 1.2 GB |
+| 20 | 6.58 s | 4.00 s | 2.9 GB |
+| 44 | 7.97 s | 5.74 s | 6.3 GB |
+
+All 50 outputs were the same bytes and no file was left behind. 44 workers are still
+slower than 20 (before R29, at `21e6e63`: FASTA 16.20 s on 4, 7.83 s on 20, 10.19 s on
+44; HSD 7.41, 5.57, 6.58 s), and 4 to 8 give most of the gain. So the help tells a user
+not to reach for every core, with this figure and no formula: only this machine and this
+size of file were measured. The laptop's "about 205 MB a worker" above was resident size,
+which counts shared pages once for every process.

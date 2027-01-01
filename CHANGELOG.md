@@ -46,6 +46,19 @@ All notable changes to eveHap are written here. The format follows
   one process: 44,277 rows compared on 1 worker against 2 and 4, 0 differ. On a laptop the
   2,534-row 1000 Genomes HSD took 11 to 12 s on 1 worker, 7 s on 2 and 5 s on 4. The
   default is still 1.
+- `evehap classify --workers N` starts its workers without waiting for each (TASKS.md
+  R29). The classifier is handed to them in a private temporary file (mode 0600, in a
+  directory of the run's own, checked against a digest, removed when the run ends) in
+  place of each worker's pipe; where no file can be written, it goes down the pipe as
+  before. A run ended by a signal other than Ctrl-C (SIGTERM, SIGHUP, SIGKILL) leaves the
+  file in the temporary directory, as `evehap-workers-*`: about 1.4 MB of tree data, no
+  sample data. On a laptop, starting 16 workers took the parent 1.3 to 2.9 s and now takes 0.03
+  to 0.06 s; the 2,534-record FASTA on 8 workers went from 8.7 s to 5.9 s and the
+  2,534-row HSD from 3.1 s to 2.7 s. No output changes: 48,059 rows compared with the
+  commit before on 1, 2 and 4 workers, 0 differ. The help says not to reach for
+  every core: a worker takes about a second to start and about 150 MB, and 2,534 samples
+  on a 44-core machine ran fastest on about 20 workers (FASTA 51.9 s on 1 worker, 15.9 s
+  on 4, 9.9 s on 8, 6.6 s on 20, 8.0 s on 44).
 
 ### Results change
 
