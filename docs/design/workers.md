@@ -205,3 +205,41 @@ stays 1 (decided by the owner, 2027-01-01; TASKS.md R27).
 
 **Proof** is in TASKS.md under R27: 1 worker against 2 and 4 on the TSV, the JSON, stderr
 and the exit code, and the planted faults.
+
+## R28: an HSD file's rows
+
+Built 2027-01-01 (owner, R-292) on R27, with its machinery. On the VM at `353f0a6` an HSD
+file of 2,534 rows took 25.38 s on 1 worker and 25.58 s on 4, since a file was one unit;
+the same rows cut by hand into 44 files took 9.34 s on 4 workers and 5.89 s on 20.
+
+**Units.** An HSD file of two or more samples to report is split as a FASTA is. The parent
+reads it as one process does (`HSDAdapter.chosen_rows`): one pass for the ids, since an id
+on two rows fails both and `--sample-id` must be found, and a second, a line at a time as
+the units are handed out, for the rows. A row goes to a worker as its id, its columns'
+text (range, haplogroup, polymorphisms) and its error if its id is repeated; the worker
+reads the polymorphisms and classifies (`workers.hsd_unit`, `HSDAdapter.sample`). **No
+worker opens a file that is split.** The unit size is the FASTA's rule (`unit_records`: 32
+rows at most, a sixteenth of the file a four workers), and a unit is closed at
+`UNIT_BASES` characters of range and polymorphisms, which no real row comes near.
+
+What is not a sample is the parent's, as before: blank lines, comment lines, a header as
+the first other line. A file of one row, or one that cannot be read (no samples, no such
+`--sample-id`), is one unit: with a single input file the parent reads it and no pool is
+started; among several files a worker reads it whole, as it does a BAM, with the code of
+a one-worker run. With the damage filter every file is one unit, as in R27.
+
+**Warnings.** An HSD file has no note of its own (`file_notes` is empty). A row's note
+(the polymorphisms its line skipped) travels with the row's answer and the parent says it
+in the row's place; the file's "Processing:" line is the parent's.
+
+**Several HSD files** share the run's one pool: the units of one file follow the units of
+the one before it, at most two units a worker handed out ahead across files, and each
+file's rows are given in the order of the command line.
+
+**Start-up, measured.** A worker costs about 1 s of CPU to start on a laptop (imports and
+the classifier's tables), and the parent starts workers one after another: the classifier
+(1.4 MB) is written down each worker's pipe, and the write waits for that worker's
+interpreter to start, about 0.13 s a worker. So past the point where a worker's share of
+the work is less than its start-up, more workers make a run slower: on the VM 44 workers
+were slower than 20 for a FASTA (10.57 s against 8.18 s). TASKS.md R28 has the figures
+and a change proposed, not built.

@@ -177,6 +177,51 @@ def _resumed(first: _Step | None, rest: Iterator[_Step]) -> Iterator[_Step]:
         rest.close()  # type: ignore[attr-defined]
 
 
+class _Split(NamedTuple):
+    """A file that is split: what the parent says of it before its first sample (the
+    lines of ``inputs._file_rows``), and either a VCF's batches or the records of a
+    FASTA or an HSD file: how many, the records themselves, read as they are asked for,
+    the unit that classifies some of them and the size of one's text."""
+
+    said: str
+    batches: list | None = None
+    chosen: int = 0
+    records: Iterator[tuple] | None = None
+    unit: Callable[..., Any] = workers.vcf_unit
+    size: Callable[[tuple], int] = len
+
+    @property
+    def units(self) -> int:
+        return len(self.batches) if self.batches is not None else self.chosen
+
+
+def _fasta_bases(record: tuple) -> int:
+    return len(record[1])
+
+
+def _hsd_text(row: tuple) -> int:
+    """The characters of an HSD row's range and polymorphisms."""
+    return len(row[1]["range"]) + sum(len(poly) for poly in row[1]["polymorphisms"])
+
+
+def _split_of(fmt: str, adapter: Any, path: str) -> _Split | None:
+    """How a file of format ``fmt`` is split, before what the parent says of it is
+    known; None for a format that is not split."""
+    if fmt == "vcf":
+        return _Split("", batches=adapter.batches(path))
+    if fmt == "fasta":
+        count, records = adapter.chosen_count(path), adapter.chosen_records(path)
+        return _Split("", None, count, records, workers.fasta_unit, _fasta_bases)
+    if fmt == "hsd":
+        count, rows = adapter.chosen_rows(path)
+        return _Split("", None, count, rows, workers.hsd_unit, _hsd_text)
+    return None
+
+
+#: The formats whose files are split into units; any other file is one unit
+SPLIT_FORMATS = ("fasta", "hsd", "vcf")
+
+
 class _Plan:
     """The steps each file of a run is read in."""
 
@@ -193,20 +238,17 @@ class _Plan:
             args = (path, options.input_format, options.adapter_args, options.dmg_filter)
             yield _Work(file, True, workers.file_unit, args)
             return
-        said, adapter, batches = split
-        yield _Said(file, said)
-        if batches is not None:
-            for batch in batches:
+        yield _Said(file, split.said)
+        if split.batches is not None:
+            for batch in split.batches:
                 yield _Work(file, False, workers.vcf_unit, (path, options.adapter_args, batch))
             return
-        yield from self._fasta_steps(file, adapter)
+        yield from self._record_steps(file, split)
 
-    def _split(self, path: str) -> tuple[str, Any, list | None] | None:
-        """For a file that is split: what the parent says of it before its first sample
-        (the lines of ``inputs._file_rows``), its adapter, and a VCF's batches (None for
-        a FASTA). None for a file that is one unit: not a FASTA or a VCF, one with a
-        single record or batch, or one that cannot be read, which the worker meets again
-        and words as one process does."""
+    def _split(self, path: str) -> _Split | None:
+        """How the file is split. None for a file that is one unit: not a FASTA, an HSD
+        or a VCF, one with a single record, row or batch, or one that cannot be read,
+        which the worker meets again and words as one process does."""
         options = self.options
         said = io.StringIO()
         try:
@@ -215,38 +257,42 @@ class _Plan:
                     return None
                 fmt = options.input_format
                 fmt = fmt if fmt != "auto" else detect_format(path)
-                if fmt not in ("fasta", "vcf"):
+                if fmt not in SPLIT_FORMATS:
                     return None
                 say_start(path, options.quiet)
                 adapter = get_adapter(fmt, *options.adapter_args)
                 say_notes(adapter, path)
-                batches = adapter.batches(path) if fmt == "vcf" else None
-                units = len(batches) if batches is not None else adapter.chosen_count(path)
+                split = _split_of(fmt, adapter, path)
         except Exception:  # noqa: BLE001 - the worker meets it again, and says it
             return None
-        return (said.getvalue(), adapter, batches) if units > 1 else None
+        if split is None or split.units <= 1:
+            return None
+        return split._replace(said=said.getvalue())
 
-    def _fasta_steps(self, file: int, adapter: Any) -> Iterator[_Step]:
-        """A FASTA's records in units, read here as one process reads them; what the
-        reading raises ends the file when its turn comes, after the rows before it."""
+    def _record_steps(self, file: int, split: _Split) -> Iterator[_Step]:
+        """A FASTA's records or an HSD file's rows in units, read here as one process
+        reads them; what the reading raises ends the file when its turn comes, after
+        the rows before it. The file is closed when the steps are."""
         path, options = self.files[file], self.options
-        size = unit_records(adapter.chosen_count(path), options.workers)
-        records: list[tuple[str, str, str | None]] = []
-        bases = 0
+        size = unit_records(split.chosen, options.workers)
+        source = iter(split.records or ())
+        records: list[tuple] = []
+        text = 0
         try:
-            for record in adapter.chosen_records(path):
+            for record in source:
                 records.append(record)
-                bases += len(record[1])
-                if len(records) >= size or bases >= UNIT_BASES:
-                    args = (path, options.adapter_args, records)
-                    yield _Work(file, False, workers.fasta_unit, args)
-                    records, bases = [], 0
+                text += split.size(record)
+                if len(records) >= size or text >= UNIT_BASES:
+                    yield _Work(file, False, split.unit, (path, options.adapter_args, records))
+                    records, text = [], 0
         except Exception as error:  # noqa: BLE001 - the file's, said in its turn
             raised: _Raised | None = _Raised(file, error)
         else:
             raised = None
+        finally:
+            getattr(source, "close", lambda: None)()
         if records:  # those read before it raised are classified first, as by one process
-            yield _Work(file, False, workers.fasta_unit, (path, options.adapter_args, records))
+            yield _Work(file, False, split.unit, (path, options.adapter_args, records))
         if raised is not None:
             yield raised
 
