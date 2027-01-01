@@ -4,9 +4,10 @@ How forensic mtDNA haplotypes are written (the ISFG guidelines, as EMPOP applies
 what eveHap and Haplogrep 3 do with each form today. Read it before writing an HSD line from
 an EMPOP profile, or before pasting eveHap's output into EMPOP.
 
-**eveHap's HSD reader follows Haplogrep's notation, not EMPOP's, and the two disagree on
-the letter `d` and on lower case.** The table under "What eveHap and Haplogrep 3 do" says
-which forms are read, refused or misread; "Converting" says what to rewrite.
+**eveHap's HSD reader follows Haplogrep's notation, not EMPOP's, and the two disagree on the
+letter `d` and on lower case. eveHap's output is not an EMPOP profile.** The table under "What
+eveHap and Haplogrep 3 do" says which forms are read, refused or misread; "Converting" says what
+to rewrite.
 
 ## Sources
 
@@ -73,19 +74,21 @@ p. 4). In a motif, `315.1c` is "C or nothing" (Dür 2021, 3.2; Dür 2022, 2.1).
 | Rule | Example | Source |
 |------|---------|--------|
 | The position, then `DEL`, `del` or `-`. EMPOP reads `del` in any case. | `249DEL`, `249del`, `249Del`, `249-` | ISFG recommendation 8; EMPOP Mitotype; SWGDAM 4.6 |
-| **Not `d` or `D`:** `D` is the IUPAC code for A, G or T, and `d` is that mixture with a deletion. Older papers and many files do write `523d 524d` (Bandelt 2008 itself; PhyloTree; Haplogrep), and GenBank records use `D` for a gap; SAM 2 and mitoLEAF read those as deletions when they meet them. | not `249d`, not `249D` | ISFG 3.2; EMPOP Mitotype; SAM 2 2.1 and Discussion; Huber 2025, Materials and methods |
+| **Not `d` or `D`:** `D` is the IUPAC code for A, G or T, and `d` is that mixture with a deletion. Older papers and many files do write `523d 524d` (Bandelt 2008 itself; PhyloTree; Haplogrep), and some GenBank records use `D` or `d` for a gap. SAM 2 lists both letters among its ambiguous symbols (2.2) and reads the `d` of one GenBank record, HM238207.1, as a deletion (2.1); mitoLEAF converts a capital `D` in a record to a gap, and no lower-case `d`. | not `249d`, not `249D` | ISFG 3.2; EMPOP Mitotype; SAM 2 2.1 and 2.2; Huber 2025, Materials and methods |
 | The rCRS base may be written before the position, or the deleted base after `del`. | `A249DEL`, `A249del`, `A249-`, `249delA` | ISFG 3.2; EMPOP Mitotype |
 | One token for each deleted position. No source above writes a range. | `523DEL 524DEL`; `290DEL 291DEL`; `8281DEL 8282DEL 8283DEL 8284DEL 8285DEL 8286DEL 8287DEL 8288DEL 8289DEL` | EMP; SWGDAM example 36 |
 
 `523- 524-`, `290- 291-` and `8281- 8282- 8283- 8284- 8285- 8286- 8287- 8288- 8289-` are
 the same deletions with `-`. `8281-8289d` and `8281-8289del` are ranges, which only
-Haplogrep (the first) and eveHap (both) read.
+Haplogrep (the first) and eveHap (both) read. EMPOP's manual describes the 9-bp deletion as
+lying between 8281 and 8290; SWGDAM example 36 writes 8281 to 8289, as here.
 
 ### Where an indel is written: 3' and phylogenetic alignment
 
 One sequence can be written several ways. The rules are Bandelt 2008's (p. 18), which
-replaced the older "fewest differences" rules; ISFG 3.2 repeats them word for word and SWGDAM
-4.2 and 4.4 agree:
+replaced the older "fewest differences" rules; ISFG 3.2 takes them over, without Bandelt's
+clause on later C to T changes in the C tracts and with a softer rule for the A tract before
+16184, and SWGDAM 4.2 and 4.4 agree:
 
 1. **Phylogenetic rule.** Write the differences the phylogeny knows, even when another
    alignment has fewer. `247d` alone is the same sequence as `247A 249DEL`; the second is
@@ -119,11 +122,12 @@ repeat, the 6-bp deletion at 105-110 or 106-111, and the 9-bp deletion as one ev
 
 ### Length heteroplasmy
 
-Write the dominant length variant, found from the first base after the tract that reads
-cleanly (ISFG recommendation 11); when two are equal, EMPOP takes the shorter (ISFG 3.3 (length heteroplasmy)).
-Length variants in homopolymeric stretches are left out of a frequency search, and a
-heteroplasmic call is queried so that neither variant is excluded (ISFG recommendation 16).
-A mixture of lengths that must be shown is a lower-case insertion or deletion (`315.1c`).
+Write the dominant length variant, found from the first base after the tract that reads cleanly
+(ISFG recommendation 11, which is written for population database samples); when two are equal,
+EMPOP takes the shorter (ISFG 3.3 (length heteroplasmy)). Length variants in homopolymeric
+stretches are left out of a frequency search, and a heteroplasmic call is queried so that
+neither variant is excluded (ISFG recommendation 16). A mixture of lengths that must be shown is
+a lower-case insertion or deletion (`315.1c`).
 
 ### The rCRS and 3107
 
@@ -174,6 +178,13 @@ eveHap to the rows below, and carries each row marked **gap** as an expected fai
 "Refused aloud" means the token is skipped, the row carries `HSD_SKIPPED_POLYS`, stderr names
 the token, and its position is treated as not observed. Haplogrep refuses the whole file
 for one token it cannot read.
+
+These are today's readings. Decided for the next major version and not built yet: a
+lower-case base that is the rCRS base, a transition from it or an insertion will be unclear
+(not scored, with a warning), and a lower-case transversion firm with a warning; `d` and `D`
+stay a deletion, `D` with a warning; two bases at one position keep the variant, with a
+warning, as Haplogrep does; and `--notation phylotree|empop` will apply one convention
+throughout an HSD file.
 
 ### Read in an HSD file
 
@@ -263,9 +274,15 @@ The same sequences as a VCF of indel records came out as published where tried
 
 The length variant of each row of Bandelt 2008's Tables 1 and 3, alone on the rCRS, as a
 FASTA record. "Phylogenetic" is the published alignment; "fewest differences" is what the
-older rules gave and the paper argues against. eveHap reads 7 of the 17 as published. The
-call can differ with the spelling: the sequence `513A 523d 524d` is `H2a2a1` at 0.999 as a
-FASTA record and `H` at 0.526 as that HSD line.
+older rules gave and the paper argues against. eveHap reads 7 of the 17 as published. For
+four of the other ten the call differs between the FASTA record and the published alignment
+as an HSD line (`513A 523d 524d`, `308d 309d 315.1C`, `310C 314d 315d`, `310C 312d 313d
+314d 315d`), and for a fifth the score does. The published spelling is not what lowers the
+score there: the bare rCRS carries no marker of its own, so any one variant the tree weighs
+halves it (`310C` alone is `R` at 0.515, and Haplogrep 3 scores it the same). The FASTA
+reader's `310d` or `513d 514d` has no weight in the tree, so its `1.0 high` is confidence the
+sequence does not earn. On the motif of a real haplogroup the effect is smaller and rarer.
+`308T 310d` is from the paper's Table 1 alone.
 
 | Phylogenetic (published) | Fewest differences | eveHap from the FASTA |
 |--------------------------|--------------------|-----------------------|
@@ -302,7 +319,19 @@ FASTA record and `H` at 0.526 as that HSD line.
    firm variant. Say that you did.
 6. Replace `D` meant as the IUPAC code (A, G or T) with `N`.
 
-**eveHap's output to EMPOP:** write each `d` as `DEL` (`249d` becomes `249DEL`), split an
-insertion into one token for each base (`573.1CCC` becomes `573.1C 573.2C 573.3C`), add the
-mixed sites as IUPAC codes, and for a FASTA input check the C tracts against the table above.
+**eveHap's output to EMPOP: it is not an EMPOP profile, and cannot be made one from the
+lists.** `found_mutations` and `extra_mutations` leave out the length variants and `16519C`
+that PhyloTree does not use (a sample with `16183C 315.1C 523d 524d 16519C` shows none of
+them, and no `classify` option lists them), and EMPOP reads a position inside the range that
+is not listed as the rCRS base. So:
+
+- from a FASTA, give EMPOP the sequence itself: its query takes a sequence and aligns it;
+- otherwise start from the variants of the input (the HSD line, the VCF), not from eveHap's
+  output, and rewrite them as under "An EMPOP profile to an HSD line", the other way round:
+  each `d` as `DEL` (`249d` becomes `249DEL`) and an insertion as one token for each base
+  (`573.1CCC` becomes `573.1C 573.2C 573.3C`).
+
+An export in EMPOP's notation is planned, after the FASTA reader writes the length-variant
+regions as published.
+
 EMPOP's own Alignment tab shows the phylogenetic alignment of what was entered.

@@ -12,7 +12,9 @@ All notable changes to eveHap are written here. The format follows
   each rule with its source, and which forms eveHap's HSD input reads, refuses or misreads
   today, beside Haplogrep 3 (TASKS.md B23). `evehap install-skill` installs it. No call
   changes: the audit's gaps are listed in TASKS.md and held as expected failures in
-  `tests/test_empop_notation.py`.
+  `tests/test_empop_notation.py`. The reference says that eveHap's output is not an
+  EMPOP profile (the lists leave out the length variants PhyloTree does not use) and how to
+  give EMPOP one.
 - A downloaded tree can be named without its path (TASKS.md H11). `evehap download` without
   `--outdir` writes to the data directory (`$EVEHAP_DATA_DIR`, else `$XDG_DATA_HOME/evehap`,
   else `~/.local/share/evehap`); `evehap classify --tree-type mitoleaf` without `--tree` reads
