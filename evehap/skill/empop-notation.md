@@ -304,6 +304,36 @@ sequence does not earn. On the motif of a real haplogroup the effect is smaller 
 | `310C 312d 313d 314d 315d` | `310d 311d 312d 313d` | **gap:** `310d 311d 312d 313d` |
 | `310C 315d 316d 317d` | `310d 316d 317d` | **gap:** `310d 311d 312d 316C` |
 
+## What eveHap says when a reading depends on the notation
+
+Where the reading of an HSD token depends on the convention, eveHap puts a code in the
+row's `warnings` and says one sentence on stderr, with a link to the section below. Each
+section holds the sentence word for word. The link names the page of the version that
+printed it.
+
+### Lower case
+
+Decided, not built yet. Without `--notation`, a lower-case base that is the rCRS base, a
+transition from it or an inserted base is unclear and not scored; a lower-case transversion
+is read as the firm base PhyloTree writes so. The row carries `HSD_LOWER_CASE`.
+
+### d and D
+
+Decided, not built yet. Without `--notation`, `249d` and `249D` are both a deletion, as
+Haplogrep reads them; in ISFG and EMPOP notation `D` is A, G or T. A row with a capital `D`
+carries `HSD_CAPITAL_D`.
+
+### Two tokens
+
+Decided, not built yet. Two different tokens at one position (`152C 152T`) are both kept, as
+Haplogrep 3 keeps them, and the row carries `HSD_TWO_BASES`.
+
+### EMPOP
+
+Decided, not built yet. `--notation empop` reads the whole HSD file as ISFG and EMPOP write
+it. eveHap's output stays in Haplogrep's spelling and is not an EMPOP profile; "Converting",
+below, says how to write one.
+
 ## Converting
 
 **An EMPOP profile to an HSD line eveHap reads today:**

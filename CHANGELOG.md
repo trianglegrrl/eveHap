@@ -15,6 +15,10 @@ All notable changes to eveHap are written here. The format follows
   `tests/test_empop_notation.py`. The reference says that eveHap's output is not an
   EMPOP profile (the lists leave out the length variants PhyloTree does not use) and how to
   give EMPOP one.
+- `docs/notation.md` is that reference as a page of the documentation, and the one source:
+  the skill's `empop-notation.md` is written from it (`scripts/notation_page.py`), and a test
+  fails when the two differ. It has a section for each sentence eveHap prints about a reading
+  that depends on the notation (TASKS.md B23).
 - A downloaded tree can be named without its path (TASKS.md H11). `evehap download` without
   `--outdir` writes to the data directory (`$EVEHAP_DATA_DIR`, else `$XDG_DATA_HOME/evehap`,
   else `~/.local/share/evehap`); `evehap classify --tree-type mitoleaf` without `--tree` reads
