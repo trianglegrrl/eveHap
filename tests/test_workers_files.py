@@ -31,6 +31,8 @@ from tests.workers_inputs import (
 
 BAMS = [str(FIXTURES / "ERR1341819.chrM.bam"), str(FIXTURES / "ERR1341839.chrM.bam")]
 HSD = str(FIXTURES / "synthetic_samples.hsd")
+#: A file that is one unit: an array export is not split
+ARRAY = str(FIXTURES / "arrays" / "yoruba_23andme.txt")
 
 
 @pytest.fixture(scope="module")
@@ -156,17 +158,13 @@ def test_one_file_that_is_one_unit_starts_no_pool(monkeypatch: Any) -> None:
     assert (len(run.results), pools.made) == (1, [])
 
 
-def test_a_file_is_a_unit_and_a_fasta_s_records_are_units(folder: Path, monkeypatch: Any) -> None:
-    """By hand: a BAM, an HSD and a one-record FASTA are a unit each; 40 records on 2
-    workers are 8."""
+def test_a_file_is_a_unit_and_records_and_rows_are_units(folder: Path, monkeypatch: Any) -> None:
+    """By hand: a BAM, an array export and a one-record FASTA are a unit each; the HSD's
+    4 rows on 2 workers are 4 units, and 40 records are 8."""
     pools = Pools()
-    classified(
-        [BAMS[0], HSD, str(folder / "single.fasta"), str(folder / "other.fasta")],
-        2,
-        monkeypatch,
-        pools,
-    )
-    assert (pools.units, len(pools.made)) == (3 + 8, 1)
+    files = [BAMS[0], ARRAY, HSD, str(folder / "single.fasta"), str(folder / "other.fasta")]
+    classified(files, 2, monkeypatch, pools)
+    assert (pools.units, len(pools.made)) == (3 + 4 + 8, 1)
 
 
 def test_with_the_damage_filter_every_file_is_a_unit(folder: Path, monkeypatch: Any) -> None:
@@ -231,23 +229,23 @@ def test_a_pool_that_refuses_units_fails_the_fasta_in_hand_and_no_other(
 
 def test_a_pool_that_breaks_fails_the_file_in_hand_and_no_other(monkeypatch: Any) -> None:
     """Three files, a unit each: the second finds the pool broken."""
-    files = [BAMS[0], HSD, BAMS[1]]
+    files = [BAMS[0], ARRAY, BAMS[1]]
     pools = Pools(_InProcess(fail_from=2))
     run = classified(files, 2, monkeypatch, pools)
     serial = classified(files, 1, monkeypatch).results
-    failed = [row for row in run.results if row.input == HSD]
-    kept = [row for row in run.results if row.input != HSD]
+    failed = [row for row in run.results if row.input == ARRAY]
+    kept = [row for row in run.results if row.input != ARRAY]
     assert (len(pools.made), [r.status for r in failed], kept) == (
         2,
         ["error"],
-        [row for row in serial if row.input != HSD],
+        [row for row in serial if row.input != ARRAY],
     )
 
 
 def test_the_file_in_hand_s_row_says_it_was_not_classified(monkeypatch: Any) -> None:
-    run = classified([BAMS[0], HSD, BAMS[1]], 2, monkeypatch, Pools(_InProcess(fail_from=2)))
-    failed = [row.error for row in run.results if row.input == HSD]
-    assert failed == [f"{HSD}: a worker process stopped; the file was not classified"]
+    run = classified([BAMS[0], ARRAY, BAMS[1]], 2, monkeypatch, Pools(_InProcess(fail_from=2)))
+    failed = [row.error for row in run.results if row.input == ARRAY]
+    assert failed == [f"{ARRAY}: a worker process stopped; the file was not classified"]
 
 
 def test_every_pool_breaking_ends_with_a_failed_row_a_file(monkeypatch: Any) -> None:

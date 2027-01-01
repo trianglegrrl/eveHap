@@ -17,7 +17,7 @@ from typing import TYPE_CHECKING, Any, NamedTuple
 from evehap.adapters.base import InputAdapter, SampleProfile
 from evehap.adapters.deletions import placements_across_codes, right_align_deleted
 from evehap.adapters.fasta import IUPAC_CODES
-from evehap.adapters.samples import read_sample, select_samples
+from evehap.adapters.samples import SelectedSample, read_sample, select_samples
 from evehap.core.indels import right_align_insertion
 from evehap.core.polys import DELETED, Deletion, Insertion, State, Substitution
 from evehap.core.profile import MTDNA_LENGTH, AlleleObservation, AlleleProfile
@@ -488,17 +488,43 @@ class HSDAdapter(InputAdapter):
             FileNotFoundError: If the file does not exist
             ValueError: If it has no samples, or none with the adapter's ``sample_id``
         """
+        _, rows = self.chosen_rows(file_path)
+        for sample_id, sample_data, error in rows:
+            yield self.sample(file_path, sample_id, sample_data, error)
+
+    def chosen_rows(self, file_path: str) -> tuple[int, Iterator[tuple[str, dict, str | None]]]:
+        """How many samples ``extract_profiles`` reports, and each one's id, line data and
+        error (None if it can be read), in file order, read a line at a time as they are
+        asked for: what ``sample`` makes a profile of, here or in another process
+        (TASKS.md R28). The file is read once here, for its ids, and once by the rows.
+
+        Raises:
+            As ``extract_profiles``
+        """
         if not Path(file_path).exists():
             raise FileNotFoundError(f"HSD file not found: {file_path}")
         ids = [sample_id for sample_id, _ in self._hsd_entries(file_path)]
         selected = {
             s.file_index: s for s in select_samples(file_path, ids, self.sample_id, NO_SAMPLES)
         }
+        return len(selected), self._rows(file_path, selected)
+
+    def _rows(
+        self, file_path: str, selected: dict[int, SelectedSample]
+    ) -> Iterator[tuple[str, dict, str | None]]:
+        """The ``selected`` sample lines of the file (``chosen_rows``)."""
         for index, (sample_id, sample_data) in enumerate(self._hsd_entries(file_path)):
             chosen = selected.get(index)
             if chosen is not None:
-                sample = self._sample_profile(sample_id, sample_data, chosen.error)
-                yield _with_skipped_note(file_path, sample)
+                yield sample_id, sample_data, chosen.error
+
+    def sample(
+        self, file_path: str, sample_id: str, sample_data: dict, error: str | None
+    ) -> SampleProfile:
+        """One of ``chosen_rows`` as a sample: its profile, or why it has none, with the
+        note of what its line skipped."""
+        sample = self._sample_profile(sample_id, sample_data, error)
+        return _with_skipped_note(file_path, sample)
 
     def _sample_profile(
         self, sample_id: str, sample_data: dict, error: str | None

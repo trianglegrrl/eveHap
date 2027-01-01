@@ -3,7 +3,8 @@
 of, and their rows and stderr text given in the order of a one-worker run.
 
 A unit is a batch of a VCF's samples (``VCFAdapter.batches``), a batch of a FASTA's
-records (read by the parent and sent as text), or a whole input file. Workers are spawned,
+records or of an HSD file's rows (read by the parent and sent as text), or a whole input
+file. Workers are spawned,
 not forked, on every platform, and each is given the parent's classifier as it was before
 its first sample, so no worker reads the tree file again. A worker prints nothing: what it
 would have said on stderr comes back with its rows, and the parent says it in the order of
@@ -23,7 +24,7 @@ import signal
 import sys
 import tempfile
 import types
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from concurrent.futures import ProcessPoolExecutor
 from typing import Any, NamedTuple
 
@@ -153,19 +154,40 @@ def fasta_unit(
     input_file: str, adapter_args: tuple, records: Sequence[tuple[str, str, str | None]]
 ) -> UnitAnswer:
     """Read and classify some of a FASTA's records (``FASTAAdapter.chosen_records``, read
-    by the parent), saying nothing. The worker keeps one adapter for the run: the
-    reference is read once a worker, not once a unit."""
-    kept = _STATE.get("fasta")
+    by the parent), saying nothing."""
+    adapter = _kept_adapter("fasta", adapter_args)
+    return _records_unit(input_file, [lambda r=r: adapter.sample(*r) for r in records])
+
+
+def hsd_unit(
+    input_file: str, adapter_args: tuple, rows: Sequence[tuple[str, dict, str | None]]
+) -> UnitAnswer:
+    """Read and classify some of an HSD file's rows (``HSDAdapter.chosen_rows``, read by
+    the parent), saying nothing. The file is not opened here."""
+    adapter = _kept_adapter("hsd", adapter_args)
+    return _records_unit(input_file, [lambda r=r: adapter.sample(input_file, *r) for r in rows])
+
+
+def _kept_adapter(fmt: str, adapter_args: tuple) -> Any:
+    """The worker's adapter for ``fmt``, kept for the run: a FASTA's reference is read
+    once a worker, not once a unit."""
+    kept = _STATE.get(fmt)
     if kept is None or kept[0] != adapter_args:
-        kept = _STATE["fasta"] = (adapter_args, get_adapter("fasta", *adapter_args))
-    samples = []
-    for sample_id, sequence, error in records:
+        kept = _STATE[fmt] = (adapter_args, get_adapter(fmt, *adapter_args))
+    return kept[1]
+
+
+def _records_unit(input_file: str, samples: Sequence[Callable[[], Any]]) -> UnitAnswer:
+    """Classify each sample that ``samples`` reads, with what reading and classifying
+    it said."""
+    answers = []
+    for read in samples:
         said = io.StringIO()
         with contextlib.redirect_stderr(said):
-            sample = kept[1].sample(sample_id, sequence, error)
+            sample = read()
             row = _classify_sample(input_file, sample, _STATE["classifier"], None, _STATE["quiet"])
-        samples.append(SampleAnswer(tuple(sample.notes), said.getvalue(), row))
-    return UnitAnswer(tuple(samples))
+        answers.append(SampleAnswer(tuple(sample.notes), said.getvalue(), row))
+    return UnitAnswer(tuple(answers))
 
 
 class FileAnswer(NamedTuple):

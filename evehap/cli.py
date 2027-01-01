@@ -277,8 +277,8 @@ def main(debug: bool) -> None:
     default=1,
     show_default=True,
     help="Processes that read and classify the inputs: a multi-sample VCF's samples 512 at "
-    "a time, a FASTA's records 32 or fewer at a time, any other file whole. The output is "
-    "that of one process. About 205 MB a process",
+    "a time, a FASTA's records or an HSD file's rows 32 or fewer at a time, any other "
+    "file whole. The output is that of one process. About 205 MB a process",
 )
 @click.option(
     "--quiet",

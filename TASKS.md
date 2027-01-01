@@ -5145,6 +5145,98 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
     signal sent by hand; Linux and Python 3.11 to 3.14; the whole suite with the slow
     tests; a review of this change in a fresh context.
 
+- [x] **R28** `--workers` for the rows of an HSD file _(lead, 2027-01-01 UTC, owner's R-292: "yes to --notation and HSD row batches"; the row batches only)_  
+  With R27 an HSD file was one unit. On the VM at `353f0a6` (44 cores, 2,534 rows, rcrs)
+  one file took 25.38 s on 1 worker and 25.58 s on 4; the same rows cut by hand into 44
+  files, 9.34 s on 4 and 5.89 s on 20; Haplogrep 3 on all cores, 23.66 s.  
+  _Done (`hsd-workers`, 2027-01-01):_ with `--workers N` above 1 the rows of an HSD file go
+  to the workers 32 or fewer to a unit, as a FASTA's records do. The TSV, the JSON,
+  stdout, stderr and the exit code are those of one worker. The default is still 1.
+  Design: `docs/design/workers.md`, "R28".
+  - **What reads what.** The parent reads the file as one process does
+    (`HSDAdapter.chosen_rows`, which `extract_profiles` is now written on): a pass for the
+    ids (an id on two rows fails both; `--sample-id` must be found) and a pass for the
+    rows, a line at a time as the units are handed out. A row is sent as its id, its
+    columns' text and its error; a worker reads the polymorphisms and classifies
+    (`workers.hsd_unit`). No worker opens a file that is split, and the file is opened
+    twice, as by one process (tested: the rows are not read to decide, the 353f0a6
+    lesson). Blank lines, comments and the header are the parent's. A row's note (the
+    polymorphisms it skipped) comes back with its answer and is said in its place.
+  - **How units are formed now.** A FASTA of two or more records and an HSD of two or more
+    rows: 32 or fewer to a unit, four units a worker or more, closed at 1 MB of text. A
+    VCF of more than one batch: a batch a unit. Anything else is one unit: a BAM, a CRAM,
+    an array export, a file of one record or row, a file that cannot be read, and every
+    file of a run with the damage filter. A one-unit file is read in the parent when it is
+    the only input, else whole by a worker with the code of a one-worker run (so a one-row
+    HSD among several files is opened by a worker). Several HSD files share the one pool,
+    their units in the order of the command line.
+  - **Quick proof (R-262), laptop, 1 worker against 2 and 4** (3 or 4 alone where said):
+    exit code, TSV, JSON, stderr and stdout, whole files, byte for byte.
+
+    | Set | Rows | Exit | Differ |
+    |---|---|---|---|
+    | `/tmp/hsd-speed/kg2534.hsd` (2,534 rows) on rcrs and on rsrs; `-q`, mitoleaf with `--debug`, and the file without 3107 (1 against 4) | 2,534 | 0 | 0 |
+    | The same with `--sample-id HG00096`; with `--sample-id nobody` | 1; a failed row | 0; 1 | 0 |
+    | The HSD fixture (4 rows) and R22's 13 odd and broken files, each alone: all rows refused, binary, comments only, Windows line ends, a directory, duplicates with skipped polymorphisms, empty, a header alone, no tab, bytes that are not text | 14 files | 0 or 1 | 0 |
+    | The 13 odd files alone with `--format hsd` (1 against 3) | 13 files | | 0 |
+    | Those 14 files, the 2,534 and the fixture again in one run: as given, `-q`, `--debug`, `--format hsd` | 2,565 | 1 | 0 |
+    | A BAM, the 2,534 HSD, the golden FASTA, the HSD fixture and a CRAM in one run | 2,669 | 0 | 0 |
+    | 300 rows with `EVEHAP_SCORER=python`; and on 4 workers against the Rust scorer on 1 | 300 | 0 | 0 |
+
+    44,277 rows compared with one worker's in 64 runs (a row counted once for each worker
+    count), 0 differ.
+  - **A worker killed** (a real SIGKILL, 2 workers, three HSD files): the 2,534 stopped at
+    544 rows and the failed row "a worker process stopped; the samples after the first
+    544 were not classified"; the fixture after it gave its 4 rows and the third file all
+    2,534. Exit 1.
+  - **Planted faults** (28, each against `tests/test_workers_hsd.py`; 28 caught, none
+    equivalent): rows out of order (the newest unit first; a unit's rows reversed); a batch
+    dropped (the last; a full one), read twice, not emptied; a warning lost (a worker's
+    lines; the note of the skipped polymorphisms, in the answer and in the worker; the
+    opening line); a warning doubled (a sample's lines; a note; the opening line said by
+    the worker too); a duplicated id's error not sent; `--sample-id` not applied; the rows
+    read whole before the first unit; the file read once more to count; a worker opening
+    the file; the cap ignored; a row's text not measured; no new pool after a break; a
+    broken pool not ending its file; the finished rows not counted; the rows before a
+    parent error lost; the error swallowed; a one-row HSD split; the damage filter
+    ignored; an HSD not split.
+  - **Tests changed, and why:** two tests of `tests/test_workers_files.py` used the 4-row
+    HSD fixture as "a file that is one unit"; it is now four units, and they use the array
+    export. One hand count in the new file was wrong (an id alone on its line is a failed
+    row too: 4, not 3) and was corrected before the build.
+  - **Laptop timing**, the 2,534 rows, one run each: 12.1 and 11.0 s on 1 worker, 7.1 and
+    6.7 s on 2, 4.9 and 4.7 s on 4.
+  - **Why 44 workers are slower than 20** (VM: FASTA 8.18 s on 20, 10.57 s on 44).
+    Measured on the laptop; not the parent's reading or giving: its CPU is 0.6 s of an HSD
+    run and 1.5 s of a FASTA run on 4 or 8 workers. Two costs grow with the workers:
+    - **A worker's start-up is about 1 s of CPU** (imports, the classifier's tables):
+      workers' CPU for the HSD was 12.7 s in one process, 16.6 s on 4, 20.4 s on 8; for
+      the FASTA 29.5, 32.8, 38.5 s. The VM's cores are about half as fast, so 44 workers
+      spend about 90 s of CPU starting, on a FASTA that is 58 s of work and an HSD that is
+      25 s, and 44 virtual cores are 22 real ones.
+    - **The parent starts workers one after another**, 0.10 to 0.25 s each: `submit`
+      writes the classifier (1.4 MB) down the new worker's pipe and waits until that
+      worker's interpreter has started and reads it. The first 8 submits took 1.0 to 2.0
+      s; 16 took 1.4 s on a file of 64 rows. On 44 workers that is several seconds in
+      which the first workers have already done most of the work.
+    - **Proposed, not built:** hand the classifier over in a temporary file that each
+      worker reads when it starts, so that starting a worker is not waited for. A scratch
+      prototype (`/tmp/hsd-workers/cost.py`): the first 8 submits 1.0 to 1.2 s before,
+      0.02 s after; the HSD on 8 workers 4.41 s to 3.84 s, the FASTA 7.63 s to 6.47 s; on
+      4 workers 4.93 to 4.83 s and 9.59 to 8.87 s; one run each. It does not take away
+      the second cost: a cap on useful workers (or a line on stderr) would, and wants the
+      VM's figures on 8, 12, 16, 20, 32 and 44 workers first.
+  - **Tests.** Fast tier on the Mac, 2 pytest workers: 8,403 passed, 16 skipped, 2 failed,
+    both the inventory of error sites (`tests/test_error_sites.py`): the "file not found"
+    of `HSDAdapter.extract_profiles` moved with its code to `chosen_rows`. The inventory
+    names it there now; that file and the worker, HSD and repository-check files were run
+    again, not the tier. `ruff`, `black`: clean; `mypy`: the 4 errors every base has.
+  - **Left for the R16 end verification (VM):** the 2,534-row HSD on 1, 4, 20 and 44
+    workers on three trees, same bytes, beside Haplogrep 3's 23.66 s; the bulk HSD with
+    the ISFG notation; memory summed over the processes; Linux and Python 3.11 to 3.14;
+    the simulation's HSD cells are single rows and do not reach this; the whole suite with
+    the slow tests; a review of this change in a fresh context.
+
 - [x] **R21** The Rust call hands back only what `classify` reads _(lead, from R16's profile and R15's "Left", 2026-12-31)_  
   R15 asked for timers inside `Scorer.score` before any design. Done here, in a scratch build
   of the crate (`std::time::Instant` round each part; the 2,534 records; ms a call):

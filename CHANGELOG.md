@@ -40,6 +40,12 @@ All notable changes to eveHap are written here. The format follows
   after it are still classified. On a laptop the 2,534-record 1000 Genomes FASTA took 28 s
   on 1 worker, 16 s on 2 and 9 to 10 s on 4, at about 205 MB a worker. The default is
   still 1.
+- `evehap classify --workers N` now also splits an HSD file: its rows go to the workers 32
+  or fewer to a unit, as a FASTA's records do (TASKS.md R28). The parent reads the file;
+  no worker opens it. The rows, their order, stdout, stderr and the exit code are those of
+  one process: 44,277 rows compared on 1 worker against 2 and 4, 0 differ. On a laptop the
+  2,534-row 1000 Genomes HSD took 11 to 12 s on 1 worker, 7 s on 2 and 5 s on 4. The
+  default is still 1.
 
 ### Results change
 
