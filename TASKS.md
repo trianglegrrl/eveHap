@@ -1889,30 +1889,34 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
     "EMPOP Tools", v4/R15) and its example `.emp` file and format sheet (empop.online/downloads);
     the SWGDAM interpretation guidelines of 2024-09-09 (section 4) and the 36 numbered
     nomenclature examples of their Supplemental Information; Röck et al. 2011 (SAM,
-    doi:10.1016/j.fsigen.2010.10.006, through PubMed Central); Dür 2021, Dür 2022, Huber 2025.
-    Not read, not open access: Bandelt and Parson 2008 (doi:10.1007/s00414-006-0151-5), Huber
-    et al. 2018 (SAM 2, doi:10.1016/j.fsigen.2018.09.001), Parson and Dür 2007
-    (doi:10.1016/j.fsigen.2007.01.018). The skill's files may hold no number of the shape
+    doi:10.1016/j.fsigen.2010.10.006, through PubMed Central); Dür 2021, Dür 2022, Huber 2025;
+    and, once the owner had put them in the papers folder, Bandelt and Parson 2008
+    (doi:10.1007/s00414-006-0151-5: the three alignment guidelines, p. 18), Huber et al. 2018
+    (SAM 2, doi:10.1016/j.fsigen.2018.09.001, accepted manuscript: the notation in its 2.1,
+    the conventions for the unstable regions in its 3.1) and Parson and Dür 2007
+    (doi:10.1016/j.fsigen.2007.01.018: no notation rule). No rule in the reference rests on
+    a secondary account. The skill's files may hold no number of the shape
     `1.2.3` but eveHap's version (`tests/test_skill.py`), so the reference cites sections by
     name and three of the papers without their DOI; the DOIs are here.
   - **Audit**, each form on an HSD line through `evehap classify` (2.0.0rc2, `c219d0d`, default
     tree), added to the motif of a haplogroup of the tree; and 11 sequences with a published
     alignment as FASTA. Haplogrep 3.3.2 (sha256 `957165143ddd...`, tree
-    `phylotree-fu-rcrs@1.3`) was run on each line for the reference's table. **98 forms: 66
-    right; 14 valid forms refused aloud; 8 misread without a warning; 3 HSD spellings and 7
+    `phylotree-fu-rcrs@1.3`) was run on each line for the reference's table. **110 forms: 72
+    right; 16 valid forms refused aloud; 8 misread without a warning; 7 HSD spellings and 7
     FASTA sequences not written as the published alignment. None dropped silently:** every
     skipped token carries `HSD_SKIPPED_POLYS` and a note naming it, and its position is
     unobserved, so the variant is not counted (`290- 291-` on C1 is `C1 0.899 medium`, not
     `1.0 high`).
 
-    The 62 HSD forms read right: `3010A`, `G3010A`, `3010G`; `249d`, `249DEL`, `249del`,
+    The 68 HSD forms read right: `3010A`, `G3010A`, `3010G`; `249d`, `249DEL`, `249del`,
     `249Del`, `152d`; `523d 524d`, `523DEL 524DEL`, `290d 291d`, `290DEL 291DEL`, the nine
     tokens `8281d` to `8289d` and `8281DEL` to `8289DEL`, `8281-8289d`, `8281-8289del`; moved
     3' as the rules ask: `248d`, `289d 290d`, `515d 516d`, `8272-8280d`, `302.1C`, `310.1C`,
     `567.1C`, `2150.1A`, `42.1C`; `247d` read as `247A 249d` (and `247A 249d`, `513A 523d
     524d`); `315.1C`, `309.1C`, `309.1C 309.2C`, `309.1CC`, `309.1C 315.1C`, `2156.1A`,
     `573.1C`, `573.1C 573.2C 573.3C`, `573.1CCC`, `524.1A 524.2C`, `524.1AC`, `44.1C`, `16183C
-    16189C`; `152Y`, `T152Y`, `152y`, `3010R` (mixed sites, unscored); `152N`, `249N`,
+    16189C`, `490.1T`, `16183C 16189C 16193d`, `311T 315.1C 315.2C`, `57A 60.1T`, `960.1C
+    961C` and `961C 965.1C` read as it (Huber 2018); `152Y`, `T152Y`, `152y`, `3010R` (mixed sites, unscored); `152N`, `249N`,
     `16519N`, `2156.1N`; `3107N`, `3107d`, `3107C` (nothing counted, as SWGDAM asks);
     `3010A/G` and `573.XC` (refused aloud, and rightly); the ranges `16024-576`,
     `16024-16569;1-576`, `16024-16569 1-576`, `16024-16365 73-340`, `16024-16365;73-340`, no
@@ -1922,7 +1926,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
     |---|---|---|---|
     | `249-`, `A249-`, `249delA`, `A249del` on F | skipped, `HSD_SKIPPED_POLYS`; 249 unobserved; `F 1.0 high` on the other markers | refused | 1 |
     | `523- 524-` on H; `290- 291-` on C1; `8281-` to `8289-` on B4 | skipped; C1 is `0.899 medium` where `290DEL 291DEL` is `1.0 high` | refused | 1 |
-    | `-315.1C`, `315+C`, `309+CC` on H; `-2156.1A` on H3at | skipped, `HSD_SKIPPED_POLYS` | refused | 2 |
+    | `-315.1C`, `315+C`, `309+CC`, `490+T`, `490insT` on H; `-2156.1A` on H3at | skipped, `HSD_SKIPPED_POLYS` | refused | 2 |
     | `152c` on H | a firm `152C`: `H 1.0 high` becomes `H+152 0.899 medium`, no warning | misread | 3 |
     | `3010a` on H | a firm `3010A`: `H` becomes `H1`, no warning | misread | 3 |
     | `2156.1a` on H3at (and `315.1c`) | a firm insertion, no warning | misread | 3 |
@@ -1941,6 +1945,10 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
     | `309.1CT 310C` on H | kept: both in `extra_mutations`, `0.949`; `309.1C 315.1C` is `1.0` | not re-aligned | 7 |
     | `513d 514d` on H | kept in `extra_mutations`; published `513A 523DEL 524DEL` | not re-aligned | 7 |
     | `16183d 16189C 16193.1C` on H | `16183d` in `extra_mutations`; published `16183C 16189C` | not re-aligned | 7 |
+    | `16183d 16189C` on H | kept; Huber 2018: `16183C 16189C 16193del` | not re-aligned | 7 |
+    | `310.1T 315.1C` on H | `310.1T` kept, `315.1C` left out as a hotspot; Huber 2018 and SWGDAM example 32: `311T 315.1C 315.2C` | not re-aligned | 7 |
+    | `56.1A` on H | kept; Huber 2018: `57A 60.1T` | not re-aligned | 7 |
+    | `455.1T 456T` on H | written `456T 456.1T` (as `456T 456.1T` itself is), so the tree's `455.1T`, on 7 branches, is not matched; Huber 2018: between the junctions | not re-aligned | 7 |
 
     FASTA sequences written as published: SWGDAM examples 11 (`16189C 16193DEL`), 25 (`247A
     249DEL`), 34 (`573.1C 574C`) and 36 (`8270T` with `8281DEL` to `8289DEL`). The same
@@ -1948,7 +1956,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
     `309.1C 315.1C` and `16189C 16193.1C` included. Output spelling is Haplogrep's, whatever
     the input: `249d`, and an insertion's bases on one token (`573.1CCC`), where ISFG and
     EMPOP write `249DEL` and `573.1C 573.2C 573.3C`.
-  - **Tests:** `tests/test_empop_notation.py`, 140 tests: 111 pass, 29 are strict `xfail`
+  - **Tests:** `tests/test_empop_notation.py`, 155 tests: 120 pass, 35 are strict `xfail`
     named by the gap below that turns them green. Not looked at: lower case in a VCF or an
     array file (B21 asks); SWGDAM's other 25 examples; EMPOP's own reading of each form (no
     sample was typed into EMPOP). A lower-case letter in a FASTA is read as the base (`152c`
@@ -1989,10 +1997,15 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
        lower case is kept "solely" for this) agree, Haplogrep's own HSD files are upper
        case, and the error is the safe one: a shallower call with a warning, not a confident
        call on half a mixture.
-    2. `D` in HSD input. ISFG and EMPOP read `152D` as A, G or T and forbid `d` for a
-       deletion; Haplogrep's HSD, the format eveHap reads, means a deletion by both, and
-       mitoLEAF found submitters use `D` for a deletion. **Recommended: keep the deletion**,
-       and say so in the docs (done in the reference). No call moves.
+    2. `d` and `D` in HSD input (`249d`, `152D`). ISFG, EMPOP and Huber 2018 read `D` as
+       A, G or T and `d` as that mixture with a deletion, and write a deletion `DEL`, `del` or
+       `-`; Haplogrep's HSD, the format eveHap reads, PhyloTree and Bandelt 2008 itself
+       write a deletion `d`, and both SAM 2 (Huber 2018, 2.1) and mitoLEAF read a `d` or `D`
+       they meet in a record as a deletion. eveHap reads both letters as a deletion today,
+       without a word. **Recommended: keep the deletion** (every HSD file Haplogrep writes
+       depends on it; an EMPOP profile cannot contain `d` for a deletion, and a true A/G/T
+       mixture is rare), and say so in the docs (done in the reference). No call moves.
+       The other choice, a warning on every `d`, would fire on every Haplogrep file.
     3. Two firm bases at one position (`152C 152T`). **Recommended: refuse both and leave the
        position unobserved**, rather than guess a mixture.
     4. Output spelling. eveHap writes `249d` and `573.1CCC`, which EMPOP does not read as

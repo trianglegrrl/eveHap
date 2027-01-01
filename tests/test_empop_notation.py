@@ -11,6 +11,10 @@ rules, not from eveHap:
 - SWGDAM: Interpretation Guidelines for Mitochondrial DNA Analysis, 2024-09-09, section 4,
   and the nomenclature examples of its Supplemental Information (numbered as there).
 - SAM: Röck et al. 2011, doi:10.1016/j.fsigen.2010.10.006 (the 3' placement examples).
+- SAM 2: Huber, Parson and Dür 2018, Forensic Sci Int Genet 37:204-214,
+  doi:10.1016/j.fsigen.2018.09.001, sections 2.1 and 3.1 (the accepted manuscript).
+- Bandelt and Parson 2008, Int J Legal Med 122:11-21, doi:10.1007/s00414-006-0151-5: the
+  three guidelines ISFG 3.2 takes over (p. 18).
 - The haplogroup a motif belongs to comes from the tree, replayed by ``tests/truth``.
 
 A form eveHap does not read as the rules mean is a strict ``xfail`` carrying the gap's number
@@ -114,6 +118,14 @@ SAME = [
     # C tracts: the phylogenetic alignment of the same sequence
     Same("H", "309.1CT 310C", "309.1C 315.1C", "ISFG 3.2 rule 2; Dür 2021 2.4.2", "gap 6"),
     Same("H", "16183d 16189C 16193.1C", "16183C 16189C", "ISFG 3.2 rule 2; SWGDAM 4.2.2", "gap 7"),
+    # SAM 2's conventions for the unstable regions (Huber 2018, section 3.1) and spellings
+    Same("H", "490insT", "490.1T", "Huber 2018 2.1: 490insT and 490+T are alternatives", "gap 2"),
+    Same("H", "490+T", "490.1T", "Huber 2018 2.1", "gap 2"),
+    Same("H", "16183d 16189C", "16183C 16189C 16193d", "Huber 2018 3.1", "gap 7"),
+    Same("H", "310.1T 315.1C", "311T 315.1C 315.2C", "Huber 2018 3.1; SWGDAM 32", "gap 7"),
+    Same("H", "456T 456.1T", "455.1T 456T", "Huber 2018 3.1: between the junctions"),
+    Same("H", "961C 965.1C", "960.1C 961C", "Huber 2018 3.1"),
+    Same("H", "56.1A", "57A 60.1T", "Huber 2018 3.1: 60.1T in region 50-70", "gap 7"),
     # ranges
     Same("rCRS", "3107N", "", "SWGDAM 4.2.5: 3107 is a placeholder, not reported"),
 ]
@@ -384,6 +396,16 @@ def test_a_base_mixed_with_a_deletion_is_not_the_reference_base(
     """``249a`` is A and a deletion at 249 (SWGDAM supplement, on ISFG rec. 8): 249 is not
     known to be undeleted, so F's other markers call F, as they do with ``249N``."""
     assert rows["F", "249a"]["haplogroup"] == rows["F", "249N"]["haplogroup"]
+
+
+@pytest.mark.xfail(strict=True, reason="TASKS.md B23 gap 7")
+def test_an_insertion_stays_between_the_junctions_of_its_run(
+    rows: dict[tuple[str, str], dict[str, Any]],
+) -> None:
+    """``455.1T 456T`` is written so, not ``456T 456.1T`` (Huber 2018, 3.1: indels are
+    allocated between the rCRS junctions, 451 and 456 for the T run): the tree's
+    ``455.1T`` is then the sample's."""
+    assert "455.1T" in rows["H", "455.1T 456T"]["extra_mutations"]
 
 
 @pytest.mark.parametrize(
