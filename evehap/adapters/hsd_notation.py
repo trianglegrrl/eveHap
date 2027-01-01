@@ -39,9 +39,11 @@ LOWER_BASE = re.compile(r"^([ACGTacgt])?(\d+)([acgt])$")
 LOWER_FIRST = re.compile(r"^([acgt])(\d+)$")
 #: An ambiguity code in lower case: the code with a deletion (Dür et al. 2022, 2.1)
 LOWER_CODE = re.compile(r"^([ACGTacgt])?(\d+)([ryswkmbhvn])$")
-#: An insertion with a lower-case base among its bases, in any of its spellings
-#: (``5752.1a``, ``-5752.1a``, ``5752+a``, ``5752insa``)
-LOWER_INSERTED = re.compile(r"^(-?\d+\.\d+|\d+(?:\+|ins|INS))([ACGTacgt]*[acgt][ACGTacgt]*)$")
+#: An insertion of bases in either case, in any of its spellings (``5752.1a``,
+#: ``-5752.1a``, ``5752+a``, ``5752insa`` with ``ins`` in any case, as the reader takes it).
+#: One run of bases, so a long token that is no insertion is passed over once; whether a
+#: base is lower case is asked of the match (``_unknown_inserted``)
+LOWER_INSERTED = re.compile(r"^(-?\d+\.\d+|\d+(?:\+|(?i:ins)))([ACGTacgt]+)$")
 #: A deletion of a position or a range written with a capital ``D`` and no more
 D_DELETION = re.compile(r"^\d+(?:-\d+)?D$")
 #: ``d`` or ``D`` after one position, and after a range
@@ -124,7 +126,7 @@ def _lower_base(token: str, rcrs: str) -> tuple[int, str] | None:
 def _unknown_inserted(token: str) -> str | None:
     """An insertion token with a lower-case base, those bases unknown; None for another."""
     inserted = LOWER_INSERTED.match(token)
-    if inserted is None:
+    if inserted is None or inserted[2].isupper():
         return None
     return inserted[1] + "".join(UNKNOWN_BASE if b.islower() else b for b in inserted[2])
 
@@ -167,7 +169,7 @@ def _as_phylotree(tokens: list[str]) -> Conventional:
         lower = _lower_base(token, rcrs)
         if lower is not None and LOWER_FIRST.match(token):
             continue
-        is_lower = lower is not None or LOWER_INSERTED.match(token) is not None
+        is_lower = lower is not None or _unknown_inserted(token) is not None
         kept.append(token.upper() if is_lower else token)
     return Conventional(kept, {}, (), {})
 
