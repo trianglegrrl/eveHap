@@ -60,6 +60,10 @@ class AlleleObservation:
             among the reads showing the called base (soft clips counted as part of the
             read, as the damage filter counts them); None unless the BAM adapter read
             each read (``--damage-filter``)
+        other_states: The other states written at the position beside the observation's
+            own: an HSD line that writes two different tokens there (``152C 152A``) keeps
+            both, and the tree chooses (TASKS.md B23, R-286). A state the tree expects is
+            carried if it is the major allele or one of these. Empty for every other input
     """
 
     position: int
@@ -69,6 +73,7 @@ class AlleleObservation:
     quality: float | None = None
     source: str = "unknown"
     read_end_distance: int | None = None
+    other_states: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         """Validate the observation."""
@@ -130,6 +135,18 @@ class AlleleObservation:
 #: One placement of a deletion beside ambiguity codes: the observation at each position
 #: it may cover, None for one with none
 DeletionReading = dict[int, AlleleObservation | None]
+
+
+def other_variants(observations: Iterable[AlleleObservation]) -> list[tuple[int, str, str]]:
+    """(position, ref, state) of each other state written at a position beside its
+    observation's own (``AlleleObservation.other_states``) that is not the reference base."""
+    return [
+        (obs.position, obs.ref_allele, state)
+        for obs in observations
+        if obs.other_states
+        for state in obs.other_states
+        if state != obs.ref_allele
+    ]
 
 
 class AlleleProfile:
@@ -439,14 +456,16 @@ class AlleleProfile:
 
         Returns:
             List of tuples (position, ref_allele, alt_allele) for all
-            positions where the major allele differs from reference
+            positions where the major allele differs from reference, then each other
+            state written at a position (``AlleleObservation.other_states``) that differs
         """
         # ``is_variant``, asked here of every observation without a call for each (R15)
-        return [
+        variants = [
             (pos, obs.ref_allele, obs.major_allele)
             for pos, obs in self.observations.items()
             if obs.major_allele != obs.ref_allele
         ]
+        return variants + other_variants(self.observations.values())
 
     def __repr__(self) -> str:
         """Return string representation."""

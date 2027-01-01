@@ -8,11 +8,12 @@ positions: 16519A, 16193T, 309d, 16182T and 16183G are tree polys at the same po
 
 import re
 from collections.abc import Iterable
+from dataclasses import replace
 from functools import lru_cache
 
 from evehap.core.indels import right_align_insertion
 from evehap.core.polys import DELETED
-from evehap.core.profile import AlleleProfile
+from evehap.core.profile import AlleleObservation, AlleleProfile
 from evehap.core.roots import rcrs_sequence
 
 # Haplogrep 3's list for PhyloTree 17 (the ``hotspots:`` entry of its tree files, bundled
@@ -76,7 +77,19 @@ def _shown(profile: AlleleProfile, hotspot: tuple[int, str, str]) -> bool:
     position, kind, bases = hotspot
     if kind == _INSERTION:
         return profile.insertions.get(position) == bases
-    return profile.get_allele(position) == bases
+    if profile.get_allele(position) == bases:
+        return True
+    found = profile.observations.get(position)
+    return found is not None and bases in found.other_states
+
+
+def _without(found: AlleleObservation | None, state: str) -> AlleleObservation | None:
+    """``found`` less ``state``, for an observation that holds other states too (an HSD
+    line's two tokens at one position); None if ``state`` is all it holds."""
+    if found is None or not found.other_states:
+        return None
+    left = [held for held in (found.major_allele, *found.other_states) if held != state]
+    return replace(found, alleles={left[0]: 1.0}, other_states=tuple(left[1:]))
 
 
 def exclude_hotspots(
@@ -99,8 +112,16 @@ def exclude_hotspots(
     anchors = {pos for _, (pos, kind, _) in shown if kind == _INSERTION}
     # A copy less the sites, in the profile's order
     observations = dict(profile.observations)
-    for site in sites:
-        observations.pop(site, None)
+    states = {pos: state for _, (pos, kind, state) in shown if kind == _SITE}
+    for site in list(sites):
+        left = _without(observations.get(site), states[site])
+        if left is None:
+            observations.pop(site, None)
+        else:
+            # the hotspot poly is excluded, not its position: what else the line wrote
+            # there stays observed (an HSD line's ``16183C 16183d``, TASKS.md B23)
+            observations[site] = left
+            sites.discard(site)
     excluded = profile.copy_with(
         observations=observations,
         covered_positions=profile.covered_positions - sites,

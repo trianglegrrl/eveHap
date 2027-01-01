@@ -70,6 +70,11 @@ QC_WARNINGS = {
     "HSD_NO_RANGE": (
         "The HSD line gives no range: only its listed polymorphisms are read as observed"
     ),
+    "HSD_TWO_BASES": (
+        "Two different tokens at one position of the HSD line were both kept: a state the "
+        "called haplogroup expects counts for it; any other is listed as private, unless it "
+        "is the rCRS base or an excluded hotspot"
+    ),
     "HSD_SKIPPED_POLYS": (
         "HSD polymorphisms that could not be read, or lie outside 1-16569, were skipped"
     ),

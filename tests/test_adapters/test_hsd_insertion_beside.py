@@ -20,7 +20,9 @@ from tests.empop_notation_forms import spelled
 def _insertions(tmp_path: Path, polys: str) -> dict[int, str]:
     path = tmp_path / "sample.hsd"
     path.write_text(f"s1\t1-16569\tH\t{polys}\n", encoding="utf-8")
-    return next(HSDAdapter().extract_profiles(str(path))).profile.insertions
+    profile = next(HSDAdapter().extract_profiles(str(path))).profile
+    assert profile is not None
+    return profile.insertions
 
 
 #: (the line, the insertion as stored: anchor and bases)

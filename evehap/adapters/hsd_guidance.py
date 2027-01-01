@@ -1,0 +1,49 @@
+"""The sentences the HSD reader prints where its reading of a token depends on the notation
+(TASKS.md B23, step 11; ``docs/design/hsd-notation.md``, "The guidance in the output").
+
+Each sentence ends with a link to its section of ``docs/notation.md``, which holds it word
+for word. ``tests/test_notation_guidance.py`` holds each sentence to the page, and each
+clause of it to a run of what it claims (``tests/notation_claims.py``).
+"""
+
+from typing import NamedTuple
+
+#: The warning code of a line that writes two different tokens at one position
+TWO_BASES = "HSD_TWO_BASES"
+
+#: The notation page of one version of eveHap, by the tag of that version: the link a run
+#: prints shows the page as it was for the program that printed it, and resolves as soon
+#: as the version's tag exists, a release candidate's too
+PAGE = "https://github.com/trianglegrrl/eveHap/blob/v{version}/docs/notation.md"
+
+
+class Guidance(NamedTuple):
+    """A sentence, and the anchor of its section of the notation page. An anchor a release
+    has printed is never renamed."""
+
+    anchor: str
+    text: str
+
+
+GUIDANCE = {
+    TWO_BASES: Guidance(
+        "two-tokens",
+        "two different tokens at one position ({tokens}): both are kept, as Haplogrep 3 "
+        "keeps them. A state the called haplogroup expects counts for it; any other is "
+        "listed as private, unless it is the rCRS base or an excluded hotspot. Write one "
+        "token a position, or an IUPAC code for a mixture.",
+    ),
+}
+
+
+def page_link(anchor: str) -> str:
+    """The link to the section ``anchor`` of this version's notation page."""
+    from evehap import __version__
+
+    return f"{PAGE.format(version=__version__)}#{anchor}"
+
+
+def said(key: str, **values: str) -> str:
+    """The sentence ``key`` with ``values`` filled in and its link."""
+    guidance = GUIDANCE[key]
+    return f"{guidance.text.format(**values)} See {page_link(guidance.anchor)}"

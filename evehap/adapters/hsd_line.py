@@ -7,6 +7,7 @@ make, and where an insertion is stored (TASKS.md B13, A24, B23;
 
 import re
 from collections.abc import Callable
+from dataclasses import replace
 
 from evehap.adapters.deletions import right_align_deleted
 from evehap.core.indels import right_align_insertion
@@ -110,10 +111,11 @@ def read_states(
     refused: dict[str, str],
     observed_range: frozenset[int] | None,
     source: str,
-) -> tuple[dict[int, AlleleObservation], dict[int, dict[int, str]], list[str]]:
+) -> tuple[dict[int, AlleleObservation], dict[int, dict[int, str]], list[str], frozenset[int]]:
     """Substitution and deletion observations by position, inserted bases by anchor and
-    index, and the polymorphisms skipped (unreadable, ``refused`` or outside 1-16569), as
-    written.
+    index, the polymorphisms skipped (unreadable, ``refused`` or outside 1-16569), as
+    written, and the positions written with two different states, which hold both
+    (``_keep_both``).
 
     A deletion is moved towards its 3'-most placement across unlisted positions inside
     ``observed_range``, the only ones known to be reference, never outside it. With no
@@ -126,6 +128,7 @@ def read_states(
     inserted: dict[int, dict[int, str]] = {}
     deleted: list[int] = []
     skipped: list[str] = []
+    twice: dict[int, set[str]] = {}
     for token, _, state in parsed:
         if state is None or (refused and token in refused):
             skipped.append(token)
@@ -135,6 +138,9 @@ def read_states(
         if not (1 <= pos and last <= MTDNA_LENGTH):
             skipped.append(token)
         elif isinstance(state, Substitution):
+            prior = variants.get(pos)
+            if prior is not None and prior.major_allele != state.base:
+                twice.setdefault(pos, {prior.major_allele}).add(state.base)
             variants[pos] = AlleleObservation(
                 position=pos, ref_allele=rcrs[pos - 1], alleles={state.base: 1.0}, source=source
             )
@@ -145,7 +151,37 @@ def read_states(
                 at_anchor[state.index] = state.bases
         else:
             deleted.extend(range(pos, last + 1))
-    return _with_deletions(variants, deleted, observed_range, source), inserted, skipped
+    if twice or (deleted and not variants.keys().isdisjoint(deleted)):
+        deleted = _keep_both(variants, deleted, twice)
+    contradicted = frozenset(twice)
+    placed = _with_deletions(variants, deleted, observed_range, source, contradicted)
+    return placed, inserted, skipped, contradicted
+
+
+def _rank(state: str, ref: str) -> tuple[bool, bool, int]:
+    """The place of a state among those written at one position: a base before a
+    deletion, a base that is not the reference before the reference, then A, C, G, T."""
+    return state == DELETED, state == ref, "ACGT-".index(state)
+
+
+def _keep_both(
+    variants: dict[int, AlleleObservation], deleted: list[int], twice: dict[int, set[str]]
+) -> list[int]:
+    """Each position written with two different states (``twice``, and a base beside a
+    deletion) holds them all in ``variants``: the observation's own state is the first by a
+    fixed rank, whatever the order written, and the rest are its ``other_states``. The rank
+    only makes the profile one and the same for either order; the tree chooses which state
+    counts when the sample is scored (TASKS.md B23, R-286, R-293: both kept, as Haplogrep 3
+    keeps them). The positions ``twice`` gains are the base-and-deletion ones. Returns
+    ``deleted`` less the positions that hold a base too."""
+    for pos in deleted:
+        if pos in variants:
+            twice.setdefault(pos, {variants[pos].major_allele}).add(DELETED)
+    for pos, states in twice.items():
+        was = variants[pos]
+        first, *others = sorted(states, key=lambda state: _rank(state, was.ref_allele))
+        variants[pos] = replace(was, alleles={first: 1.0}, other_states=tuple(others))
+    return [pos for pos in deleted if pos not in twice]
 
 
 def _with_deletions(
@@ -153,11 +189,14 @@ def _with_deletions(
     deleted: list[int],
     observed_range: frozenset[int] | None,
     source: str,
+    contradicted: frozenset[int] = frozenset(),
 ) -> dict[int, AlleleObservation]:
     """``variants`` with a deletion at each ``deleted`` position, each run of them moved
     to its 3'-most placement in rCRS, where the tree's deletions are compared
     (evehap.core.indels): only across positions in ``observed_range``, or across any
-    unlisted position with no range (``read_states``)."""
+    unlisted position with no range (``read_states``). A run that touches a ``contradicted``
+    position (two states written there) is not moved: such a position is not one sequence,
+    so there is none to spell another way (TASKS.md B23)."""
     if not deleted:
         return dict(variants)
     rcrs = rcrs_sequence()
@@ -173,7 +212,7 @@ def _with_deletions(
     outside: frozenset[int] = frozenset()
     if observed_range is not None:
         outside = frozenset(range(1, MTDNA_LENGTH + 1)) - observed_range
-    return right_align_deleted({**variants, **deletions}, rcrs, True, outside)
+    return right_align_deleted({**variants, **deletions}, rcrs, True, outside | contradicted)
 
 
 def by_stored_anchor(

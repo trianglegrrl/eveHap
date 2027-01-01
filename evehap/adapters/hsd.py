@@ -16,8 +16,15 @@ from typing import TYPE_CHECKING, Any, NamedTuple
 from evehap.adapters.base import InputAdapter, SampleProfile
 from evehap.adapters.deletions import placements_across_codes
 from evehap.adapters.fasta import IUPAC_CODES
+from evehap.adapters.hsd_guidance import TWO_BASES
 from evehap.adapters.hsd_line import Parsed, by_stored_anchor, read_states, refusals
-from evehap.adapters.hsd_notes import SKIPPED_POLYS_KEY, SKIPPED_REASONS_KEY, with_skipped_note
+from evehap.adapters.hsd_notes import (
+    SKIPPED_POLYS_KEY,
+    SKIPPED_REASONS_KEY,
+    TWO_TOKENS_KEY,
+    tokens_of,
+    with_notes,
+)
 from evehap.adapters.samples import SelectedSample, read_sample, select_samples
 from evehap.core.polys import Deletion, Insertion, State, Substitution
 from evehap.core.profile import MTDNA_LENGTH, AlleleObservation, AlleleProfile
@@ -515,7 +522,7 @@ class HSDAdapter(InputAdapter):
         """One of ``chosen_rows`` as a sample: its profile, or why it has none, with the
         note of what its line skipped."""
         sample = self._sample_profile(sample_id, sample_data, error)
-        return with_skipped_note(file_path, sample)
+        return with_notes(file_path, sample)
 
     def _sample_profile(
         self, sample_id: str, sample_data: dict, error: str | None
@@ -547,7 +554,7 @@ class HSDAdapter(InputAdapter):
         said_unclear = frozenset(unclear.keys() | unreadable)
         if observed_range is not None and said_unclear:
             observed_range = observed_range - said_unclear
-        variant_positions, inserted, skipped = read_states(
+        variant_positions, inserted, skipped, contradicted = read_states(
             parsed, refused, observed_range, self.format_name
         )
         variant_positions, unclear = _beside_calls(variant_positions, unclear)
@@ -555,7 +562,7 @@ class HSDAdapter(InputAdapter):
         def is_listed(position: int) -> bool:
             found = variant_positions.get(position)
             if found is not None:
-                return found.major_allele != found.ref_allele
+                return found.major_allele != found.ref_allele or bool(found.other_states)
             return position in unclear or position in unreadable
 
         _add_insertions(profile, by_stored_anchor(inserted, is_listed))
@@ -569,11 +576,10 @@ class HSDAdapter(InputAdapter):
         for position in unreadable - variant_positions.keys():
             profile.mark_unobserved(position)
         _keep_placements(profile, unclear)
+        if contradicted:
+            _record_two_tokens(profile, variant_positions, contradicted)
         if skipped:
-            profile.input_warnings.append(SKIPPED_WARNING)
-            profile.metadata[SKIPPED_POLYS_KEY] = tuple(skipped)
-            if refused:
-                profile.metadata[SKIPPED_REASONS_KEY] = refused
+            _record_skipped(profile, skipped, refused)
         return profile
 
     def _parse_hsd(self, file_path: str) -> dict[str, dict]:
@@ -643,6 +649,26 @@ def _line_data(parts: list[str]) -> dict:
         "haplogroup": haplogroup,
         "polymorphisms": polymorphisms,
     }
+
+
+def _record_two_tokens(
+    profile: AlleleProfile, variants: dict[int, AlleleObservation], contradicted: frozenset[int]
+) -> None:
+    """HSD_TWO_BASES on ``profile`` and, for its note, the tokens of each ``contradicted``
+    position that is still read (one said unclear too is a mixed site, not two tokens)."""
+    twice = sorted(contradicted & variants.keys())
+    if twice:
+        profile.input_warnings.append(TWO_BASES)
+        profile.metadata[TWO_TOKENS_KEY] = tuple(tokens_of(variants[p]) for p in twice)
+
+
+def _record_skipped(profile: AlleleProfile, skipped: list[str], refused: dict[str, str]) -> None:
+    """HSD_SKIPPED_POLYS on ``profile`` and, for its note, the tokens skipped and why each
+    ``refused`` one was."""
+    profile.input_warnings.append(SKIPPED_WARNING)
+    profile.metadata[SKIPPED_POLYS_KEY] = tuple(skipped)
+    if refused:
+        profile.metadata[SKIPPED_REASONS_KEY] = refused
 
 
 def _add_insertions(profile: AlleleProfile, stored: dict[int, str]) -> None:

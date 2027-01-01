@@ -285,39 +285,36 @@ def test_an_unreadable_form_is_not_a_covered_position(
 #: calls H's motif with each of the six `H+152` and lists the other token as a private
 #: mutation; H+152 is H with `152C` and nothing else
 TWO_AT_152 = ("152C 152T", "152T 152C", "152C 152A", "152A 152C", "152C 152d", "152d 152C")
-#: The lines whose call is wrong today: the last base wins, and a deletion wins over a base
-CALL_WRONG_TODAY = {"152C 152T", "152C 152A", "152C 152d", "152d 152C"}
 
 
-def _two(written: str, fails_today: bool) -> Any:
-    marks = (pytest.mark.xfail(strict=True, reason="TASKS.md B23 gap 5"),) if fails_today else ()
-    return pytest.param(written, id=written, marks=marks)
-
-
-@pytest.mark.parametrize("written", [_two(w, w in CALL_WRONG_TODAY) for w in TWO_AT_152])
+@pytest.mark.parametrize("written", TWO_AT_152)
 def test_two_bases_at_one_position_keep_the_variant(written: str, rows: dict[str, Any]) -> None:
     """R-286, "Keep both, as Haplogrep 3", and R-293, "yes, keep both", for a base and a
-    deletion: the tree's variant is scored in either order. Today the last base wins and a
-    deletion wins over a base, so four of the six lines are `H`."""
+    deletion: the tree's variant is scored in either order. Before, the last base won and a
+    deletion won over a base, so four of the six lines were `H`."""
     assert rows[f"two bases: {written}"]["haplogroup"] == "H+152"
 
 
-@pytest.mark.parametrize("written", [_two(w, True) for w in TWO_AT_152])
+@pytest.mark.parametrize("written", TWO_AT_152)
 def test_two_bases_at_one_position_carry_a_warning(written: str, rows: dict[str, Any]) -> None:
     assert rows[f"two bases: {written}"]["warnings"] == [TWO_BASES]
 
 
 #: The token Haplogrep 3.3.2 lists as a private mutation beside the scored `152C`. The rCRS
-#: base `152T` is left out: whether eveHap lists a reference base is for the fix's design
+#: base `152T` is not listed: it is no difference (`docs/design/hsd-notation.md`)
 OTHER_TOKEN = {"152C 152A": "152A", "152A 152C": "152A", "152C 152d": "152d", "152d 152C": "152d"}
-#: Today the last base wins, so `152A 152C` loses its `152A`
-OTHER_LOST_TODAY = {"152A 152C"}
 
 
-@pytest.mark.parametrize("written", [_two(w, w in OTHER_LOST_TODAY) for w in OTHER_TOKEN])
+@pytest.mark.parametrize("written", OTHER_TOKEN)
 def test_two_tokens_at_one_position_list_the_other(written: str, rows: dict[str, Any]) -> None:
     """ "Keep both": the token the tree does not know stays in the sample, left over."""
     assert OTHER_TOKEN[written] in rows[f"two bases: {written}"]["extra_mutations"]
+
+
+@pytest.mark.parametrize("written", ["152C 152T", "152T 152C"])
+def test_the_rcrs_base_beside_a_variant_is_not_listed(written: str, rows: dict[str, Any]) -> None:
+    """The rCRS base is no difference, as `3010G` alone is none; the note names it."""
+    assert rows[f"two bases: {written}"]["extra_mutations"] == []
 
 
 def test_a_capital_d_is_a_deletion(rows: dict[str, Any]) -> None:

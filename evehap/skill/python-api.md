@@ -224,6 +224,8 @@ A dataclass.
 - `quality`: a quality, None when the input has none.
 - `source`: the format it came from.
 - `read_end_distance`: distance of the base from its read's end, for damage handling.
+- `other_states`: the other states an HSD line wrote at the position beside this one
+  (`152C 152A`); empty for every other input.
 - `major_allele`: property; the commonest allele.
 - `is_variant`: property; True if the major allele is not the reference.
 - `is_heteroplasmic`: property; True if several alleles are above the heteroplasmy

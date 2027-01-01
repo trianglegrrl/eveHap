@@ -147,7 +147,7 @@ ROWS = {
         [16519, 73, 263, *(p for p in EVERY_BASE if p not in (73, 263, 16519))],
         {73: "G", 263: "G", 16519: "C"},
     ),
-    "a position listed twice keeps its first place and its last base": (
+    "a position listed twice keeps its first place and the first base by rank": (
         FULL,
         ["73G", "263G", "73C"],
         [73, 263, *(p for p in EVERY_BASE if p not in (73, 263))],

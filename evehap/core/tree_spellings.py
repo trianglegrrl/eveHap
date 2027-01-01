@@ -357,9 +357,10 @@ def _shown_combination(
 def _allele(profile: AlleleProfile, position: int, reference: str) -> str | None:
     """The allele the scorer reads at ``position`` (``AlleleProfile.called_allele``);
     None where it reads none, or the observation is heteroplasmic (an ambiguity code in
-    FASTA input): such a site is not one sequence."""
+    FASTA input) or holds two states an HSD line wrote (TASKS.md B23): such a site is not
+    one sequence, so no other spelling is read over it."""
     observation = profile.observations.get(position)
-    if observation is not None and observation.is_heteroplasmic:
+    if observation is not None and (observation.is_heteroplasmic or observation.other_states):
         return None
     return profile.called_allele(position, reference)
 
@@ -381,7 +382,7 @@ def _apply(
         allele = alleles.get(position, ref)
         old = observations.get(position)
         if old is not None:
-            observations[position] = replace(old, alleles={allele: 1.0})
+            observations[position] = replace(old, alleles={allele: 1.0}, other_states=())
         elif allele != ref:
             observations[position] = AlleleObservation(
                 position, ref, {allele: 1.0}, source=profile.source_format

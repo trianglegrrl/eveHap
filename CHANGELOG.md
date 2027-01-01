@@ -190,7 +190,7 @@ All notable changes to eveHap are written here. The format follows
 - **The row of an HSD line with one of these tokens changes** (TASKS.md B23, B21;
   `docs/notation.md`). On lines without them nothing moves: of the 2,534 1000 Genomes rows
   as HSD, Haplogrep 3's 120 example rows, the 130 rows of another local set and the 4 rows
-  of the fixture, against the commit before, 0 differ.
+  of the fixture, against the commit before, 2 rows differ, both named below.
   - A base written before the position that is not the rCRS base (`A3010G`, `A3010A`) is
     refused aloud: the token is skipped with `HSD_SKIPPED_POLYS`, the note on stderr says
     why, and the position is not observed. It was read as if the base were the reference,
@@ -206,6 +206,14 @@ All notable changes to eveHap are written here. The format follows
     it, which stored another sequence: `16191.1C 16192T` became the hotspot `16193.1C` and
     was left out, and H40 with `5748.1A 5750G` was called H40a. A FASTA record of such a
     sequence is not changed by this (TASKS.md B23 gap 6).
+  - Two different tokens at one position (`152C 152T`, `152C 152A`, `152C 152d`) are both
+    kept, in either order, as Haplogrep 3 keeps them (TASKS.md B23, R-286, R-293): a state
+    the called haplogroup expects counts for it, and any other is listed as private unless
+    it is the rCRS base or an excluded hotspot. The row carries the new warning
+    `HSD_TWO_BASES` and stderr names the tokens, with a link to `docs/notation.md`. The
+    last base won in silence and a deletion won over a base, so H's motif with `152C 152T`
+    was `H` and with `152T 152C` was `H+152`. 2 of the 130 rows write such a pair (`16183C
+    16183d`): their `warnings` gain `HSD_TWO_BASES` and no other field changes.
 
 - **The row of a FASTA record that holds a letter whose upper case is longer than the
   letter changes** (the sharp s and 101 other characters; TASKS.md B22, under "Fixed"). It

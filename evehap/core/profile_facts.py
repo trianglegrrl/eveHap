@@ -22,7 +22,7 @@ import math
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 
-from evehap.core.profile import AlleleObservation, AlleleProfile
+from evehap.core.profile import AlleleObservation, AlleleProfile, other_variants
 from evehap.core.shared_observations import Apart, differences
 
 
@@ -66,7 +66,7 @@ def profile_facts(profile: AlleleProfile) -> ProfileFacts:
             (position, obs.ref_allele, obs.major_allele)
             for position, obs in zip(apart.own, own, strict=True)
             if obs.major_allele != obs.ref_allele
-        )
+        ) + tuple(other_variants(own))
         mixed = _mixed_among(own)
         depths = _depths_among(own)
     return ProfileFacts(

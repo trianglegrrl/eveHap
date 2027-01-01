@@ -200,7 +200,7 @@ throughout an HSD file.
 | `152N`, `16519N` | not observed | listed as a private variant |
 | `3107N` | nothing | listed as a private variant |
 | `152D` | **read as a deletion**, as Haplogrep does; ISFG means A, G or T | a deletion |
-| `152C 152T` (two bases, one position) | **gap: the last token wins, silently** | both kept; called `H+152` |
+| `152C 152T`, `152C 152A`, `152C 152d` (two tokens, one position) | both kept, in either order, with `HSD_TWO_BASES`; called `H+152`; see "Two tokens" | both kept; called `H+152` |
 | `3010A/G` | refused aloud | refuses the file |
 | `152c`, `3010a` (base and deletion) | **gap: read as a firm `152C`, `3010A`**; the call moves (`H` to `H+152`, `H` to `H1`) | the same misreading |
 | `249a` (the rCRS base and a deletion) | **gap: read as the rCRS base** (`F` became `R9`) | read as `249A` |
@@ -327,8 +327,24 @@ carries `HSD_CAPITAL_D`.
 
 ### Two tokens
 
-Decided, not built yet. Two different tokens at one position (`152C 152T`) are both kept, as
-Haplogrep 3 keeps them, and the row carries `HSD_TWO_BASES`.
+A line that writes two different tokens at one position (`152C 152T`, `152C 152A`, `152C
+152d`) contradicts itself. eveHap does not choose between them: the row carries
+`HSD_TWO_BASES`, and stderr says, once for the sample and naming its tokens:
+
+> two different tokens at one position (152C 152T): both are kept, as Haplogrep 3 keeps
+> them. A state the called haplogroup expects counts for it; any other is listed as private,
+> unless it is the rCRS base or an excluded hotspot. Write one token a position, or an IUPAC
+> code for a mixture.
+
+- The order of the tokens does not matter. H's motif with `152C 152T`, `152C 152A` or `152C
+  152d` is `H+152` in either order, as in Haplogrep v3.3.2.
+- The other token is in `extra_mutations` (`152A`, `152d`). The rCRS base (`152T`) is not
+  listed anywhere: it is no difference. The sentence names it.
+- Where the tree knows both tokens (`249d 249G`) each counts for the haplogroups that
+  expect it and against the others, so the score is lower than with one token.
+- A deletion run that touches such a position is kept where it is written.
+- A token beside an IUPAC code (`152C 152Y`) is a mixed site, as before, and the same token
+  twice is one token.
 
 ### EMPOP
 
