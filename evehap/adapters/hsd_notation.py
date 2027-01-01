@@ -15,6 +15,8 @@ no warning of a convention (R-292): ``phylotree`` reads every base firm whatever
 """
 
 import re
+from collections.abc import Mapping
+from types import MappingProxyType
 from typing import NamedTuple
 
 from evehap.adapters.fasta import IUPAC_CODES
@@ -74,6 +76,9 @@ class Conventional(NamedTuple):
     warnings: tuple[str, ...]
     #: The tokens among ``tokens`` that are refused, each with the reason
     refused: dict[str, str]
+    #: The tokens among ``tokens`` that the line writes another way, each with what the
+    #: line writes, in its order (``5752.1N``: ``5752.1a``): a note quotes those
+    written: Mapping[str, tuple[str, ...]] = MappingProxyType({})
 
 
 AS_WRITTEN = Conventional([], {}, (), {})
@@ -123,6 +128,14 @@ def _lower_base(token: str, rcrs: str) -> tuple[int, str] | None:
     return position, match[3].upper() if match.lastindex == 3 else ref
 
 
+def _as_given(written: dict[str, tuple[str, ...]], token: str, given: str) -> str:
+    """``given``, the token the reader gets for the line's ``token``, noted in ``written``
+    if it is not the token itself."""
+    if given != token:
+        written[given] = (*written.get(given, ()), token)
+    return given
+
+
 def _unknown_inserted(token: str) -> str | None:
     """An insertion token with a lower-case base, those bases unknown; None for another."""
     inserted = LOWER_INSERTED.match(token)
@@ -138,6 +151,7 @@ def _by_default(tokens: list[str]) -> Conventional:
     kept: list[str] = []
     unclear: dict[int, str] = {}
     warnings: dict[str, None] = {}
+    written: dict[str, tuple[str, ...]] = {}
     for token in tokens:
         lower = _lower_base(token, rcrs)
         inserted = _unknown_inserted(token) if lower is None else None
@@ -148,12 +162,12 @@ def _by_default(tokens: list[str]) -> Conventional:
             continue
         warnings[LOWER_CASE] = None
         if inserted is not None:
-            kept.append(inserted)
+            kept.append(_as_given(written, token, inserted))
         elif lower is not None and _is_transversion(rcrs[lower[0] - 1], lower[1]):
-            kept.append(token.upper())
+            kept.append(_as_given(written, token, token.upper()))
         elif lower is not None:
             unclear[lower[0]] = joined(unclear.get(lower[0]), "")
-    return Conventional(kept, unclear, tuple(warnings), {})
+    return Conventional(kept, unclear, tuple(warnings), {}, written)
 
 
 def _is_transversion(ref: str, base: str) -> bool:
@@ -165,13 +179,14 @@ def _as_phylotree(tokens: list[str]) -> Conventional:
     written in lower case before the position (``c299``) says nothing."""
     rcrs = rcrs_sequence()
     kept: list[str] = []
+    written: dict[str, tuple[str, ...]] = {}
     for token in tokens:
         lower = _lower_base(token, rcrs)
         if lower is not None and LOWER_FIRST.match(token):
             continue
         is_lower = lower is not None or _unknown_inserted(token) is not None
-        kept.append(token.upper() if is_lower else token)
-    return Conventional(kept, {}, (), {})
+        kept.append(_as_given(written, token, token.upper() if is_lower else token))
+    return Conventional(kept, {}, (), {}, written)
 
 
 def _as_empop(tokens: list[str]) -> Conventional:
@@ -185,6 +200,7 @@ def _as_empop(tokens: list[str]) -> Conventional:
     kept: list[str] = []
     unclear: dict[int, str] = {}
     refused: dict[str, str] = {}
+    written: dict[str, tuple[str, ...]] = {}
     for token in tokens:
         position, states = _empop_states(token, rcrs, bases_at)
         if position:
@@ -192,13 +208,13 @@ def _as_empop(tokens: list[str]) -> Conventional:
             continue
         if D_RANGE.match(token):
             refused[token] = NOT_EMPOP_RANGE
-        kept.append(_unknown_inserted(token) or token)
+        kept.append(_as_given(written, token, _unknown_inserted(token) or token))
     for token in kept:
         firm = FIRM_BASE.match(token)
         if firm is not None and int(firm[1]) in unclear:
             # the base a firm token writes beside a mixture's token is one of its states
             unclear[int(firm[1])] = joined(unclear[int(firm[1])], firm[2])
-    return Conventional(kept, unclear, (), refused)
+    return Conventional(kept, unclear, (), refused, written)
 
 
 def _empop_states(token: str, rcrs: str, bases_at: set[int]) -> tuple[int, str]:

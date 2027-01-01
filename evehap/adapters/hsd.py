@@ -8,7 +8,7 @@ HSD files contain tab-delimited polymorphism data with notation like:
 """
 
 import re
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Mapping
 from collections.abc import Set as AbstractSet
 from functools import lru_cache
 from pathlib import Path
@@ -637,7 +637,7 @@ class HSDAdapter(InputAdapter):
             profile.mark_unobserved(position)
         _keep_placements(profile, unclear)
         _record_two_tokens(profile, variant_positions, contradicted)
-        _record_skipped(profile, skipped, refused)
+        _record_skipped(profile, skipped, refused, convention.written)
         return profile
 
     def _parse_hsd(self, file_path: str) -> dict[str, dict]:
@@ -736,15 +736,27 @@ def _record_two_tokens(
         profile.metadata[TWO_TOKENS_KEY] = tuple(tokens_of(variants[p]) for p in twice)
 
 
-def _record_skipped(profile: AlleleProfile, skipped: list[str], refused: dict[str, str]) -> None:
+def _record_skipped(
+    profile: AlleleProfile,
+    skipped: list[str],
+    refused: dict[str, str],
+    written: Mapping[str, tuple[str, ...]],
+) -> None:
     """HSD_SKIPPED_POLYS on ``profile`` and, for its note, the tokens skipped and why each
-    ``refused`` one was; nothing if none was skipped."""
+    ``refused`` one was; nothing if none was skipped. A token the notation's rules gave the
+    reader another way (``written``: ``5752.2N`` for ``5752.2a``) is named as the line
+    writes it, which is what the user can find in the file."""
     if not skipped:
         return
     profile.input_warnings.append(SKIPPED_WARNING)
-    profile.metadata[SKIPPED_POLYS_KEY] = tuple(skipped)
-    if refused:
-        profile.metadata[SKIPPED_REASONS_KEY] = refused
+    left = {given: list(tokens) for given, tokens in written.items()}
+    named = [left[token].pop(0) if left.get(token) else token for token in skipped]
+    profile.metadata[SKIPPED_POLYS_KEY] = tuple(named)
+    reasons = {
+        name: refused[token] for name, token in zip(named, skipped, strict=True) if token in refused
+    }
+    if reasons:
+        profile.metadata[SKIPPED_REASONS_KEY] = reasons
 
 
 def _add_insertions(profile: AlleleProfile, stored: dict[int, str]) -> None:
