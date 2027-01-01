@@ -215,6 +215,7 @@ reads the whole HSD file by one convention; "EMPOP", below, has the table.
 | `249D`, `8281-8289D` (IUPAC's code for A, G or T) | read as a deletion, with `HSD_CAPITAL_D`; see "d and D" | read as a deletion |
 | `249Del` | read | refuses the file |
 | `249-`, `523- 524-`, `290- 291-`, `8281- 8282- 8283- 8284- 8285- 8286- 8287- 8288- 8289-` | read as deletions | refuses the file |
+| `8281- 8289d`, `8281- 8289del`: a dash, then a deletion written with `d` or `del` 2 to 8 positions on | both refused aloud, with `HSD_SKIPPED_POLYS`: it may be the range `8281-8289d` with a space in it. Every position from the first to the last is unobserved. Neighbours (`523- 524d`) and a pair 9 or more apart (`249- 290d`) are read as two deletions, so a split range longer than 9 positions is not detected | refuses the file |
 | `A249-`, `249delA`, `A249del`, `A249DEL` | read as `249d`. Another base than the rCRS's (`C249-`) is refused aloud | refuses the file |
 | `523DEL 524DEL`, `290DEL 291DEL`, `8281DEL 8282DEL 8283DEL 8284DEL 8285DEL 8286DEL 8287DEL 8288DEL 8289DEL` | read | read |
 | `8281-8289d` | read | read |

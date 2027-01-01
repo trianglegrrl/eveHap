@@ -88,6 +88,7 @@ Details:
 | 10 points | How much larger a share of bases another table (Yoruba, or the old shift) must match than rCRS to be chosen | none |
 | 80% | Below this share of bases matching rCRS under the chosen table, `ARRAY_REFERENCE_MISMATCH` is warned | none |
 | 310 | First position the old 23andMe build-36 shift moves (one of the three tables tried) | none |
+| 9 positions | In an HSD line, a dash (`8281-`) directly followed by a deletion written with `d` or `del` fewer than this many positions on, and not its neighbour, is refused as a range with a space in it (`docs/notation.md`). 9 is the longest deleted run of the bundled trees (`8281-8289d`) | none |
 
 **Making a call**
 

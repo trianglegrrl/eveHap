@@ -149,6 +149,7 @@ THRESHOLDS: dict[str, tuple[Any, str | Callable[[Any], str]]] = {
     "adapters.array_coordinates.FIT_MARGIN": (0.10, lambda v: f"| {v * 100:.0f} points |"),
     "adapters.array_coordinates.MIN_MATCH": (0.80, "| {:.0%} | Below this share of bases"),
     "adapters.microarray.FIRST_SHIFTED_POSITION": (310, "| {} | First position the old"),
+    "adapters.hsd_line.LONGEST_RUN": (9, "| {} positions | In an HSD line, a dash"),
 }
 
 #: Numeric constants that are not thresholds, and why

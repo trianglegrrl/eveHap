@@ -5,6 +5,7 @@ make, and where an insertion is stored (TASKS.md B13, A24, B23;
 ``evehap.adapters.hsd`` parses each token once and hands the states here.
 """
 
+import itertools
 import re
 from collections.abc import Callable
 from dataclasses import replace
@@ -23,6 +24,14 @@ Parsed = tuple[str, str | None, State | None]
 NOT_RCRS_BASE = "the base before the position is not the rCRS's"
 NOT_NUMBERED = "the insertion is not numbered from 1"
 TWO_INSERTIONS = "two insertions at one place"
+SPLIT_RANGE = "a dash before a later deletion may be a range with a space in it"
+#: The longest run of deleted positions a bundled tree has (8281-8289d): a dash and a
+#: deletion fewer positions apart than this may be one range; further apart they are two
+#: deletions (C1's 249d and 290d)
+LONGEST_RUN = 9
+#: A deletion as a dash with no base before it, and one written with d or del
+_BARE_DASH = re.compile(r"^\d+-$")
+_D_DELETION = re.compile(r"^\d+d(?:el)?$", re.IGNORECASE)
 
 #: The position, or start-end span, a token names wherever it stands in the token
 NAMED_SPAN = re.compile(r"(\d+)(?:-(\d+))?")
@@ -72,6 +81,30 @@ def _insertions_reason(tokens: list[Insertion]) -> str | None:
     return None
 
 
+def _split_ranges(parsed: list[Parsed]) -> tuple[dict[str, str], set[int]]:
+    """The halves of what may be a deletion range with a space in it (``8281- 8289d`` for
+    ``8281-8289d``), each with the reason, and every position from the first to the last.
+
+    Each half can be read alone, as a deletion of one position, and the two together say
+    the positions between are the reference: a sequence nobody meant, called another
+    haplogroup in silence. Only a dash with no base before it, directly followed by a
+    deletion written with d or del more than 1 and fewer than LONGEST_RUN positions on, is
+    taken for one: neighbours mean the same either way, and a pair further apart cannot be
+    told from two deletions. A split range longer than that is not detected."""
+    reasons: dict[str, str] = {}
+    positions: set[int] = set()
+    for (token, _, state), (after, _, end) in itertools.pairwise(parsed):
+        if not token.endswith("-") or state is None or end is None:
+            continue
+        if not (_BARE_DASH.match(token) and _D_DELETION.match(after)):
+            continue
+        if 1 < end.position - state.position < LONGEST_RUN:
+            reasons[token] = reasons[after] = SPLIT_RANGE
+            last = min(end.position, MTDNA_LENGTH)
+            positions.update(range(max(state.position, 1), last + 1))
+    return reasons, positions
+
+
 def refusals(parsed: list[Parsed], already: dict[str, str]) -> tuple[dict[str, str], set[int]]:
     """The tokens that can be parsed and are refused all the same, each with the reason,
     and the positions in 1-16569 named by every token that is not read: those and the ones
@@ -81,13 +114,16 @@ def refusals(parsed: list[Parsed], already: dict[str, str]) -> tuple[dict[str, s
 
     Refused: the tokens the notation refuses (``already``, each with its reason: a range
     with ``d`` as EMPOP's), a base before the position that is not the rCRS base (``A3010G``: the line is
-    mistyped, or written against another reference), and the insertion tokens of an anchor
-    that are not numbered from 1 or give two bases for one place."""
+    mistyped, or written against another reference), the insertion tokens of an anchor
+    that are not numbered from 1 or give two bases for one place, and the halves of a
+    deletion range with a space in it (``_split_ranges``)."""
     rcrs = rcrs_sequence()
-    reasons: dict[str, str] = dict(already)
-    positions: set[int] = set()
+    split, positions = _split_ranges(parsed)
+    reasons: dict[str, str] = {**already, **split}
     insertions: dict[int, list[tuple[str, Insertion]]] = {}
     for token, ref, state in parsed:
+        if token in split:
+            continue
         if state is None or token in already:
             positions.update(_named_positions(token))
         elif not 1 <= state.position <= MTDNA_LENGTH:

@@ -249,6 +249,14 @@ All notable changes to eveHap are written here. The format follows
     `HSD_SKIPPED_POLYS` and its position left unobserved. A base written with one of them
     that is not the rCRS base (`C249-`, `C152`) is refused aloud. No row of the five sets
     writes one.
+  - A dash directly followed by a deletion written with `d` or `del` 2 to 8 positions on
+    (`8281- 8289d`: the range `8281-8289d` with a space in it) is refused aloud, both
+    tokens, and every position from the first to the last is unobserved. Read as two
+    deletions with the reference between, a line with the nine-base deletion could be
+    called another haplogroup in silence (T2b15's motif as T2b); before B21 the dash was
+    skipped with `HSD_SKIPPED_POLYS`. Neighbours (`523- 524d`) and a pair
+    9 or more apart (`249- 290d 291d`, C1's) are read as two deletions, so a split range
+    longer than 9 positions is not detected. No row of the five sets has a dash.
   - Two IUPAC codes at one position join their bases (`247R 247Y`: any base), in either
     order. The last code won.
 
