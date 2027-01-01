@@ -719,6 +719,269 @@ masked base by base) in one table of the whole: that time is Biopython's and no 
 the Python round it reaches it. A rotated or cut genome gains from the walk, and its
 junction (`fasta_junction.junction`, 10 ms of its 31 ms) is left as it was.
 
+### R14: the record's plan in Rust
+
+Design of 2026-12-31, on `20383b1` (after B22, R18, R19 and R21). Not built, not reviewed.
+It replaces "The boundary", "What stays in Python, on purpose", "The switch" and "The
+build, test first" below, which were drawn for a whole reader in Rust; those are kept as
+written. The aligner stays Biopython's (owner, R-255), and the walk and the profile stay
+R13's Python.
+
+**What a plan is.** Everything the reader decides about a record before a base is
+aligned: which strand it is on, where the reference is started for it or where a complete
+genome is cut, whether it is aligned at all, where the alignment is cut, and which pieces
+have one best alignment with no gap. Today that is six passes in Python over a record's
+16,550 stretches or its 16,000 anchors, a tuple each.
+
+#### The boundary
+
+```python
+class FastaPlanner:                      # evehap._core, one a process
+    def __new__(cls, reference: str, constants: tuple[int, ...], codes: bytes) -> Self: ...
+    def plan(self, record: bytes, force: bool, reverse: bool | None) -> tuple[
+        int,                    # kind: 0 planned, 1 "judge the strand" (nothing below holds)
+        int, int,               # anchors found on the strand given, and on the other
+        bool,                   # reverse: read the record turned
+        int,                    # rotation: the reference index the reference is started at
+        int,                    # cut: the index a complete genome is cut at, or -1
+        bool,                   # align: False is the position-by-position reading
+        list[tuple[int, int]],  # cuts: (record index, reference index), what `cuts` gives
+        bytes,                  # one byte a piece: 1 where it has one ungapped optimum
+        int,                    # paths: a bit for each branch taken (the proof, below)
+    ]: ...
+```
+
+| | What crosses | When |
+|---|---|---|
+| In | The rCRS as text, and the reader's constants from the Python modules that define them: `ANCHOR_LENGTH`, `MIN_ANCHORS`, `INDEL_SLACK`, `COMPLETE_GENOME_SLACK`, `SPLIT_SPACING`, `CUT_RUN`, `GENOME_COPIES`, `UNGAPPED_MAX_MISMATCHES`, `NAIVE_DIFF_THRESHOLD`, and the ambiguity codes | once a process; again if a constant has changed (a test that sets `SPLIT_SPACING`): the index is 0.6 ms to build |
+| In | The record, upper-cased by `letter_case.upper_case`, one byte a character (below); `force_alignment`; the strand if Python has judged it, else `None` | once a record; twice for a record with fewer than `MIN_ANCHORS` anchors |
+| Out | The tuple above: nine numbers and flags, about 33 pairs, 34 bytes | once a record |
+
+- **Held in the object:** the reference's bytes and one table, each 20-base stretch of the
+  circular reference to its starts (16,569 entries, under 1 MB). Both of Python's indexes
+  come from it: a stretch with one start on the circle is a placement anchor
+  (`fasta_placement._anchor_index`); for the reference started at `rotation`, a stretch
+  with exactly one start that does not run over the new end is a chain anchor
+  (`fasta_alignment._unique_stretches` of the rotated text), at that start less `rotation`.
+  Python builds a second dictionary for each rotation; Rust does not.
+- **No float crosses, and nothing is hashed for equality.** A stretch is 20 letters of
+  `ACGTN` (the reference holds one `N`, at 3107) at 3 bits a letter: a 60-bit key that is
+  the text, not a digest of it. A stretch holding any other byte has no key and matches
+  nothing, as in Python.
+- **Rust raises nothing for a record.** Every refusal stays where it is, in Python, with
+  its words: `_check_unanchored_length` and `_judged_reverse` ("does not look like human
+  mtDNA ..."), `_check_pieces` ("too costly to align ...", from the cuts returned),
+  `_align_piece`. Rust raises `ValueError` only for a caller's mistake (a reference that is
+  not `ACGTN`, a wrong number of constants), and nothing panics across the boundary.
+- **Code.** `crates/evehap-python/src/fasta_plan.rs`, no Python in it, with its own
+  `cargo test`s; bound in `lib.rs` as `scorer.rs` is; `evehap/_core.pyi`.
+  `evehap/adapters/native_fasta.py` is the one module that calls it
+  (`tests/test_rust_extension.py` then allows two importers). No new crate: `Cargo.lock`
+  and `THIRDPARTY-LICENSES` do not change.
+
+#### What it replaces, and what stays
+
+| Python, at `20383b1` | With the plan |
+|---|---|
+| `fasta_placement._found_anchors` (178), twice a record | Rust |
+| `fasta_placement.place` (190): the strand by the counts, no anchors, complete genome or not | Rust; `reverse_complement` (150) is called once more in Python, for the text of a turned record |
+| `_cut_genome` (219), `_rotation` (348), `_agreeing` (359), `_with_near_starts` (376), `_crosses_origin` (388), `_distance` (399) | Rust |
+| `fasta_alignment.anchor_chain` (174), `_lone_anchors` (211), `_without_copies` (224), `_alone` (233), `_chain` (247), `_longest_chain` (257) | Rust |
+| `fasta_alignment.cuts` (152) | Rust |
+| `FASTAAdapter._needs_alignment` (197), `_count_naive_differences` (181), `fasta_profile.differing_bases` (101) | Rust |
+| `fasta_alignment._has_one_ungapped_optimum` (104), 57,837 pieces | Rust, a byte a piece; Python still asks `ends == NO_FREE_ENDS` first |
+| `_check_unanchored_length` (242), `_judged_reverse` (277), `_local_score` and parasail | Python, unchanged: Rust answers "judge" with the two counts, Python judges and asks again with the strand |
+| `FASTAAdapter._profile` (451), `_cut_genome_profile` (483): the strip of end Ns from a record too long, the order of the steps, `fragment`, the warnings | Python, reading the plan where they called the functions above |
+| `fasta_alignment.align` (77): the loop over the pieces, `_check_pieces`, `_free_ends`, `_align_piece` (Biopython) | Python, given the cuts and the bytes |
+| The walk, the junction, the profile (`fasta_profile`, `fasta_junction`, `fasta_columns`), parsing (`fasta_reading`) | Python, untouched |
+
+The Python functions in the first seven rows are not removed: they are the `fast` reader,
+which the plan is held to.
+
+**The switch.** `EVEHAP_FASTA` gains `rust`, which becomes the default; `fast` (R13's
+reader, today's default) and `reference` (the reader before R13) stay. The plan is held to
+`fast`, since both make the same decisions by the same rules and `fast` is already held to
+`reference`. `ci.yml`'s second run of the fast tier sets `EVEHAP_FASTA=fast` where it sets
+`reference` today; `reference` is still run by `tests/test_fasta_engines.py`, which names
+its readers. There is no fallback without the compiled module and none is added: `import
+evehap` already fails with `native_scorer.NOT_BUILT`, whatever a switch says.
+
+#### What it costs today, and what is expected
+
+Timers round the functions, own time, the collector timed apart, one process, the 2,534
+records on rcrs on the laptop (load 16 to 22), `20383b1`. The run is 40.05 s: reading
+28.61 s, classifying 10.88 s.
+
+| Step the plan takes | Seconds | ms a record |
+|---|---|---|
+| The stretches looked up, both strands (`_found_anchors`) | 6.31 | 2.49 |
+| The chain's anchors (`_lone_anchors`) | 4.65 | 1.84 |
+| The cuts (`cuts` itself; 32 cuts a genome since R18) | 2.99 | 1.18 |
+| The agreed start (`_agreeing`) | 2.72 | 1.07 |
+| The chain (`_chain`) | 0.98 | 0.39 |
+| `place`, `_cut_genome`, `reverse_complement` themselves | at most 0.6 | 0.2 |
+| Whether to align (`_needs_alignment` itself, `differing_bases`) | 0.45 | 0.18 |
+| R6's test of a piece (`_has_one_ungapped_optimum`) | 0.42 | 0.16 |
+| **Sum** | **19.1** | **7.5** |
+
+What reading keeps: Biopython 4.13 s (2,813 pieces), the position-by-position reading of
+702 records 1.22 s, the walk and the profile of the 1,832 aligned 1.63 s, parsing 0.92 s,
+and the collector, 1.38 s in reading, some of it for the tuples above.
+
+**Rust, measured.** A throwaway of 190 lines outside the repository (standard library
+only, no Python in it) makes the plan of the 2,534 records in 1.9 s, or 3.9 s with the
+standard library's own hash; 0.75 to 1.5 ms a record. Its plans were held to the `fast`
+reader's, field for field and cut for cut: the 2,534 records, the golden 129 and 516
+generated records of 43 kinds (86 cut genomes, 55 rotated, 36 turned, 43 that Python must
+judge): 3,179 plans, 0 differ. It had one fault first, kept here because the build must not
+repeat it: see "no anchor" below. Not in it: the byte a piece, the crossing, and a record
+with a letter outside ASCII.
+
+| The 2,534 records | Laptop, run | On the VM, by the whole run's ratio of 2.21 |
+|---|---|---|
+| Today (`20383b1`) | 40.0 s | about 88 s, to be replaced by the figure being taken; target 81.2 s |
+| R14 alone: 19.1 s becomes 2 to 4 s | 23 to 25 s | 33 to 38 s less |
+| R20 alone: `profile_facts` 2.97 s and `state_answers` 1.19 s lose about 4.0 s (R20's own estimate, no prototype) | about 36 s | about 9 s less: within the target by 2 s if the 88 holds, which an estimate cannot promise |
+| Both | 19 to 21 s | 42 to 47 s less |
+
+R14 reaches the target alone with room; R20 alone only if the VM figure is under about
+89 s. R20 changes what an `AlleleProfile` is for every reader of one and has no prototype;
+R14 has one and changes no Python object.
+
+#### Where Python's behaviour has to be reproduced exactly
+
+Each is a `cargo test` and a generated record.
+
+1. **Of two starts as common, the first seen.** `_agreeing` takes
+   `Counter(starts).most_common(1)`: the start with the highest count and, of two with the
+   same count, the one whose first anchor comes first in the record. Rust counts into a
+   table that keeps each start's first index and takes the highest count, then the lowest
+   first index; never the order of a hash map. Pinned by
+   `test_of_two_starts_as_common_the_first_seen_is_the_one_agreed_with`; four test records
+   tie today.
+2. **The cut of a complete genome** is `min(agreeing, key=distance from the middle)`: of
+   two as near, the first in record order. Rust replaces its choice only for a strictly
+   smaller distance.
+3. **The strand:** turned only if the turned record has strictly more anchors; as many
+   reads as given.
+4. **The chain.** Where the reference indices already rise, all the anchors; else
+   `_longest_chain` as it is written: `bisect_left` on the tails (a strict rise, so two
+   anchors at one reference index never chain), the later anchor replaces the tail of its
+   length, and the chain is read back from the last tail. The same loop, not another
+   longest-increasing-subsequence that could return a different chain of the same length.
+5. **A copy of the genome.** `_alone`: a stretch that recurs in the record is an anchor
+   only if every recurrence is 1 or 2 genomes away within `COMPLETE_GENOME_SLACK`; looked
+   at only when two found stretches share a reference index, as `_lone_anchors` does.
+6. **"No anchor" is not an index.** `cuts` asks whether `(i + t, r + t)` is in the chain
+   for `t` from -60 to 60; `r + t` is negative near the reference's start, and Python's
+   set then says no. The throwaway marked "no anchor here" with -1 and took a cut at
+   reference index 59 that Python refuses (one of 516 generated records, a genome written
+   twice). The mark must be a value no index can take.
+7. **Whole numbers as Python's.** `%` of a negative number is not negative (`rem_euclid`):
+   `(ref - i) % length` and `_distance`. `i + middle - last < SPLIT_SPACING` skips and
+   `len(sample) - (i + middle) < SPLIT_SPACING` ends the loop. All indices are `i64`.
+8. **Characters, not bytes.** A plan's numbers are character positions in the record,
+   which Python then uses on its own `str`. Python hands over
+   `upper_case(record).encode("ascii", "replace")`: B22's upper case keeps the length, and
+   every character outside ASCII becomes one `?`, so byte `i` is character `i`. Rust
+   refuses nothing and decodes nothing. A `?` is in no table, which is what such a letter
+   already is: no base, no code, a break in a stretch, a mismatch in a piece, a difference
+   in the count. Checked over every code point: each is one byte, and the two letters
+   whose upper case is ASCII (U+017F `S`, U+0131 `I`) are handed over as that letter, as
+   Python reads them.
+9. **The turned strand.** Python complements the record as written and then upper-cases
+   it; Rust complements the upper-cased bytes with the upper-case half of `_COMPLEMENT`.
+   The two agree for every code point (checked, 0 differ). `U` complements to `A`, and
+   `A` to `T`: a record with `U` for `T` has no anchor as given and may have some turned.
+10. **Codes, lower case, N, gaps.** Lower case is upper-cased before anything. An IUPAC
+    code, `-` and `.` break a stretch; an `N` breaks it unless the reference has its `N`
+    there. In the count of differences a code or an `N` is not one (`AMBIGUITY_CODES`,
+    passed in), a `-`, a `.` and a `?` are.
+11. **Short and empty records.** Under 20 characters there is no stretch: 0 anchors on
+    both strands, so "judge"; Python's checks run as today and the second call plans a
+    record with no anchors: no rotation, aligned because its length is not the
+    reference's, no cuts, one piece. An empty record the same.
+12. **A long record.** Python holds a list of every stretch; Rust keeps only the anchors
+    found and rolls the key, so a record of `MAX_RECORD_BASES` takes less memory than
+    today, not more.
+
+Dictionary and sort order matter nowhere else: the plan's lists are in record order, and
+the profile's order is made in Python as before.
+
+#### A39
+
+A39 no longer has to come first. The order was made for a reader whose walk was in Rust,
+so that the C-tract's spelling would be changed in one walk. Here the walk, the scores and
+the profile stay in Python, and A39 lives there: `309.1CT 310C` comes from the aligner's
+scores inside one piece (one gap of two and a mismatch cost less than two gaps) and from
+how the walk spells the gap. The plan only says where the pieces end, and a cut lies in
+the middle of 140 bases equal to the reference, which a C tract with an insertion is not.
+Two places where A39 could still reach the plan, both covered: if it changes the scores,
+`UNGAPPED_MAX_MISMATCHES` is derived from them in Python and passed in; if it changes
+where a cut may lie, Python's `cuts` changes and the comparison fails until Rust follows.
+Either order works; whichever is second reruns the comparison.
+
+#### The proof
+
+`evehap/adapters/fasta_engines.py` gains the third reader and a comparison of plans:
+`fast`'s plan is read off its own functions (`place`, `_needs_alignment`, `cuts`,
+`_has_one_ungapped_optimum`), and every field of Rust's must equal it. A plan that differs
+is a difference even where the profile comes out equal.
+
+**Every line of the Rust side is reached.** `paths` has a bit for each branch of
+`fasta_plan.rs` that a record can take (turned; no anchors; a complete genome read as
+given, or cut; a fragment across the origin; a tie between starts; stretches that recur,
+copies and not; the chain searched; each reason to align; a cut skipped for its spacing,
+for its run, and the loop ended; a piece passed and not). The comparison tallies them over
+the generated records and a test fails if a bit is never set; a bit that no record can set
+is a branch to delete. Lines outside a counted branch are straight-line code that every
+record runs. `cargo llvm-cov` is not installed here; see the end verification.
+
+Quick tier (R-262), at hand-back:
+
+1. Tests first: the plan comparison failing with no `rust` reader; each rule above as a
+   `cargo test` with its value worked by hand.
+2. Plans and whole profiles, `rust` against `fast`: the 2,534 records and the golden 129
+   on rcrs, and the generated records, 12 of each kind with the slow kinds, which hold the
+   classes R14 records (gap characters in place and in a record of another length, `U`,
+   `force_alignment`, a code beside a deletion, letters outside ASCII and B22's letters
+   whose upper case is longer), and records under 20 bases, empty and all `N`. Every path
+   bit set. Refusals equal by type and message.
+3. CLI, base against branch row by row on every field but provenance: the 2,534 on rcrs,
+   the golden set on rcrs, rsrs and rcrs17; R19's 42 odd and broken files with stdout and
+   stderr compared.
+4. `cargo fmt`, `clippy -D warnings`, `cargo test`; the fast tier once on the default and
+   the FASTA test files with `EVEHAP_FASTA=fast` and `reference`.
+5. Laptop timing before and after, one run each, and the timers' table again.
+
+Left for the R16 end verification: the simulation on both readers and its hash; whole
+profiles on rsrs, rcrs17 and mitoLeaf inputs; the fast tier whole on each reader; line
+coverage of `fasta_plan.rs` by `cargo llvm-cov` if the owner allows the tool (a developer's
+tool, not a dependency); the wheels' own comparison (`tests/installed`) on Linux and
+Python 3.11 to 3.14; time and peak memory on the VM, medians of three.
+
+#### Risks, and what stops the build
+
+- **A wrong plan moves calls.** It decides the strand and the cuts. Held by the plan
+  comparison on every record of every set, before any profile is looked at.
+- **A rule copied nearly.** The throwaway's one fault was of this kind and one record in
+  516 showed it. The generated records must set every path bit, and the rules above are
+  tests of their own.
+- **Two copies of the rules** until `fast` is removed: a change to `cuts` or `place` has
+  to be made twice. The comparison runs in the fast tier, so the second copy cannot be
+  forgotten silently.
+- **The saving is an estimate for the VM.** Measured on the laptop only.
+
+The build stops and reports, without choosing, if: a plan differs and the `fast` reader's
+answer looks like a fault of its own; a path bit cannot be set by any record; the laptop
+run after the build is not at least 10 s shorter; or anything needs a crate.
+
+**Estimate.** 150 minutes to hand-back, range 110 to 240: about 350 lines of Rust with
+their tests, 80 of binding, 200 of Python, 400 of tests, and 25 minutes of machine time for
+the proof. The basis is R12 (107 minutes for 971 lines of Rust and a new boundary) and
+this session's three tasks (B22, R18 and R19: 41, 22 and 19 minutes each with their
+proofs); the plan's rules are already written once, in the throwaway.
+
 ### What reading costs today
 
 The 2,534 phase 3 records in one file (sha256 `6df01302...`, not in the repository), rcrs,
@@ -876,6 +1139,8 @@ the band.
 
 ### The boundary
 
+_Replaced 2026-12-31 by "R14: the record's plan in Rust", above; kept as written._
+
 A whole record in, a whole reading out. Nothing is called for a base or a stretch.
 Parsing stays in Python: it is 1.1% of reading, and it holds the handling of gzip, bytes
 that are not text and the record limits, each with its own message.
@@ -917,6 +1182,8 @@ that are not text and the record limits, each with its own message.
 
 ### What stays in Python, on purpose
 
+_Replaced 2026-12-31 by "R14: the record's plan in Rust", above; kept as written._
+
 - Parsing the file and choosing the samples (`fasta_reading`, `samples`).
 - Biopython's global alignment of a piece that may hold an indel.
 - Judging the strand of a record with fewer than `MIN_ANCHORS` anchors: the length checks
@@ -929,6 +1196,8 @@ that are not text and the record limits, each with its own message.
 - Every message, the profile's classes and the warnings' meaning.
 
 ### The switch
+
+_Replaced 2026-12-31 by "R14: the record's plan in Rust", above; kept as written._
 
 _Since R13:_ `EVEHAP_FASTA` exists, with `fast` (the default) and `reference`, the reader
 R13 replaced. R14 adds `rust` and says then which Python reader it is held to.
@@ -992,6 +1261,9 @@ R14 extends them to a third reader.
 
 ### A39
 
+_See "R14: the record's plan in Rust", A39: with the walk left in Python, A39 need not
+come before R14._
+
 A39 (open, for 2.0.0) is that eight Cs, T, six Cs is read as `309.1CT 310C` where the
 guidelines write `309.1C 315.1C`. That reading comes from the scores, not from a tie: one
 gap of two bases and a mismatch cost less than two gaps. R13 must carry it over unchanged,
@@ -1003,6 +1275,8 @@ fix by the scores would not touch Rust at all. If A39 is worked while both reade
 it is written in both and the comparison holds them to each other.
 
 ### The build, test first
+
+_Replaced 2026-12-31 by "R14: the record's plan in Rust", above; kept as written._
 
 Each step's test is written and seen to fail before its code.
 
@@ -1247,8 +1521,8 @@ of 687 apart.
 
 _Since R18 (2026-12-31)_ `SPLIT_SPACING` is 500; the table above is the measurement that led
 to it. A profile is compared as a digest of every attribute (`fasta_engines.describe`).
-Closer cuts are R18: the same rule for where a cut may lie, used more often, which F1 held by trial and
-not by proof. Trimming is rejected as the smaller gain.
+Closer cuts are R18: the same rule for where a cut may lie, used more often, which F1 held
+by trial and not by proof. Trimming is rejected as the smaller gain.
 
 **The three scans** as numpy arrays (3-bit codes so that `N` and other letters stay
 themselves, a 60-bit key a stretch, `searchsorted` in the reference's sorted keys): 3.54 s
@@ -1443,8 +1717,8 @@ _For the FASTA reader (R13):_ both readers are Python. The switch is
 `ci.yml`'s second run of the fast tier sets it beside `EVEHAP_SCORER=python`. The
 differential test is `tests/test_fasta_engines.py`, over `evehap/adapters/fasta_engines.py`,
 which `scripts/compare_fasta_engines.py` runs on any input. The reference reader has not
-been removed: R13's review has not happened. A Rust reader (R14) is a third value of the
-same switch; see "The FASTA piece".
+been removed: R13's review has not happened. R14's plan in Rust is a third value of the
+same switch, `rust`, held to `fast`; see "R14: the record's plan in Rust".
 
 _For the VCF reader (R17):_ both readers are Python. The switch is `EVEHAP_VCF=reference`,
 read when a `VCFAdapter` is made; the default is `fast`, which does not visit a cell that

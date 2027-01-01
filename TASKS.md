@@ -4107,9 +4107,31 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   records with every line of the Rust side's paths reached; then base against branch row by
   row on every field but provenance, "N calls, 0 differ"; and the simulation's
   `calls.tsv.gz` at sha256 `4e5e58c9...`, 80,000 calls, 0 differ.  
-  **Depends on:** R18 (the spacing of the cuts is settled before the rule is written twice),
-  then A39 so the C-tract's spelling is changed in one reader, as the review and challenge of
-  2026-12-31 ordered. Before any Rust commit, as recorded then:
+  **Designed (`fasta-plan`, 2026-12-31), not built; the design awaits its review:**
+  `docs/design/rust-core.md`, "R14: the record's plan in Rust".
+  - **The boundary.** `evehap._core.FastaPlanner`, built once a process from the rCRS and
+    the reader's constants. `plan(record, force, reverse)` takes the record upper-cased, one
+    byte a character, and gives the strand, the rotation, the cut of a complete genome,
+    whether to align, the cuts, a byte a piece for R6's test, and a bit for each branch
+    taken. Rust raises nothing for a record: every refusal stays in Python with its words.
+    The switch `EVEHAP_FASTA` gains `rust` (the default), held to `fast`; no new crate.
+  - **Measured again on `20383b1`** (laptop, timers, the 2,534 records; the run 40.05 s,
+    reading 28.61 s): the steps the plan takes are 19.1 s, 7.5 ms a record
+    (`_found_anchors` 6.31 s, `_lone_anchors` 4.65 s, `cuts` 2.99 s, `_agreeing` 2.72 s,
+    `_chain` 0.98 s, the rest 1.5 s). A throwaway of 190 lines of Rust outside the
+    repository makes the same plans in 1.9 to 3.9 s: 3,179 plans (the 2,534, the golden 129,
+    516 generated records of 43 kinds) against the `fast` reader's, 0 differ.
+  - **Expected:** the laptop run from 40.0 s to 23 to 25 s; on the VM 33 to 38 s less by
+    the ratio 2.21, against about 9 s less for R20 alone.
+  - **A39 need not come first** now that the walk and the profile stay in Python: the plan
+    says only where the pieces end, and a cut lies in 140 bases equal to the reference.
+  - **Estimate:** 150 minutes to hand-back, range 110 to 240.
+
+  **Depends on:** R18 (done: the spacing of the cuts is settled before the rule is written
+  twice). _As ordered by the review and challenge of 2026-12-31, before this design:_ then
+  A39 so the C-tract's spelling is changed in one reader; the design above answers why that
+  order is no longer needed. Before any Rust commit, as recorded then (each is taken up in
+  the design):
   - **Write "first seen wins" into the design** for the tie between two starts as common:
     `_agreeing` (`evehap/adapters/fasta_placement.py`) takes `Counter.most_common(1)`, the
     first seen; the throwaway Rust took the maximum over a `HashMap`, whose order is random
@@ -4380,7 +4402,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   | FASTA, 2,534 records | 123.51 | 81.2 | R18, cuts closer together (done; laptop 55.60 s to 42.71 s, one run; not yet timed on the VM) | 28 to 30 | 94 to 96 | no |
   | | | | R19, the file parsed once (done: twice where it was three times; laptop 41.66 s to 39.89 s, one run) | 2 to 4 | 90 to 94 | no |
   | | | | R21, the Rust call hands back less (done; laptop 56.42 s to 54.24 s, one run) | 3 to 4 | 86 to 91 | no |
-  | | | | R14, the record's plan in Rust | 25 to 28 | 57 to 66 | yes, by 15 to 24 s |
+  | | | | R14, the record's plan in Rust (designed; measured again after R18 and R19: 33 to 38) | 25 to 28 | 57 to 66 | yes, by 15 to 24 s |
   | | | | R20, a profile that says where it differs | 7 to 9 | 49 to 59 | yes |
   | One sample (HSD, FASTA) | 1.5 to 1.7 at R9 | 1.6 to 1.75 | none; time it again | | | at R9, by 0.1 s |
   | One deep BAM | 32.2 | none | R24 sets one | | | no target |
