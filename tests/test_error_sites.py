@@ -69,7 +69,7 @@ SITES = {
     "adapters/fasta_alignment.py:_align_piece": 1,
     "adapters/fasta_placement.py:_check_unanchored_length": 3,
     "adapters/fasta_placement.py:_judged_reverse": 1,
-    "adapters/fasta_reading.py:_records": 2,
+    "adapters/fasta_reading.py:_each": 2,
     "adapters/hsd.py:parse_polymorphism": 1,
     "adapters/hsd.py:parse_range": 2,
     "adapters/hsd.py:_refuse_lost_dash": 1,

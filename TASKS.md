@@ -4422,7 +4422,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   | VCF, 2,534 samples | 89.38 | 33.8 | R17, cells that say nothing are not visited (done; laptop 41.88 s to 10.83 s; not yet timed on the VM) | 64 to 68 | 22 to 26 (23 to 26 from the built reader's laptop time) | yes, by 8 to 12 s |
   | | | | R21, the Rust call hands back less (done; laptop 10.55 s to 8.62 s, one run; not yet timed on the VM) | 4 to 5 | 17 to 22 | yes |
   | FASTA, 2,534 records | 123.51 | 81.2 | R18, cuts closer together (done; laptop 55.60 s to 42.71 s, one run; not yet timed on the VM) | 28 to 30 | 94 to 96 | no |
-  | | | | R19, the file parsed once | 2 to 4 | 90 to 94 | no |
+  | | | | R19, the file parsed once (done: twice where it was three times; laptop 41.66 s to 39.89 s, one run) | 2 to 4 | 90 to 94 | no |
   | | | | R21, the Rust call hands back less (done; laptop 56.42 s to 54.24 s, one run) | 3 to 4 | 86 to 91 | no |
   | | | | R14, the record's plan in Rust | 25 to 28 | 57 to 66 | yes, by 15 to 24 s |
   | | | | R20, a profile that says where it differs | 7 to 9 | 49 to 59 | yes |
@@ -4677,7 +4677,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
     hash; whole profiles on rsrs and mitoLeaf for the 2,534; the generated records' slow
     kinds at both spacings; Linux and Python 3.11 to 3.14.
 
-- [ ] **R19** FASTA: read the file once, not three times _(lead, from R16's profile, 2026-12-31)_  
+- [x] **R19** FASTA: read the file once, not three times _(lead, from R16's profile, 2026-12-31)_  
   `fasta_reading._records` runs three times over a file: `file_notes` for the records'
   lengths, `extract_profiles` for their ids, then the reading. Timers: 2.67 s for the three
   passes of the 2,534 records, 0.89 s each (`_undecoded` runs six times a record). One pass
@@ -4689,6 +4689,41 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   not UTF-8, too many records, an id on two headers). **Proof:** the refusal tests as they
   are, the generated records, and base against branch row by row with stderr compared.  
   **Depends on:** nothing.
+  - _Done (`fasta-once`, 2026-12-31):_ the file is gone through twice, not three times,
+    and the first pass builds nothing. `fasta_reading.scan` gives each record's id and
+    length from the headers and a count of each line's characters that are not white
+    space: no sequence is joined and no byte is looked at for being text.
+    `FASTAAdapter._scanned` keeps it for the last file scanned (as long as its inode, size
+    and time are what they were), so `file_notes` and `extract_profiles` share one scan;
+    the reading pass is as it was. Memory is still bounded by one record (B3): what is kept
+    is the ids and lengths, which `extract_profiles` and `file_notes` each held before.
+    Not done: reading the file exactly once. The ids of every record are needed before the
+    first is read (an id on two headers fails both, a `--sample-id` that is not in the file
+    fails before any row), so one pass would have to hold the records or change which
+    refusal comes first.
+  - **The refusals.** `scan` and `_records` go through the same opening, the same gzip
+    refusals and the same count of records (`fasta_reading._each`; the error-site
+    inventory names it where it named `_records`). Tests first
+    (`tests/test_adapters/test_fasta_passes.py`; the two that count the passes failed at
+    3): on 18 odd files plain and gzipped (no header, lines before the first header, an
+    indented header, a byte that is not text in a sequence and in an id, a byte order mark,
+    blanks inside lines, a record too long to hold, a header longer than a chunk) the scan's
+    ids and lengths are `_records`'s; 4 kinds of damaged gzip and a file of too many records
+    are refused in the same words.
+  - **Quick proof (R-262), laptop.** The command on 42 odd and broken files, base `6600baa`
+    against this branch, with no option, `-q`, `--sample-id a`, `--sample-id nobody` and
+    `--format fasta`: 210 runs, exit code, stdout, stderr and table compared, 0 differ.
+    TSV by `cmp` and JSON on 42 fields but provenance: the 2,534 sequences on rcrs and the
+    golden FASTA on rcrs, rsrs and rcrs17: 2,921 calls, 0 differ. One run each, the 2,534
+    sequences: 41.66 s to 39.89 s. Peak memory 216 MB and 257 MB in these two runs. One
+    run does not tell these apart: the same code gave 269 MB and 228 MB as R21's base in
+    its two runs, and 230 MB and 274 MB as R21's branch and B22's base. It is to be
+    measured at the end. On the 2,534 sequences, in one process, a full pass takes 0.84 s
+    and the scan 0.03 s, with the same ids and lengths. The fast tier once, 2 workers:
+    7,029 passed, 16 skipped; the reading and reader test files with
+    `EVEHAP_FASTA=reference`: 137 passed.
+  - **Left for the R16 end verification:** the timing and the peak memory on the VM,
+    medians of three; the simulation and its hash; Linux and Python 3.11 to 3.14.
 
 - [ ] **R20** A complete sequence's profile says where it differs _(lead, from R16's profile and R15's "Left", 2026-12-31)_  
   `classify` reads all 16,569 observations of a complete sequence to find the 40 that

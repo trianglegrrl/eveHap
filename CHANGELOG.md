@@ -260,6 +260,13 @@ All notable changes to eveHap are written here. The format follows
   peak memory 309 MB to 242 MB. The figures on the benchmark machine are still to be taken.
   The reader it replaces is still in the package as the reference and is not used unless
   `EVEHAP_VCF=reference` is set, which is for tests, not an option of the command.
+- A FASTA file is gone through twice, not three times (TASKS.md R19): once for its records'
+  ids and lengths, now without building any sequence, and once to read them. No call, no
+  message and no refusal changes: the command on 42 odd and broken files (damaged gzip,
+  bytes that are not text, an id on two headers, no header) gives the same exit code,
+  output, messages and table as the version before in 210 runs; 2,921 calls on the 2,534
+  1000 Genomes sequences and the golden FASTA, 0 differ. On a busy laptop, one run each,
+  the 2,534 sequences take 39.9 s where they took 41.7 s.
 - A FASTA record's alignment is cut into pieces about 500 bases long, not 1,000 (TASKS.md
   R18). The aligner's time is the size of its tables, and a piece half as long is a table a
   quarter the size, or no table at all where the piece differs by a few substitutions only.

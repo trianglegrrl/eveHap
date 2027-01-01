@@ -5,6 +5,7 @@ Uses alignment-aware comparison to handle insertions/deletions
 relative to the rCRS reference.
 """
 
+import os
 from collections.abc import Iterator
 from pathlib import Path
 from typing import (
@@ -50,7 +51,7 @@ from evehap.adapters.fasta_profile import (
     naive_profile,
     reads_reference,
 )
-from evehap.adapters.fasta_reading import _records
+from evehap.adapters.fasta_reading import _records, scan
 from evehap.adapters.fasta_switch import FAST, default_engine
 from evehap.adapters.region_alleles import (
     EXTEND_GAP_SCORE,
@@ -135,6 +136,8 @@ class FASTAAdapter(InputAdapter):
         self.engine = default_engine()
         self._aligners: dict[str, Any] = {}
         self._reference_checked = False
+        #: The last file scanned: what it was (``_scanned``), and its ids and lengths
+        self._scan: tuple[tuple[str, int, int, int], list[tuple[str, int]]] | None = None
 
     def can_handle(self, file_path: str) -> bool:
         """Check if file is a FASTA."""
@@ -394,7 +397,7 @@ class FASTAAdapter(InputAdapter):
             ValueError: If it has no sequences, or none with the adapter's ``sample_id``
         """
         self._check_paths(file_path)
-        ids = [record.id for record in _records(file_path)]
+        ids = [name for name, _ in self._scanned(file_path)]
         selected = {
             s.file_index: s for s in select_samples(file_path, ids, self.sample_id, NO_SAMPLES)
         }
@@ -403,6 +406,16 @@ class FASTAAdapter(InputAdapter):
             if chosen is not None:
                 error = chosen.error if chosen.error is not None else record.error
                 yield self._sample_profile(record.id, record.sequence, error)
+
+    def _scanned(self, file_path: str) -> list[tuple[str, int]]:
+        """Each record's id and length (``fasta_reading.scan``), from one pass over the
+        file for its notes and its profiles both (TASKS.md R19): kept for the last file
+        scanned, as long as its size, its time and its inode are what they were."""
+        status = os.stat(file_path)
+        key = (file_path, status.st_ino, status.st_size, status.st_mtime_ns)
+        if self._scan is None or self._scan[0] != key:
+            self._scan = (key, list(scan(file_path)))
+        return self._scan[1]
 
     def _sample_profile(self, sample_id: str, sequence: str, error: str | None) -> SampleProfile:
         """The sequence's profile, or ``error`` or the reason it cannot be read."""
@@ -486,7 +499,7 @@ class FASTAAdapter(InputAdapter):
         """A warning when the file has several records and every one is shorter than
         FRAGMENT_FRACTION of the genome: they look like the fragments of one sample.
         Each is still classified as its own sample (TASKS.md B4)."""
-        lengths = [len(record.sequence) for record in _records(file_path)]
+        lengths = [length for _, length in self._scanned(file_path)]
         genome = len(self._get_reference())
         if len(lengths) < 2 or max(lengths) >= FRAGMENT_FRACTION * genome:
             return []
