@@ -18,10 +18,12 @@ from evehap.core.backoff import (
     Rooting,
     Weak,
     damage_like_on_few_reads,
+    differences_from,
     place,
     root_tree,
     too_distant_from,
 )
+from evehap.core.complete_input import profile_is_complete
 from evehap.core.deletion_placement import NodeAlleles, node_alleles, place_deletions
 from evehap.core.hotspots import exclude_hotspots, hotspot_positions
 from evehap.core.minor_haplotype import (
@@ -365,6 +367,9 @@ class Classifier:
             private=partial(
                 private_count, self.phylotree, profile=profile, carries=carries, facts=facts
             ),
+            # Of the profile as scored, hotspots left out (TASKS.md A42)
+            complete=profile_is_complete(profile, facts),
+            differences=differences_from(profile, carries),
         )
         if placement.node is None:
             result = unplaced_result(profile, placement)

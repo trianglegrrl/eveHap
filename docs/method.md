@@ -33,12 +33,32 @@ The best-scoring haplogroup is not always the call. These rules decide what eveH
   best-scoring haplogroup's own sites were not observed, or when several branches tie. The row
   then carries the warning `BACKED_OFF`, and the JSON names the haplogroup the back-off started
   from in `backed_off_from`.
+- **Sites against a branch.** A site of the haplogroup's own branch observed in the other
+  state counts against it. On complete input, a branch with sites against it is supported
+  when more of its sites are for it than against. Complete input shows at least 99% of the
+  genome and, for BAM or CRAM, has a mean read depth of at least 15x: there a site against a
+  branch is the sample's own state (a private back mutation, a recurrent site), not a gap or
+  a misread base. For a plain VCF or a reference-filled consensus that is assumed: neither
+  says which positions were read, and one that was not shows the reference base. On any
+  other input one site against is tolerated beside at least three
+  for, and two against are not; those two values were chosen on simulated input. On the
+  2,534 complete sequences of 1000 Genomes phase 3 they left eveHap less specific than
+  Haplogrep 3 for 173, each a back-off from the haplogroup Haplogrep 3 reports, which eveHap
+  also scored best ([thresholds.md](thresholds.md), under Making a call;
+  [results](../validation/results/a42/README.md)).
 - **Two sites at low depth.** In BAM or CRAM input, a haplogroup whose parent's own sites were all
   unobserved needs two observed sites of its own. Otherwise, at low depth, one wrong base on one
   read would be enough.
 - **Conflicting ancestors.** eveHap reports no haplogroup below an ancestor whose own observed
   sites are all against it, when one of those sites changes on fewer than 10 branches of the
-  tree. The call backs off above that ancestor.
+  tree. The call backs off above that ancestor. On complete input (as above) this applies
+  only to a sample that is no nearer the best-scoring haplogroup than the reference: it
+  has no more variants than it has differences from what that haplogroup expects. The
+  reference's haplogroup scores at most 0.5, so without the rule the rCRS with 5459T is
+  D4a1g, the one haplogroup that carries 5459T, from which it differs at 34 sites. Any
+  other complete sample is given the haplogroup whose own branch it supports, whatever it
+  shows at an ancestor's branch: there a site against an ancestor is the sample's own state
+  too ([results](../validation/results/a42/README.md)).
 - **Too little data.** With fewer than 20 informative tree positions observed, the row is `NA`
   with `TOO_FEW_SITES`. With no supported ancestor, it is `NA` with `NO_SUPPORTED_NODE`.
 - **Beside the reference.** The reference's own haplogroup (H2a2a1, the rCRS) expects no

@@ -80,13 +80,15 @@ def _without(hap: Haplotype, position: int) -> Haplotype:
 
 def _hand_built() -> dict[str, Sample]:
     """Samples that are no node's sequence, in rCRS coordinates (so on either tree): a
-    heteroplasmic site (an IUPAC code, a VCF ``0/1``), a call that backs off (rCRS tree:
-    J1c without 185A, to J1), one position not observed (an ``N``, a gap in the HSD range,
+    heteroplasmic site (an IUPAC code, a VCF ``0/1``), a call that backs off (B2e without
+    6119T, one of its branch's two sites, to B2; J1c without 185A, one of three, backed
+    off to J1 until complete input was tested by count, TASKS.md A42), one position not
+    observed (an ``N``, a gap in the HSD range,
     a VCF ``.``), and an ``NA`` (one site in 16050-16100 observed)."""
     j1c2 = haplotype("rcrs", "J1c2")
     return {
         "het": Sample("h_het", haplotype("rcrs", "H1"), mixed=((16189, "Y"),)),
-        "back_off": Sample("h_back_off", _without(haplotype("rcrs", "J1c"), 185)),
+        "back_off": Sample("h_back_off", _without(haplotype("rcrs", "B2e"), 6119)),
         "hidden_site": Sample("h_hidden_site", j1c2, hidden=(16069,)),
         "na": Sample("h_na", replace(j1c2, substitutions=((16069, "T"),)), spans=((16050, 16100),)),
     }

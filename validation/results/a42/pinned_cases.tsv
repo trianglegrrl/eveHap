@@ -1,0 +1,25 @@
+tree	sample	input	best_node	best_score	h2a2a1_score	before_a42	a42_count_test_only_1bb03c2	a30_off_standing_test_H	a30_off_count_test_EH	a30_kept_beside_reference_EHN	a42_as_built
+rcrs	rCRS+5459T	FASTA	D4a1g	0.5181	0.4999	L3 0.518 low backed_off	L3 0.518 low backed_off	D4a1g 0.518 low	D4a1g 0.518 low	L3 0.518 low backed_off	L3 0.518 low backed_off
+rcrs	rCRS+5459T	BAM	D4a1g	0.5181	0.4999	L3 0.518 low backed_off	L3 0.518 low backed_off	D4a1g 0.518 low	D4a1g 0.518 low	L3 0.518 low backed_off	L3 0.518 low backed_off
+rcrs	rCRS+73G	FASTA	H32	0.5388	0.4998	H 0.539 low backed_off	H 0.539 low backed_off	H 0.539 low backed_off	H 0.539 low backed_off	H 0.539 low backed_off	H 0.539 low backed_off
+rcrs	rCRS+73G	BAM	H32	0.5388	0.4998	H 0.539 low backed_off	H 0.539 low backed_off	H 0.539 low backed_off	H 0.539 low backed_off	H 0.539 low backed_off	H 0.539 low backed_off
+rcrs	H3b+6776T	FASTA	H3b	0.9447	0.4993	H 0.899 medium backed_off	H 0.899 medium backed_off	H3b 0.945 high	H3b 0.945 high	H3b 0.945 high	H3b 0.945 high
+rcrs	H1ax+3010G	FASTA	H1ax	0.9708	0.4989	H1ax 0.971 high	H1ax 0.971 high	H1ax 0.971 high	H1ax 0.971 high	H1ax 0.971 high	H1ax 0.971 high
+rcrs	rCRS	FASTA	H2a2a1	1.0000	1.0000	H2a2a1 1.000 high	H2a2a1 1.000 high	H2a2a1 1.000 high	H2a2a1 1.000 high	H2a2a1 1.000 high	H2a2a1 1.000 high
+rcrs	rCRS+2759C	FASTA	L0a1a1	0.5080	0.4999	H2a2a1 0.500 low fallback	H2a2a1 0.500 low fallback	L0a1a1 0.508 low	L0a1a1 0.508 low	H2a2a1 0.500 low fallback	H2a2a1 0.500 low fallback
+rcrs	rCRS+5563A+14106C	FASTA	L0a1b2	0.5136	0.4998	H2a2a1 0.500 low fallback	H2a2a1 0.500 low fallback	H2a2a1 0.500 low fallback	L0a1b2 0.514 low	H2a2a1 0.500 low fallback	H2a2a1 0.500 low fallback
+rcrs	rCRS+5563A+14106C	BAM	L0a1b2	0.5136	0.4998	H2a2a1 0.500 low fallback	H2a2a1 0.500 low fallback	H2a2a1 0.500 low fallback	L0a1b2 0.514 low	H2a2a1 0.500 low fallback	H2a2a1 0.500 low fallback
+rcrs	rCRS+3555C	FASTA	L0d1b2b2a*	0.5082	0.4999	H2a2a1 0.500 low fallback	H2a2a1 0.500 low fallback	H2a2a1 0.500 low fallback	H2a2a1 0.500 low fallback	H2a2a1 0.500 low fallback	H2a2a1 0.500 low fallback
+rcrs	rCRS+2759C+10420G	FASTA	L0a1a1	0.5080	0.4999	H2a2a1 0.500 low fallback	H2a2a1 0.500 low fallback	L0a1a1 0.508 low	L0a1a1 0.508 low	H2a2a1 0.500 low fallback	H2a2a1 0.500 low fallback
+rsrs	rCRS+5459T	FASTA	D4a1g	0.5208	0.4999	L3 0.521 low backed_off	L3 0.521 low backed_off	D4a1g 0.521 low	D4a1g 0.521 low	L3 0.521 low backed_off	L3 0.521 low backed_off
+rsrs	rCRS+5459T	BAM	D4a1g	0.5208	0.4999	L3 0.521 low backed_off	L3 0.521 low backed_off	D4a1g 0.521 low	D4a1g 0.521 low	L3 0.521 low backed_off	L3 0.521 low backed_off
+rsrs	rCRS+73G	FASTA	H32	0.5542	0.4998	H 0.554 low backed_off	H 0.554 low backed_off	H 0.554 low backed_off	H 0.554 low backed_off	H 0.554 low backed_off	H 0.554 low backed_off
+rsrs	rCRS+73G	BAM	H32	0.5542	0.4998	H 0.554 low backed_off	H 0.554 low backed_off	H 0.554 low backed_off	H 0.554 low backed_off	H 0.554 low backed_off	H 0.554 low backed_off
+rsrs	H3b+6776T	FASTA	H3b	0.9303	0.4994	H 0.899 medium backed_off	H 0.899 medium backed_off	H3b 0.930 high	H3b 0.930 high	H3b 0.930 high	H3b 0.930 high
+rsrs	H1ax+3010G	FASTA	H1ax	0.9620	0.4990	H1ax 0.962 high	H1ax 0.962 high	H1ax 0.962 high	H1ax 0.962 high	H1ax 0.962 high	H1ax 0.962 high
+rsrs	rCRS	FASTA	H2a2a1	1.0000	1.0000	H2a2a1 1.000 high	H2a2a1 1.000 high	H2a2a1 1.000 high	H2a2a1 1.000 high	H2a2a1 1.000 high	H2a2a1 1.000 high
+rsrs	rCRS+2759C	FASTA	L0a1a1	0.5086	0.4999	H2a2a1 0.500 low fallback	H2a2a1 0.500 low fallback	L0a1a1 0.509 low	L0a1a1 0.509 low	H2a2a1 0.500 low fallback	H2a2a1 0.500 low fallback
+rsrs	rCRS+5563A+14106C	FASTA	L0a1b2	0.5150	0.4998	H2a2a1 0.500 low fallback	H2a2a1 0.500 low fallback	H2a2a1 0.500 low fallback	L0a1b2 0.515 low	H2a2a1 0.500 low fallback	H2a2a1 0.500 low fallback
+rsrs	rCRS+5563A+14106C	BAM	L0a1b2	0.5150	0.4998	H2a2a1 0.500 low fallback	H2a2a1 0.500 low fallback	H2a2a1 0.500 low fallback	L0a1b2 0.515 low	H2a2a1 0.500 low fallback	H2a2a1 0.500 low fallback
+rsrs	rCRS+3555C	FASTA	H2a2a1	1.0000	1.0000	H2a2a1 1.000 high	H2a2a1 1.000 high	H2a2a1 1.000 high	H2a2a1 1.000 high	H2a2a1 1.000 high	H2a2a1 1.000 high
+rsrs	rCRS+2759C+10420G	FASTA	L0a1a1	0.5086	0.4999	H2a2a1 0.500 low fallback	H2a2a1 0.500 low fallback	L0a1a1 0.509 low	L0a1a1 0.509 low	H2a2a1 0.500 low fallback	H2a2a1 0.500 low fallback

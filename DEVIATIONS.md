@@ -16,10 +16,11 @@ exists. A test is cited as its file, then `::` and its name: together they are i
 id.
 
 The figures for the 1000 Genomes phase 3 FASTA (2,534 people) are from
-`validation/results/1kg-phase3`, run at commit `20131fb` (2.0.0rc1). On the rcrs tree, 2,318
-calls agree exactly with Haplogrep 3; on the rsrs tree, 2,295. Before a multi-base insertion or
-deletion counted once (D16) they were 2,357 and 2,323, the run TASKS.md calls C3 (`b9cabb9`,
-in those files' git history).
+`validation/results/1kg-phase3`, run at commit `331e8ff` (2.0.0rc2). On the rcrs tree, 2,451
+calls agree exactly with Haplogrep 3; on the rsrs tree, 2,395. Before the count rule on complete
+input (D1 and D4, TASKS.md A42) they were 2,318 and 2,295, the run at `20131fb` (2.0.0rc1).
+Before a multi-base insertion or deletion counted once (D16) they were 2,357 and 2,323, the run
+TASKS.md calls C3 (`b9cabb9`). Both earlier runs are in those files' git history.
 
 ## What is not a deviation
 
@@ -39,10 +40,13 @@ These are the same in both tools:
 
 **What differs.** Haplogrep 3 reports the best-scoring haplogroup. eveHap reports it only if the
 sample shows a defining site of its own branch and no contradicted one. One contradicted site is
-tolerated when at least three of the branch's sites support it. Otherwise eveHap walks up the tree
-to the first ancestor whose branch is supported. When several nodes tie for the best score, the
-walk starts at their common ancestor; Haplogrep 3 reports one of the tied nodes. The row carries
-`BACKED_OFF`, and the JSON names the node in `backed_off_from`.
+tolerated when at least three of the branch's sites support it. On complete input (at least 99%
+of the genome shown and, for BAM or CRAM, a mean read depth of at least 15x) the branch is
+supported when more of its sites are for it than against, whatever their number (TASKS.md A42).
+Otherwise eveHap walks up the tree to the first ancestor whose branch is supported. When several
+nodes tie for the best score, the walk starts at their common ancestor; Haplogrep 3 reports one
+of the tied nodes. The row carries `BACKED_OFF`, and the JSON names the node in
+`backed_off_from`.
 
 When that walk finds no supported node, eveHap tests the reference's own haplogroup (H2a2a1 on
 the bundled trees: the scored node that expects no mutation) by the same rules, and reports it
@@ -56,17 +60,31 @@ time on simulated data with 50-60% coverage (TASKS.md A1). The reference's haplo
 none of a sample's variants, so the score ranks it below any node that carries one of them: rCRS
 with 2759C started its walk at L0a1a1, 80 mutations away, and got no call (TASKS.md A36).
 
-**Effect.** In the committed files (`20131fb`), `BACKED_OFF` is on all 173 rcrs rows where
-eveHap is less specific than Haplogrep 3, and on 134 of the 159 rsrs ones. The other 25 are not
+One site against and three for were chosen on simulated sets with gaps, errors and low depth
+(TASKS.md A1). On a complete sequence a site against a branch is the sample's own state, a
+private back mutation or a recurrent site, and the same two values cost depth: all 173 rcrs rows
+in which eveHap was less specific than Haplogrep 3 were back-offs from Haplogrep 3's node, which
+eveHap also scored best, and in none did the sample lack every site of that node's branch
+(TASKS.md A42).
+
+**Effect.** In the committed files (`331e8ff`), `BACKED_OFF` is on all 37 rcrs rows where
+eveHap is less specific than Haplogrep 3, and on 33 of the 58 rsrs ones. The other 25 are not
 back-offs: eveHap's best-scoring node is the call, and the scores differ for reasons such as D5
-and D6. The committed files keep only the warnings, not the node backed off from. That was read
+and D6. Before A42, in the run at `20131fb`, the rows were 173 and 159, with `BACKED_OFF` on all
+173 and on 134 (the other 25 are the same 25 samples): of them 136 rcrs rows now have Haplogrep
+3's call, and on rsrs 100 have it and 1 is below it (64 and 82 less specific rows by the count
+alone; 27 and 24 more by D4's change; `validation/results/a42/`).
+The committed files keep only the warnings, not the node backed off from. That was read
 once, from `backed_off_from` in the JSON of a rerun of eveHap at 59bfd1f on the VM (not
 committed), whose calls equalled C3's for all 2,534 records on both trees: all of C3's 175 rcrs
 disagreements in which eveHap is less specific were back-offs from Haplogrep 3's own call, and
 131 of its 211 rsrs disagreements. 173 of those 175 rows are the same rows with the same calls
-at `20131fb` (the other 2 now agree, D16); `backed_off_from` was not read again there.
-Golden set: 18 rcrs rows (17 back-offs from Haplogrep 3's call, and HG00543), 10 rsrs rows and
-12 rcrs17 rows (11 back-offs from Haplogrep 3's call, and HG00543).
+at `20131fb` (the other 2 now agree, D16); `backed_off_from` was not read again there, nor at
+`331e8ff`.
+Golden set, at `20131fb`: 18 rcrs rows (17 back-offs from Haplogrep 3's call, and HG00543), 10
+rsrs rows and 12 rcrs17 rows (11 back-offs from Haplogrep 3's call, and HG00543).
+Golden set now: 5 rcrs rows, 3 rsrs rows and 2 rcrs17 rows, each a back-off from Haplogrep 3's
+call; HG00543 is no longer one (its call is B5a2, eveHap's best-scoring node; TASKS.md A42).
 Two more rsrs rows back off but are put down to other entries: HG01323 backs off from Haplogrep
 3's call, which Haplogrep 3 itself drops on the same-letter tree (D5), and HG01515 backs off from
 another best-scoring node (D6).
@@ -85,6 +103,10 @@ another best-scoring node (D6).
   - `::test_rcrs_with_private_variants_of_another_node_is_h2a2a1`
   - `::test_the_fallback_is_marked`
   - `::test_sparse_reads_showing_one_site_of_h2a2a1_stay_a_no_call`
+- `tests/test_core/test_backoff_complete_input.py`
+  - `::test_two_sites_for_a_branch_and_one_against_is_the_node`
+  - `::test_one_site_for_a_branch_and_two_against_is_still_the_parent`
+  - `::test_a_sequence_under_the_coverage_floor_keeps_the_standing_rule`
 
 ### D2. `NA` instead of a forced call
 
@@ -142,11 +164,35 @@ that ancestor. Haplogrep 3 scores the node on the whole path and can report it.
 is rare on the tree outweighs a recurrent one (TASKS.md A30). On the simulation, wrong calls fell
 from 201 to 156, at a cost of 122 exact calls, none of them on complete data.
 
+On complete input (D1) the rule applies only to a sample that is no nearer the node the back-off
+starts from (the best-scoring node, or the common ancestor of those tied) than the reference:
+it has no more variants than it has differences from that node's expected states (TASKS.md
+A42). The reference's haplogroup expects nothing and scores at most 0.5, so without the rule the
+rCRS with 5459T is D4a1g, from which it differs at 34 sites, and the rCRS with 5563A and 14106C
+is L0a1b2. Away from the reference the rule cost depth: on the 2,534 complete 1000 Genomes
+sequences it was the reason for 27 of the 64 rcrs rows and 24 of the 82 rsrs rows in which
+eveHap was less specific than Haplogrep 3, and each of those now has the call of its
+best-scoring node (`validation/results/a42/a30_rows.tsv`); they have 11 to 78 variants and
+differ from that node at 1 to 13 sites. So a complete sample nearer a node than the reference
+is no longer a deviation of this kind.
+
+The owner chose on 2026-12-30 to drop the rule on complete input, and approved a guard for
+samples beside the reference as a count: at most three private variants at the reference's
+haplogroup. The count was built first and let the rCRS with four private variants through (with
+5563A, 14106C and two variants no node has it was L0a1b2, pinned as no call). The comparison
+replaces it, and she accepted it the same day (asked "Do you accept the comparison form of
+the guard?", she answered "yes"; TASKS.md A42, coord ruling R-148). The quality labels of the
+calls it moves are as built, with no cap and no new warning (her ruling R-145: "as built").
+
 **Pinned by.**
 
 - `tests/test_core/test_backoff_contradicted_ancestor.py`
   - `::test_rcrs_with_73g_is_not_below_h3`
   - `::test_a_node_below_a_contradicted_ancestor_backs_off_above_it`
+- `tests/test_core/test_backoff_complete_input.py`
+  - `::test_the_contradicted_ancestor_rule_stands_beside_the_reference`
+  - `::test_reads_under_the_depth_floor_keep_the_contradicted_ancestor_rule`
+  - `::test_a_sequence_under_the_coverage_floor_keeps_the_contradicted_ancestor_rule`
 
 ### D5. Back mutations are replayed to the state they leave
 
@@ -165,12 +211,13 @@ are replayed. A node written with a back mutation that removes such a state then
 parent: Haplogrep 3 calls `H3am` (`182T!!`) for H3 samples. We tested the cause by running Haplogrep
 3.3.2 again on a copy of the rsrs tree with these back mutations rewritten in its same-letter
 form, plus `X!!` and back mutations with nothing to reverse rewritten as forward changes
-(`182T`). 62 of the 239 rsrs disagreements then agree with eveHap, and 12 agreements become
-disagreements. Against C3's calls, before D16, they were 68 of 211, and 6: for six samples
+(`182T`). 63 of the 139 rsrs disagreements then agree with eveHap, and 13 agreements become
+disagreements. Before the count rule on complete input (TASKS.md A42) they were 62 of 239, and
+12. Against C3's calls, before D16, they were 68 of 211, and 6: for six samples
 moved by D16 (HG01073, HG01323, HG01326, HG01369, NA18541, NA19732) eveHap's call was the
 rewritten tree's and is now the bundled tree's. The script, the commands and Haplogrep 3's calls
 are in `validation/results/1kg-phase3/rsrs-same-letter/`. Golden set: 39 rsrs rows, each one of
-the 62 (`explained.tsv` notes it).
+the 63 (`explained.tsv` notes it).
 
 **Pinned by.**
 
@@ -180,7 +227,7 @@ the 62 (`explained.tsv` notes it).
   - `::test_back_mutation_restores_the_earlier_state`
   - `::test_later_forward_mutation_overrides_earlier`
 - `tests/test_same_letter_rerun.py`
-  - `::test_the_rerun_agrees_on_62_of_the_239_disagreements`
+  - `::test_the_rerun_agrees_on_63_of_the_139_disagreements`
   - `::test_every_golden_row_put_down_to_d5_agrees_on_the_rewritten_tree`
 - `tests/test_golden_haplogrep3.py`
   - `::test_calls_agree_with_haplogrep3_or_are_explained`

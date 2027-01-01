@@ -120,12 +120,12 @@
  "rcrs/fasta": {
   "alternative_haplogroups": [
    [
-    "B5a2",
-    0.8599251667480072
-   ],
-   [
     "B5a2a",
     0.811893783798673
+   ],
+   [
+    "B5a",
+    0.8087880247612734
    ],
    [
     "B5a2a2",
@@ -136,17 +136,15 @@
     0.7877346608466917
    ]
   ],
-  "backed_off_from": "B5a2",
+  "backed_off_from": null,
   "backed_off_to": null,
-  "best_haplogroups": [
-   "B5a2"
-  ],
+  "best_haplogroups": [],
   "branch_conflicting": 1,
-  "branch_observed": 4,
-  "branch_sites": 4,
-  "branch_supporting": 3,
-  "call_status": "resolved_to_ancestor",
-  "confidence": 0.75,
+  "branch_observed": 3,
+  "branch_sites": 3,
+  "branch_supporting": 2,
+  "call_status": "called",
+  "confidence": 0.86,
   "coverage_fraction": 0.99988,
   "damage_filtered": false,
   "damage_masked_bases": null,
@@ -175,21 +173,21 @@
    "8584A",
    "8860G",
    "9950C",
+   "9962A",
    "10398G",
+   "11151T",
    "11719A",
    "14766T",
    "15235G",
    "15326G",
    "16140C",
    "16189C",
-   "16266A"
+   "16266T"
   ],
   "extra_mutations": [
    "200G",
    "262T",
-   "9962A",
    "10388G",
-   "11151T",
    "15671G",
    "16188T",
    "16266G",
@@ -209,14 +207,16 @@
    "8584A",
    "8860G",
    "9950C",
+   "9962A",
    "10398G",
+   "11151T",
    "11719A",
    "14766T",
    "15235G",
    "15326G",
    "16189C"
   ],
-  "haplogroup": "B5a",
+  "haplogroup": "B5a2",
   "low_depth_positions": null,
   "mean_depth": null,
   "method": "kulczynski",
@@ -235,24 +235,23 @@
    "8288d",
    "8289d",
    "16140C",
-   "16266A"
+   "16266T"
   ],
   "mixed_site_list": [],
   "mixed_sites": 0,
   "path_conflicting": 4,
-  "path_observed": 45,
-  "path_sites": 45,
-  "path_supporting": 41,
+  "path_observed": 47,
+  "path_sites": 47,
+  "path_supporting": 43,
   "quality": "medium",
   "sample_id": "HG00543",
-  "score": 0.75,
+  "score": 0.86,
   "status": "ok",
   "tied_nodes": 1,
   "tree": "rcrs",
   "unresolved_mixed_sites": 0,
   "warnings": [
-   "HOTSPOT_VARIANT",
-   "BACKED_OFF"
+   "HOTSPOT_VARIANT"
   ]
  },
  "rcrs/hsd": {
@@ -835,12 +834,12 @@
  "rcrs17/fasta": {
   "alternative_haplogroups": [
    [
-    "B5a2",
-    0.8571974485637213
-   ],
-   [
     "B5a2a",
     0.8070555930774499
+   ],
+   [
+    "B5a",
+    0.8055561758029102
    ],
    [
     "B5a2a2",
@@ -851,17 +850,15 @@
     0.782732713862154
    ]
   ],
-  "backed_off_from": "B5a2",
+  "backed_off_from": null,
   "backed_off_to": null,
-  "best_haplogroups": [
-   "B5a2"
-  ],
+  "best_haplogroups": [],
   "branch_conflicting": 1,
-  "branch_observed": 4,
-  "branch_sites": 4,
-  "branch_supporting": 3,
-  "call_status": "resolved_to_ancestor",
-  "confidence": 0.75,
+  "branch_observed": 3,
+  "branch_sites": 3,
+  "branch_supporting": 2,
+  "call_status": "called",
+  "confidence": 0.857,
   "coverage_fraction": 0.99988,
   "damage_filtered": false,
   "damage_masked_bases": null,
@@ -890,21 +887,21 @@
    "8584A",
    "8860G",
    "9950C",
+   "9962A",
    "10398G",
+   "11151T",
    "11719A",
    "14766T",
    "15235G",
    "15326G",
    "16140C",
    "16189C",
-   "16266A"
+   "16266T"
   ],
   "extra_mutations": [
    "200G",
    "262T",
-   "9962A",
    "10388G",
-   "11151T",
    "15671G",
    "16188T",
    "16266G",
@@ -924,14 +921,16 @@
    "8584A",
    "8860G",
    "9950C",
+   "9962A",
    "10398G",
+   "11151T",
    "11719A",
    "14766T",
    "15235G",
    "15326G",
    "16189C"
   ],
-  "haplogroup": "B5a",
+  "haplogroup": "B5a2",
   "low_depth_positions": null,
   "mean_depth": null,
   "method": "kulczynski",
@@ -950,24 +949,23 @@
    "8288d",
    "8289d",
    "16140C",
-   "16266A"
+   "16266T"
   ],
   "mixed_site_list": [],
   "mixed_sites": 0,
   "path_conflicting": 4,
-  "path_observed": 45,
-  "path_sites": 45,
-  "path_supporting": 41,
+  "path_observed": 47,
+  "path_sites": 47,
+  "path_supporting": 43,
   "quality": "medium",
   "sample_id": "HG00543",
-  "score": 0.75,
+  "score": 0.857,
   "status": "ok",
   "tied_nodes": 1,
   "tree": "rcrs17",
   "unresolved_mixed_sites": 0,
   "warnings": [
-   "HOTSPOT_VARIANT",
-   "BACKED_OFF"
+   "HOTSPOT_VARIANT"
   ]
  },
  "rcrs17/hsd": {

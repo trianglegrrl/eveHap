@@ -1,24 +1,24 @@
 {
   "provenance": {
-    "evehap_version": "2.0.0rc1",
-    "evehap_package": "~/evehap/a-valid14/src-20131fb/evehap",
-    "source_commit": "20131fb91948e0836c34c640e6d42c20f03b3b5a",
+    "evehap_version": "2.0.0rc2",
+    "evehap_package": "~/evehap/a-valid14/src-331e8ff/evehap",
+    "source_commit": "331e8ff15900e5b71e275b78a804892e21595e17",
     "uncommitted_changes": null,
     "tree": {
-      "path": "~/evehap/a-valid14/src-20131fb/evehap/data/phylotree/tree-rsrs.xml",
+      "path": "~/evehap/a-valid14/src-331e8ff/evehap/data/phylotree/tree-rsrs.xml",
       "sha256": "6f517e79d3148abee3cb670017caa919f507d531d0493b6bd7f3f83140294de8"
     },
     "weights": {
-      "path": "~/evehap/a-valid14/src-20131fb/evehap/data/phylotree/weights-rsrs.txt",
+      "path": "~/evehap/a-valid14/src-331e8ff/evehap/data/phylotree/weights-rsrs.txt",
       "sha256": "c58538f6cb76cf5359833336c46f7a973cb8600ee5eaf185fe016bf742686164"
     },
     "reference": {
-      "path": "~/evehap/a-valid14/src-20131fb/evehap/data/reference/rCRS.fasta",
+      "path": "~/evehap/a-valid14/src-331e8ff/evehap/data/reference/rCRS.fasta",
       "sha256": "56272590b334e9ae7ff46c5f5501568fdfba302c4f989d5e845da091aa2d01d5"
     },
     "scoring_root": "mtMRCA",
     "expected": {
-      "path": "~/evehap/a-valid14/work/aadr/expected.20131fb.tsv",
+      "path": "~/evehap/a-valid14/work/aadr/expected.331e8ff.tsv",
       "sha256": "57981fcf67352b790c8d3d2fcf3c923ebbf4a02091cb53fc814cd34b25a7f79c",
       "source": "AADR v66.p1 (Dataverse doi:10.7910/DVN/FFIDCW) column 'mtDNA haplogroup if >2x or published': published or automatically called haplogroups, mostly in PhyloTree Build 17 names; agreement, not accuracy"
     },
@@ -26,7 +26,7 @@
       "--workers",
       "14",
       "--source-commit",
-      "20131fb91948e0836c34c640e6d42c20f03b3b5a",
+      "331e8ff15900e5b71e275b78a804892e21595e17",
       "~/evehap/a-valid14/work/aadr/bams/I32297.bam",
       "~/evehap/a-valid14/work/aadr/bams/LesCloseaux13.bam",
       "~/evehap/a-valid14/work/aadr/bams/I15556.bam",
@@ -128,17 +128,17 @@
       "~/evehap/a-valid14/work/aadr/bams/Falkenstein.bam",
       "~/evehap/a-valid14/work/aadr/bams/YCH020.bam",
       "--expected",
-      "~/evehap/a-valid14/work/aadr/expected.20131fb.tsv",
+      "~/evehap/a-valid14/work/aadr/expected.331e8ff.tsv",
       "--expected-source",
       "AADR v66.p1 (Dataverse doi:10.7910/DVN/FFIDCW) column 'mtDNA haplogroup if >2x or published': published or automatically called haplogroups, mostly in PhyloTree Build 17 names; agreement, not accuracy",
       "--tree-type",
       "rsrs",
       "-o",
-      "~/evehap/a-valid14/results-20131fb/aadr/bam.rsrs.json"
+      "~/evehap/a-valid14/results-331e8ff/aadr/bam.rsrs.json"
     ],
     "commands": [
       [
-        "~/evehap/a-valid14/venv-20131fb/bin/evehap",
+        "~/evehap/a-valid14/venv-331e8ff/bin/evehap",
         "classify",
         "~/evehap/a-valid14/work/aadr/bams/I32297.bam",
         "~/evehap/a-valid14/work/aadr/bams/GLN294.bam",
@@ -152,7 +152,7 @@
         "rsrs"
       ],
       [
-        "~/evehap/a-valid14/venv-20131fb/bin/evehap",
+        "~/evehap/a-valid14/venv-331e8ff/bin/evehap",
         "classify",
         "~/evehap/a-valid14/work/aadr/bams/LesCloseaux13.bam",
         "~/evehap/a-valid14/work/aadr/bams/I19043.bam",
@@ -166,7 +166,7 @@
         "rsrs"
       ],
       [
-        "~/evehap/a-valid14/venv-20131fb/bin/evehap",
+        "~/evehap/a-valid14/venv-331e8ff/bin/evehap",
         "classify",
         "~/evehap/a-valid14/work/aadr/bams/I15556.bam",
         "~/evehap/a-valid14/work/aadr/bams/I10349.bam",
@@ -179,7 +179,7 @@
         "rsrs"
       ],
       [
-        "~/evehap/a-valid14/venv-20131fb/bin/evehap",
+        "~/evehap/a-valid14/venv-331e8ff/bin/evehap",
         "classify",
         "~/evehap/a-valid14/work/aadr/bams/GoyetQ56-16.bam",
         "~/evehap/a-valid14/work/aadr/bams/KFH2.bam",
@@ -192,7 +192,7 @@
         "rsrs"
       ],
       [
-        "~/evehap/a-valid14/venv-20131fb/bin/evehap",
+        "~/evehap/a-valid14/venv-331e8ff/bin/evehap",
         "classify",
         "~/evehap/a-valid14/work/aadr/bams/I14926.bam",
         "~/evehap/a-valid14/work/aadr/bams/I14928.bam",
@@ -205,7 +205,7 @@
         "rsrs"
       ],
       [
-        "~/evehap/a-valid14/venv-20131fb/bin/evehap",
+        "~/evehap/a-valid14/venv-331e8ff/bin/evehap",
         "classify",
         "~/evehap/a-valid14/work/aadr/bams/I11040.bam",
         "~/evehap/a-valid14/work/aadr/bams/UKR053.bam",
@@ -218,7 +218,7 @@
         "rsrs"
       ],
       [
-        "~/evehap/a-valid14/venv-20131fb/bin/evehap",
+        "~/evehap/a-valid14/venv-331e8ff/bin/evehap",
         "classify",
         "~/evehap/a-valid14/work/aadr/bams/Ofnet.bam",
         "~/evehap/a-valid14/work/aadr/bams/BerryAuBac.bam",
@@ -231,7 +231,7 @@
         "rsrs"
       ],
       [
-        "~/evehap/a-valid14/venv-20131fb/bin/evehap",
+        "~/evehap/a-valid14/venv-331e8ff/bin/evehap",
         "classify",
         "~/evehap/a-valid14/work/aadr/bams/I14359.bam",
         "~/evehap/a-valid14/work/aadr/bams/I14937.bam",
@@ -244,7 +244,7 @@
         "rsrs"
       ],
       [
-        "~/evehap/a-valid14/venv-20131fb/bin/evehap",
+        "~/evehap/a-valid14/venv-331e8ff/bin/evehap",
         "classify",
         "~/evehap/a-valid14/work/aadr/bams/I14927.bam",
         "~/evehap/a-valid14/work/aadr/bams/CH-01.bam",
@@ -257,7 +257,7 @@
         "rsrs"
       ],
       [
-        "~/evehap/a-valid14/venv-20131fb/bin/evehap",
+        "~/evehap/a-valid14/venv-331e8ff/bin/evehap",
         "classify",
         "~/evehap/a-valid14/work/aadr/bams/I7762.bam",
         "~/evehap/a-valid14/work/aadr/bams/I5026.bam",
@@ -270,7 +270,7 @@
         "rsrs"
       ],
       [
-        "~/evehap/a-valid14/venv-20131fb/bin/evehap",
+        "~/evehap/a-valid14/venv-331e8ff/bin/evehap",
         "classify",
         "~/evehap/a-valid14/work/aadr/bams/I1370.bam",
         "~/evehap/a-valid14/work/aadr/bams/I1723.bam",
@@ -283,7 +283,7 @@
         "rsrs"
       ],
       [
-        "~/evehap/a-valid14/venv-20131fb/bin/evehap",
+        "~/evehap/a-valid14/venv-331e8ff/bin/evehap",
         "classify",
         "~/evehap/a-valid14/work/aadr/bams/I14848.bam",
         "~/evehap/a-valid14/work/aadr/bams/I14855.bam",
@@ -296,7 +296,7 @@
         "rsrs"
       ],
       [
-        "~/evehap/a-valid14/venv-20131fb/bin/evehap",
+        "~/evehap/a-valid14/venv-331e8ff/bin/evehap",
         "classify",
         "~/evehap/a-valid14/work/aadr/bams/I8577.bam",
         "~/evehap/a-valid14/work/aadr/bams/I11542.bam",
@@ -309,7 +309,7 @@
         "rsrs"
       ],
       [
-        "~/evehap/a-valid14/venv-20131fb/bin/evehap",
+        "~/evehap/a-valid14/venv-331e8ff/bin/evehap",
         "classify",
         "~/evehap/a-valid14/work/aadr/bams/JK2067.bam",
         "~/evehap/a-valid14/work/aadr/bams/X19.bam",
@@ -323,7 +323,7 @@
       ]
     ],
     "python": "3.12.3",
-    "started": "2026-12-30T01:15:22+00:00"
+    "started": "2026-12-30T21:31:59+00:00"
   },
   "summary": {
     "n": 93,

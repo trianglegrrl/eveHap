@@ -1,0 +1,62 @@
+set	sample_id	call_at_1bb03c2	call	haplogrep3	relation_at_1bb03c2	relation	class	score_at_1bb03c2	score	quality_at_1bb03c2	quality	indel_branch_between	indel_expected_not_shown
+golden.rcrs	HG02804	L2b	L2b3c*	L2b3c*	ancestor	exact	equal	0.899	0.947	medium	high	L2b3:15944.1T=against(branch is this indel alone)	15944.1T=NOT carried
+golden.rcrs	HG02941	L2a1a	L2a1a2a1a	L2a1a2a1a	ancestor	exact	equal	0.899	0.959	medium	high	-	-
+golden.rcrs	NA18881	L3	L3f1b1a	L3f1b1a	ancestor	exact	equal	0.667	0.966	low	high	L3b'f:15944-=against(branch is this indel alone)	15944-=NOT carried
+golden.rcrs	NA19383	L4	L4b1	L4b1	ancestor	exact	equal	0.667	0.844	low	medium	-	-
+golden.rsrs	HG02941	L2a1a	L2a1a2a1a	L2a1a2a1a	ancestor	exact	equal	0.899	0.956	medium	high	-	-
+golden.rsrs	NA18881	L3	L3f1b1a	L3f1b1a	ancestor	exact	equal	0.667	0.960	low	high	L3b'f:15944-=against(branch is this indel alone)	15944-=NOT carried
+golden.rsrs	NA19383	L4	L4b1	L4b1	ancestor	exact	equal	0.667	0.853	low	medium	-	-
+golden.rcrs17	HG02941	L2a1a	L2a1a2a1a	L2a1a2a1a	ancestor	exact	equal	0.899	0.960	medium	high	not read	not read
+golden.rcrs17	NA18881	L3	L3f1b1a	L3f1b1a	ancestor	exact	equal	0.667	0.964	low	high	not read	not read
+golden.rcrs17	NA19383	L4	L4b1	L4b1	ancestor	exact	equal	0.667	0.871	low	medium	not read	not read
+fasta.rcrs	HG00119	T1	T1a1	T1a1	ancestor	exact	equal	0.899	0.965	medium	high	-	-
+fasta.rcrs	HG00428	C4	C4a1a2a	C4a1a2a	ancestor	exact	equal	0.899	0.953	medium	high	C4a'b'c:2232.1A=against(branch is this indel alone)	2232.1A=NOT carried
+fasta.rcrs	HG01205	L3	L3b1a+@16124	L3b1a+@16124	ancestor	exact	equal	0.899	0.981	medium	high	L3b'f:15944-=against(branch is this indel alone)	15944-=NOT carried
+fasta.rcrs	HG01518	J1c3	J1c3a2	J1c3a2	ancestor	exact	equal	0.899	0.968	medium	high	-	-
+fasta.rcrs	HG01781	R0a	R0a4	R0a4	ancestor	exact	equal	0.899	0.947	medium	high	R0a+60.1T:60.1T=against(branch is this indel alone)	60.1T=NOT carried
+fasta.rcrs	HG02309	L3b1a	L3b1a+@16124*	L3b1a+@16124*	ancestor	exact	equal	0.899	0.976	medium	high	-	-
+fasta.rcrs	HG02330	L3	L3b1a6	L3b1a6	ancestor	exact	equal	0.899	0.972	medium	high	L3b'f:15944-=against(branch is this indel alone)	15944-=NOT carried
+fasta.rcrs	HG02439	L2a1a	L2a1a2b	L2a1a2b	ancestor	exact	equal	0.899	0.991	medium	high	-	-
+fasta.rcrs	HG02657	R0a	R0a2	R0a2	ancestor	exact	equal	0.887	0.887	medium	medium	R0a+60.1T:60.1T=against(branch is this indel alone)	60.1T=NOT carried
+fasta.rcrs	HG02804	L2b	L2b3c*	L2b3c*	ancestor	exact	equal	0.899	0.947	medium	high	L2b3:15944.1T=against(branch is this indel alone)	15944.1T=NOT carried
+fasta.rcrs	HG02941	L2a1a	L2a1a2a1a	L2a1a2a1a	ancestor	exact	equal	0.899	0.959	medium	high	-	-
+fasta.rcrs	HG03108	L3b1a	L3b1a+@16124*	L3b1a+@16124*	ancestor	exact	equal	0.899	0.935	medium	high	-	-
+fasta.rcrs	HG03114	L2a1a	L2a1a2c	L2a1a2c	ancestor	exact	equal	0.899	0.987	medium	high	-	-
+fasta.rcrs	HG03238	N	J1b8	J1b8	ancestor	exact	equal	0.600	0.920	low	high	-	-
+fasta.rcrs	HG03370	L3b1a	L3b1a+@16124*	L3b1a+@16124*	ancestor	exact	equal	0.899	0.976	medium	high	-	-
+fasta.rcrs	HG04140	M	M3c1a	M3c1a	ancestor	exact	equal	0.899	0.931	medium	high	-	-
+fasta.rcrs	NA12815	R	H27	H27	ancestor	exact	equal	0.899	0.966	medium	high	-	-
+fasta.rcrs	NA18547	C4	C4a2b2	C4a2b2	ancestor	exact	equal	0.899	0.979	medium	high	C4a'b'c:2232.1A=against(branch is this indel alone)	2232.1A=NOT carried
+fasta.rcrs	NA18548	C4	C4a1a2	C4a1a2	ancestor	exact	equal	0.899	0.977	medium	high	C4a'b'c:2232.1A=against(branch is this indel alone)	2232.1A=NOT carried
+fasta.rcrs	NA18870	L2b	L2b3a	L2b3a	ancestor	exact	equal	0.899	0.974	medium	high	L2b3:15944.1T=against(branch is this indel alone)	15944.1T=NOT carried
+fasta.rcrs	NA18881	L3	L3f1b1a	L3f1b1a	ancestor	exact	equal	0.667	0.966	low	high	L3b'f:15944-=against(branch is this indel alone)	15944-=NOT carried
+fasta.rcrs	NA19036	L3	L3b1a1a	L3b1a1a	ancestor	exact	equal	0.899	0.966	medium	high	L3b'f:15944-=against(branch is this indel alone)	15944-=NOT carried
+fasta.rcrs	NA19119	L3	L3b1a7a	L3b1a7a	ancestor	exact	equal	0.899	0.948	medium	high	L3b'f:15944-=against(branch is this indel alone)	15944-=NOT carried
+fasta.rcrs	NA19248	L2b	L2b3a	L2b3a	ancestor	exact	equal	0.899	0.980	medium	high	L2b3:15944.1T=against(branch is this indel alone)	15944.1T=NOT carried
+fasta.rcrs	NA19383	L4	L4b1	L4b1	ancestor	exact	equal	0.667	0.844	low	medium	-	-
+fasta.rcrs	NA20289	L1b1a	L1b1a4a	L1b1a4a	ancestor	exact	equal	0.899	0.971	medium	high	-	-
+fasta.rcrs	NA20341	L1b1a	L1b1a4a	L1b1a4a	ancestor	exact	equal	0.899	0.988	medium	high	-	-
+fasta.rsrs	HG00119	T1	T1a1	T1a1	ancestor	exact	equal	0.899	0.962	medium	high	-	-
+fasta.rsrs	HG00428	C4	C4a1a2a	C4a1a2a	ancestor	exact	equal	0.899	0.946	medium	high	C4a'b'c:2232.1A=against(branch is this indel alone)	2232.1A=NOT carried
+fasta.rsrs	HG01205	L3	L3b1a+16124T!	L3b1a	ancestor	descendant	deeper	0.899	0.976	medium	high	L3b'f:15944-=against(branch is this indel alone)	15944-=NOT carried
+fasta.rsrs	HG01518	J1c3	J1c3a2	J1c3a2	ancestor	exact	equal	0.899	0.964	medium	high	-	-
+fasta.rsrs	HG01781	R0a	R0a4	R0a4	ancestor	exact	equal	0.899	0.933	medium	high	R0a+60.1T:60.1T=against(branch is this indel alone)	60.1T=NOT carried
+fasta.rsrs	HG02330	L3	L3b1a6	L3b1a6	ancestor	exact	equal	0.899	0.966	medium	high	L3b'f:15944-=against(branch is this indel alone)	15944-=NOT carried
+fasta.rsrs	HG02439	L2a1a	L2a1a2b	L2a1a2b	ancestor	exact	equal	0.899	0.991	medium	high	-	-
+fasta.rsrs	HG02657	R0a	R0a2	R0a2	ancestor	exact	equal	0.854	0.854	medium	medium	R0a+60.1T:60.1T=against(branch is this indel alone)	60.1T=NOT carried
+fasta.rsrs	HG02941	L2a1a	L2a1a2a1a	L2a1a2a1a	ancestor	exact	equal	0.899	0.956	medium	high	-	-
+fasta.rsrs	HG03114	L2a1a	L2a1a2c	L2a1a2c	ancestor	exact	equal	0.899	0.986	medium	high	-	-
+fasta.rsrs	HG03238	N	J1b8	J1b8	ancestor	exact	equal	0.600	0.926	low	high	-	-
+fasta.rsrs	HG04140	M	M3c1a	M3c1a	ancestor	exact	equal	0.899	0.923	medium	high	-	-
+fasta.rsrs	HG04182	D4	D4j+16311T!	D4j+16311T!	ancestor	exact	equal	0.899	0.899	medium	medium	-	-
+fasta.rsrs	NA12815	R	H27	H27	ancestor	exact	equal	0.899	0.954	medium	high	-	-
+fasta.rsrs	NA18547	C4	C4a2b2	C4a2b2	ancestor	exact	equal	0.899	0.977	medium	high	C4a'b'c:2232.1A=against(branch is this indel alone)	2232.1A=NOT carried
+fasta.rsrs	NA18548	C4	C4a1a2	C4a1a2	ancestor	exact	equal	0.899	0.964	medium	high	C4a'b'c:2232.1A=against(branch is this indel alone)	2232.1A=NOT carried
+fasta.rsrs	NA18870	L2b	L2b3a	L2b3a	ancestor	exact	equal	0.899	0.973	medium	high	L2b3:15944.1T=against(branch is this indel alone)	15944.1T=NOT carried
+fasta.rsrs	NA18881	L3	L3f1b1a	L3f1b1a	ancestor	exact	equal	0.667	0.960	low	high	L3b'f:15944-=against(branch is this indel alone)	15944-=NOT carried
+fasta.rsrs	NA19036	L3	L3b1a1a	L3b1a1a	ancestor	exact	equal	0.899	0.958	medium	high	L3b'f:15944-=against(branch is this indel alone)	15944-=NOT carried
+fasta.rsrs	NA19119	L3	L3b1a7a	L3b1a7a	ancestor	exact	equal	0.899	0.940	medium	high	L3b'f:15944-=against(branch is this indel alone)	15944-=NOT carried
+fasta.rsrs	NA19248	L2b	L2b3a	L2b3a	ancestor	exact	equal	0.899	0.979	medium	high	L2b3:15944.1T=against(branch is this indel alone)	15944.1T=NOT carried
+fasta.rsrs	NA19383	L4	L4b1	L4b1	ancestor	exact	equal	0.667	0.853	low	medium	-	-
+fasta.rsrs	NA20289	L1b1a	L1b1a4a	L1b1a4a	ancestor	exact	equal	0.899	0.975	medium	high	-	-
+fasta.rsrs	NA20341	L1b1a	L1b1a4a	L1b1a4a	ancestor	exact	equal	0.899	0.988	medium	high	-	-

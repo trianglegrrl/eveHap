@@ -104,6 +104,14 @@ THRESHOLDS: dict[str, tuple[Any, str | Callable[[Any], str]]] = {
     "core.branch_evidence.MIN_BRANCH_SUPPORT": (1, "| {} site |"),
     "core.branch_evidence.TOLERATED_CONFLICTS": (1, "| {} conflict, 3 supports |"),
     "core.branch_evidence.MIN_SUPPORT_WITH_CONFLICT": (3, "| 1 conflict, {} supports |"),
+    "core.complete_input.MIN_COMPLETE_COVERAGE": (
+        0.99,
+        "| {:.0%} of the genome, mean read depth 15x |",
+    ),
+    "core.complete_input.MIN_COMPLETE_READ_DEPTH": (
+        15.0,
+        "| 99% of the genome, mean read depth {:g}x |",
+    ),
     "core.indel_events.TOLERATED_STATES_AGAINST": (1, "| {} base of an indel |"),
     "core.backoff.MIN_SUPPORT_BELOW_UNOBSERVED": (2, lambda v: f"needs {WORDS[v]} of its own"),
     "core.branch_evidence.STABLE_CONFLICT_BRANCHES": (10, "| fewer than {} branches |"),

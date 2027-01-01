@@ -121,18 +121,21 @@ they measure agreement with another call on the same sample:
 | Simulated BAM, 1x | the truth | 68.5% | 31.2% | 0.26% |
 | Simulated BAM, 5x | the truth | 98.9% | 1.1% | 0.04% |
 | Simulated, HVS-I only | the truth | 31.0% | 68.6% | 0.00% |
-| 1000 Genomes FASTA, 2,534 people | Haplogrep 3 | 91.5% | 6.8% | 0.0% |
-| HGDP BAM, 828 people | Haplogrep 3 | 91.9% | 5.1% | 0.2% |
+| 1000 Genomes FASTA, 2,534 people | Haplogrep 3 | 96.7% | 1.5% | 0.0% |
+| HGDP BAM, 828 people | Haplogrep 3 | 95.3% | 1.7% | 0.2% |
 | AADR, 97 ancient people | AADR's listed haplogroup | 59.8% | 22.7% | 4.1% |
 
-The real-data rows were measured at commit `20131fb`, in the release candidate's proof
-(`validation/results/rc1/README.md`). The 1000 Genomes figure is 2,318 of 2,534, 91.5% (95%
-interval 90.3 to 92.5). It was 93.0% (2,357 of 2,534) at commit `b9cabb9`, before eveHap
-counted an insertion or deletion of several bases once (TASKS.md A34): that change moved 43
-calls on this set (`validation/results/a34/moved_calls.tsv`), 41 agreements lost and 2 gained,
-which is the 2,318 measured. This is agreement with another tool, not accuracy: on the matching
-VCF 42 samples moved, and the 30x reads show the deletion in all 42
-(`validation/results/a34/README.md`).
+The real-data rows were measured at commit `331e8ff`. The 1000 Genomes figure is 2,451 of
+2,534, 96.7% (95% interval 96.0 to 97.3). It was 91.5% (2,318 of 2,534) at commit `20131fb`, in
+the release candidate's proof (`validation/results/rc1/README.md`), before a haplogroup's branch
+on complete input was taken as supported when more of its sites are for it than against
+(TASKS.md A42): that change moved 142 calls on this set, each to a descendant of the old call
+(`validation/results/a42/moved_calls.tsv`), 136 agreements gained and 3 lost to calls more
+specific than Haplogrep 3's. Before that it was 93.0% (2,357 of 2,534) at commit `b9cabb9`,
+before eveHap counted an insertion or deletion of several bases once (TASKS.md A34), which
+moved 43 calls (`validation/results/a34/moved_calls.tsv`), 41 agreements lost and 2 gained.
+This is agreement with another tool, not accuracy: on the matching VCF 42 samples moved with
+A34, and the 30x reads show the deletion in all 42 (`validation/results/a34/README.md`).
 
 The rest of each row is no call, or a call more specific than the other. The simulated rows mix
 both bundled trees; the real-data rows use the `rcrs` tree.

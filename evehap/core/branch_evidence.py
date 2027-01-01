@@ -110,6 +110,21 @@ class BranchEvidence:
         strong = self.support - self.weak_support
         return self.conflict <= TOLERATED_CONFLICTS and strong >= MIN_SUPPORT_WITH_CONFLICT
 
+    @property
+    def is_supported_when_complete(self) -> bool:
+        """The test for complete input (``evehap.core.complete_input``, TASKS.md A42): more
+        states observed as expected, weak ones not counted, than against, and at least
+        MIN_BRANCH_SUPPORT. With nothing against it is ``is_supported``; with a state
+        against, it accepts every branch ``is_supported`` does and those with fewer than
+        MIN_SUPPORT_WITH_CONFLICT for, or more than TOLERATED_CONFLICTS against, that
+        still have more for."""
+        strong = self.support - self.weak_support
+        return strong >= MIN_BRANCH_SUPPORT and strong > self.conflict
+
+    def supported(self, complete: bool) -> bool:
+        """``is_supported_when_complete`` for complete input, else ``is_supported``."""
+        return self.is_supported_when_complete if complete else self.is_supported
+
 
 def _by_position(states: set[StateKey]) -> dict[int, str]:
     """Substitution and deletion states by position (insertions have their own slots)."""

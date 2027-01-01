@@ -8,9 +8,15 @@ not ground truth.
 
 The reads were fetched on 2026-12-08 on the GCP VM (`popmix-fast`). eveHap was re-run on
 2026-12-30 from the same slices, all six files at commit
-`20131fb91948e0836c34c640e6d42c20f03b3b5a` (2.0.0rc1), with the reviewed harness, for the
-release proof (`../rc1/README.md`; see `../1kg-phase3/README.md`; commands in `../rerun.sh`).
-No call, quality label or figure differs from the runs before it, in this file's git history:
+`331e8ff15900e5b71e275b78a804892e21595e17` (2.0.0rc2), with the reviewed harness, after the
+count rule on complete input (TASKS.md A42; `../a42/README.md`; see `../1kg-phase3/README.md`
+for how eveHap was run; commands in `../rerun.sh`). No row differs in call, quality label or
+warnings from the run before it at `20131fb91948e0836c34c640e6d42c20f03b3b5a` (2.0.0rc1,
+2026-12-30, the release candidate's proof, `../rc1/README.md`): with default options 90 of
+the 100 individuals show less than 99% of the genome, one more has a mean depth under 15, and
+none of the 9 that are complete input moved.
+No call, quality label or figure of that run differed from the runs before it, in this file's
+git history:
 the two files without the filter at `b9cabb9938a51fa792f591f90daaf69e458c3c20` (2026-12-08),
 and the four `--damage-filter` files at `cf626c1da15fa7040ab11697a175aa2ad2c6d30b`
 (2026-12-09), which leaves a site's damage-type minority bases out of its counts (TASKS.md
