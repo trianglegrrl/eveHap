@@ -20,6 +20,7 @@ LINES = {
     "the rCRS base before the position": ("H", "c299"),
     "another base before the position": ("H", "a152c"),
     "two inserted bases, one lower": ("H40", "5752.1Aa"),
+    "an inserted n": ("H40", "5752.1n"),
     "past the genome": ("H", "16570a"),
     "firm, then lower": ("H", "152C 152c"),
     "lower, then firm": ("H", "152c 152C"),
@@ -74,6 +75,20 @@ def test_one_lower_case_base_of_two_inserted_warns(rows: dict) -> None:
 
 def test_one_lower_case_base_of_two_inserted_keeps_the_anchor_observed(rows: dict) -> None:
     assert rows["two inserted bases, one lower"]["coverage_fraction"] == _covered(0)
+
+
+def test_an_inserted_n_in_lower_case_is_read_as_any_inserted_n(rows: dict) -> None:
+    """`n` is no base in either case: the token is read, as `5752.1N` is, and says nothing
+    of which base was inserted, so nothing is skipped and nothing is warned of."""
+    assert rows["an inserted n"]["warnings"] == []
+
+
+def test_an_inserted_n_in_lower_case_keeps_its_anchor_observed(rows: dict) -> None:
+    assert rows["an inserted n"]["coverage_fraction"] == _covered(0)
+
+
+def test_an_inserted_n_in_lower_case_is_not_the_insertion_of_h40a(rows: dict) -> None:
+    assert rows["an inserted n"]["haplogroup"] == "H40"
 
 
 def test_a_lower_case_base_past_the_genome_is_skipped_as_any_base_there(rows: dict) -> None:

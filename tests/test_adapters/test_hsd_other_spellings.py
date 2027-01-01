@@ -32,6 +32,7 @@ LINES = {
     "a lower-case base inserted with ins": ("H40", "5752insa"),
     "a lower-case base inserted after -": ("H40", "-5752.1a"),
     "two insertions that clash": ("H40", "5752+A -5752.1C"),
+    "the second inserted base alone, after -": ("H40", "-5752.2A"),
 }
 
 
@@ -105,6 +106,16 @@ def test_two_spellings_of_insertions_that_clash_are_refused(ran: Ran) -> None:
     assert ran.rows["two insertions that clash"]["warnings"] == [SKIPPED]
 
 
+def test_the_number_of_an_insertion_written_after_a_dash_is_read(ran: Ran) -> None:
+    """`-5752.2A` with no first inserted base is refused as `5752.2A` is; read as
+    `5752.1A` it would be H40a."""
+    assert ran.rows["the second inserted base alone, after -"]["warnings"] == [SKIPPED]
+
+
+def test_the_second_inserted_base_alone_after_a_dash_is_not_the_insertion(ran: Ran) -> None:
+    assert ran.rows["the second inserted base alone, after -"]["haplogroup"] == "H40"
+
+
 SPELLED = {
     "249-": (None, Deletion(249, 249)),
     "A249-": ("A", Deletion(249, 249)),
@@ -113,6 +124,7 @@ SPELLED = {
     "A249del": ("A", Deletion(249, 249)),
     "A249DEL": ("A", Deletion(249, 249)),
     "-315.1C": (None, Insertion(315, 1, "C")),
+    "-309.2C": (None, Insertion(309, 2, "C")),
     "315+C": (None, Insertion(315, 1, "C")),
     "309+CC": (None, Insertion(309, 1, "CC")),
     "490insT": (None, Insertion(490, 1, "T")),

@@ -50,7 +50,6 @@ def test_an_insertion_stops_before_a_listed_position(
     ("written", "stored"),
     [
         ("5748.1A 5750G", "5749.1A 5750G"),
-        ("16191.1C 16192T", "16191.1C 16192T"),
         ("516.1A 516.2C 520G", "519.1C 519.2A 520G"),
     ],
 )

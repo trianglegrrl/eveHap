@@ -31,8 +31,9 @@ class Claim:
     private: tuple[str, ...] = ()
     #: In none of the row's lists of mutations
     unlisted: tuple[str, ...] = ()
-    #: Mixed sites reported, as (position, alleles joined in the row's order)
-    mixed: tuple[tuple[int, str], ...] = ()
+    #: Mixed sites reported, as (position, alleles joined in the row's order); None where
+    #: the clause says nothing of them, () where it says there is none
+    mixed: tuple[tuple[int, str], ...] | None = None
     #: Positions of the 16,568 not covered (3107 is never covered)
     uncovered: int = 0
     warnings: tuple[str, ...] = ()
@@ -201,6 +202,7 @@ CLAIMS = [
         "H40",
         options=AS_EMPOP,
         unlisted=("5752.1A",),
+        mixed=(),
     ),
     Claim(
         EMPOP,

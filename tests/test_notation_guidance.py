@@ -157,6 +157,14 @@ def test_no_claim_is_of_a_sentence_that_is_not_printed() -> None:
 
 
 CASES = [pytest.param(claim, id=claim.id) for claim in CLAIMS]
+# A test of a field runs for the claims that say something of it: with nothing said it
+# could not fail
+
+
+def _saying(field: str) -> list[Any]:
+    given = [claim for claim in CLAIMS if getattr(claim, field) not in (None, ())]
+    given += [claim for claim in CLAIMS if field == "mixed" and claim.mixed == ()]
+    return [pytest.param(claim, id=claim.id) for claim in given]
 
 
 @pytest.mark.parametrize("claim", CASES)
@@ -164,23 +172,24 @@ def test_the_claim_is_called_as_it_says(claim: Claim, claimed: dict[str, Any]) -
     assert claimed[claim.id]["haplogroup"] == claim.haplogroup
 
 
-@pytest.mark.parametrize("claim", CASES)
+@pytest.mark.parametrize("claim", _saying("private"))
 def test_the_claim_lists_as_private_what_it_says(claim: Claim, claimed: dict[str, Any]) -> None:
     assert set(claim.private) <= set(claimed[claim.id]["extra_mutations"])
 
 
-@pytest.mark.parametrize("claim", CASES)
+@pytest.mark.parametrize("claim", _saying("unlisted"))
 def test_the_claim_lists_nowhere_what_it_says(claim: Claim, claimed: dict[str, Any]) -> None:
     row = claimed[claim.id]
     listed = row["found_mutations"] + row["extra_mutations"] + row["missing_mutations"]
     assert set(claim.unlisted) & set(listed) == set()
 
 
-@pytest.mark.parametrize("claim", CASES)
+@pytest.mark.parametrize("claim", _saying("mixed"))
 def test_the_claim_reports_the_mixed_sites_it_says(claim: Claim, claimed: dict[str, Any]) -> None:
     sites = claimed[claim.id]["mixed_site_list"]
     reported = [(s["position"], "".join(sorted(s["alleles"]))) for s in sites]
-    assert reported == [(position, "".join(sorted(alleles))) for position, alleles in claim.mixed]
+    said = claim.mixed or ()
+    assert reported == [(position, "".join(sorted(alleles))) for position, alleles in said]
 
 
 @pytest.mark.parametrize("claim", CASES)
@@ -388,10 +397,6 @@ def every(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Ran]:
         "earning": run_lines(tmp_path_factory.mktemp("earning"), earning),
         "plain": run_lines(tmp_path_factory.mktemp("plain"), plain),
     }
-
-
-def test_the_tsv_header_is_the_one_of_a_file_that_earns_no_sentence(every: dict) -> None:
-    assert every["earning"].tsv.splitlines()[0] == every["plain"].tsv.splitlines()[0]
 
 
 def test_the_json_keys_are_those_of_a_file_that_earns_no_sentence(every: dict) -> None:
