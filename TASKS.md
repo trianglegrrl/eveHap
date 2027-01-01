@@ -4424,7 +4424,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   | FASTA, 2,534 records | 123.51 | 81.2 | R18, cuts closer together (done; laptop 55.60 s to 42.71 s, one run; on the VM with R19 and R21: 83.02 s, below) | 28 to 30 | 94 to 96 | no |
   | | | | R19, the file parsed once (done: twice where it was three times; laptop 41.66 s to 39.89 s, one run) | 2 to 4 | 90 to 94 | no |
   | | | | R21, the Rust call hands back less (done; laptop 56.42 s to 54.24 s, one run) | 3 to 4 | 86 to 91 | no |
-  | | | | R25, the record's plan with less work, in Python (laptop prototype 39.6 s to 27.9 s) | about 26 by the ratio | about 57 | yes, if the ratio holds |
+  | | | | R25, the record's plan with less work, in Python (done; laptop 40.25 and 39.35 s to 28.76 and 28.26 s; not yet timed on the VM) | about 23 by the two machines' ratio at `20383b1` (83.02 s to 39.9 s) | about 60 | yes, if the ratio holds |
   | | | | R14, the record's plan in Rust (designed, not built: the fallback; measured again after R18 and R19: 33 to 38) | 25 to 28 | 57 to 66 | yes, by 15 to 24 s |
   | | | | R20, a profile that says where it differs | 7 to 9 | 49 to 59 | yes |
   | One sample (HSD, FASTA) | 1.5 to 1.7 at R9 | 1.6 to 1.75 | none; time it again | | | at R9, by 0.1 s |
@@ -4737,7 +4737,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   - **Left for the R16 end verification:** the timing and the peak memory on the VM,
     medians of three; the simulation and its hash; Linux and Python 3.11 to 3.14.
 
-- [ ] **R25** FASTA: the record's plan with less work, in Python _(lead, 2026-12-31, from the review and challenge of R14's design)_  
+- [x] **R25** FASTA: the record's plan with less work, in Python _(lead, 2026-12-31, from the review and challenge of R14's design)_  
   The plan R14 would move to Rust (the strand, the start, the chain, the cuts) is made by
   the `fast` reader in six passes over a record's 16,550 stretches or 16,000 anchors: 19.1 s
   of the laptop's 40.0 s run (`docs/design/rust-core.md`, "R14: the record's plan in Rust").
@@ -4775,7 +4775,98 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   7. `_FAST_CODE` in `evehap/adapters/fasta_engines.py` counts the new code.
   8. The quick verification of R-262 otherwise.
 
-  **Depends on:** R19. R14 is the fallback.
+  **Depends on:** R19. R14 is the fallback.  
+  _Done (`fasta-less`, 2026-12-31):_ the `fast` reader makes the same plan with fewer passes
+  (`docs/design/rust-core.md`, "R25: the same plan with less work, in Python"). No call, no
+  field, no plan and no profile changes, on the sets below. The 2,534 records on a busy
+  laptop, one process, two alternated runs each: 40.25 and 39.35 s before, 28.76 and 28.26 s
+  after.
+  - **What changed.** `fasta_placement.placed` returns the placement and the anchors found;
+    `_strand` does not look at the turned strand where half the windows are anchors as
+    given; `_agreeing_by_start` counts by the difference of indices;
+    `fasta_alignment._placed_anchors` makes the chain's anchors from the placement's;
+    `_cuts_by_ends` finds a run by its two ends. `place`, `cuts`, `align` and
+    `anchor_chain` keep their behaviour for callers that pass no anchors.
+    `stretches_sound` decides for the reference in use.
+  - **The conditions.** (1) The anchors are an argument from `_profile` to
+    `_needs_alignment` and `align`; there is no module state. A cut genome gets none, twice
+    over: `placed` returns none, and `_cut_genome_profile` passes none. (2) `git diff` of
+    the reference reader's functions (`_anchors` in both modules, `_longest_chain`, the
+    reference branch of `_agreeing`, the lookup of `cuts`, now `_cuts_by_lookup`) is empty
+    but for the move of the lookup loop into its own function; `placed` and `_strand` are
+    shared and give the reference reader no shortcut (`sound` is False for it). The
+    reference reader at `0d11927` against the reference reader here, plan and profile, on
+    every set of the table below but the 16,569 starts and the plan-only records: 5,616
+    records, 0 differ. (3) Three
+    tests pin the facts on the bundled rCRS; two made-up references that break one fact
+    each get no anchors handed on. (7) `_FAST_CODE` holds `placed`, `_strand`,
+    `_agreeing_by_start`, `_placed_anchors` and `_cuts_by_ends`; the generated records reach
+    every line.
+  - **Plans and whole profiles, two checkouts** (`0d11927` and this branch; the plan taken
+    from inside a real reading: each placement, and each list of cuts with the texts cut).
+    Old `fast` against new `fast`, and the untouched `reference` against new `fast`, plan
+    and every attribute of the profile or the refusal:
+
+    | Set | Records | Differ, old fast | Differ, reference |
+    |---|---|---|---|
+    | The 2,534 1000 Genomes sequences (all, not a sample) | 2,534 | 0 | 0 |
+    | The golden FASTA | 129 | 0 | 0 |
+    | Generated records, 12 of each of 56 kinds (B22's letters among them; 12 refused) | 672 | 0 | 0 |
+    | The rCRS written from each start, 8280 to 8300 | 21 | 0 | 0 |
+    | The rCRS written from every start | 16,569 | 0 | 0 |
+    | 20 of the 2,534 (every 127th) written from 8285, 8290, 9000, 2 and 16569, and turned | 120 | 0 | 0 |
+    | Records aimed at the rules' edges, as given and forced: halves on each strand (29 to 8,000 bases; a base under, at and over; five joints; either order; turned), genomes written twice and three times, tandem duplications of 9 to 1,200, the middle masked, 50 and 51 bases short or deleted, 99 to 102 substitutions, B22's letters and others strewn in | 1,840 | 0 | 0 |
+    | Random edge records (the reviewer's generator, seed 1) | 300 | 0 | 0 |
+    | The same generator, seeds 2, 3 and 4: the plan only, no piece aligned | 6,000 | 0 | 0 |
+
+    22,185 plans and profiles and 6,000 more plans, each compared twice, 0 differ.
+  - **Planted faults** (32, each run against six test files, 960 tests). Caught, with a
+    test that catches it in `tests/test_adapters/test_fasta_plan.py`:
+
+    | Fault | Caught by |
+    |---|---|
+    | The guard removed: a cut genome's anchors handed on | `test_a_cut_genome_hands_no_anchors_on` only; no reading fails, because `_cut_genome_profile` passes none either |
+    | The bound a quarter | `test_a_record_with_a_third_of_its_anchors_as_given_is_turned`, and 24 more |
+    | The bound one window under half | `test_a_record_one_window_under_half_as_given_may_be_the_turned_strand_s` (the 500-base reference) |
+    | Copies not looked for | `test_a_duplication_of_one_stretch_leaves_neither_copy_in_the_chain`, and 10 more |
+    | Last seen wins | `test_of_two_starts_as_common_the_one_seen_first_wins_when_it_is_the_later_in_value`, and 9 more |
+    | A tie turns the strand | `test_as_many_anchors_on_each_strand_reads_as_given` |
+    | Chain not strict, in the search, in `_chain`, in `_placed_anchors` | `test_a_stretch_twice_a_genome_apart_is_one_anchor_of_the_chain`, `test_anchors_that_stay_at_one_reference_index_do_not_rise`, `test_two_anchors_at_one_reference_index_are_not_taken_as_rising` |
+    | Copies slack 49; two copies, not three | `test_a_copy_is_a_genome_s_copy_within_the_slack` |
+    | Indel slack `<`; starts not brought onto the circle | `test_anchors_whose_starts_are_the_slack_apart_agree`, `test_a_start_is_counted_round_the_circle` and others |
+    | Threshold `>=` | `test_a_record_of_the_reference_s_length_is_aligned_past_a_hundred_differences` |
+    | Any reference taken as sound; either fact not checked | `test_a_reference_that_is_not_sound_gets_no_shortcut`, `test_another_reference_may_not_be_sound` |
+    | The reference's end a base off (three ways), or not looked at | `test_a_stretch_over_the_reference_s_end_is_no_anchor_of_the_chain` and others |
+    | The rotation ignored, or not handed to the alignment | `test_the_chain_against_a_rotated_reference_is_the_reference_reader_s`; readings across the origin |
+    | A run by one end only; 59 a side; the spacing a base off either way; the end's spacing `<=`; the last place a base off | `test_a_run_found_by_its_ends_is_the_run_found_anchor_by_anchor`, `test_a_cut_needs_sixty_anchors_on_each_side` and others |
+
+    **Two are not caught, and are equivalent.** The bound strict (`>` for `>=`): at exactly
+    half the turned strand is looked at and can at best tie, which reads as given. The
+    `MIN_ANCHORS` condition dropped from the bound: a record with fewer than 10 anchors
+    that are half its windows has at most 18 windows, so 37 bases, fewer than
+    `MIN_CHECKED_BASES` (50), and is read as given without being judged. The condition is
+    kept: it stops holding if those constants change.
+  - **Found on the way.** The first three survivors were real gaps in the tests, not in
+    the code, and have tests now (two anchors at one reference index next to each other;
+    the bound's exact place). One expectation I wrote by hand was wrong (a start 50 before
+    the common one agrees, as one 50 after does) and was corrected before the change was
+    judged by it. The prototype's fault cannot be planted in a reading here: there is no
+    cache to go stale.
+  - **Quick proof (R-262), laptop.** The command, base `0d11927` against this branch, TSV
+    and JSON, every field but provenance: the 2,534 on rcrs, and the golden FASTA on rcrs,
+    rsrs and rcrs17: 2,921 calls, 0 differ; the four TSVs byte for byte. Fast tier once:
+    7,621 passed, 16 skipped. Eight FASTA test files with `EVEHAP_FASTA=reference`: 439
+    passed, 2 skipped. `ruff`, `black`: clean; `mypy`: the 4 errors every base has. The 210
+    broken-file runs of R19 were not run again: no refusal, message or file reading is
+    touched.
+  - **Peak memory, not explained.** Four runs each of the 2,534: 216, 216, 229 and 219 MB
+    before; 268, 238, 215 and 263 MB after. R19 saw 257 MB once on what is the base here.
+    The anchors kept for a record are about 2 MB. To be settled on the VM.
+  - **Left for the R16 end verification:** the simulation (80,000 samples) and its hash; the
+    whole suite with the slow tests (the new file's slow test, 171 starts, was run here:
+    passed); the validation sets; the timing and peak memory on the VM; fragments and
+    other references than the rCRS were not timed; a review of this change in a fresh
+    context.
 
 - [ ] **R20** A complete sequence's profile says where it differs _(lead, from R16's profile and R15's "Left", 2026-12-31)_  
   `classify` reads all 16,569 observations of a complete sequence to find the 40 that

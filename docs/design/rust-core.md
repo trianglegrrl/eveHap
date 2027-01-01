@@ -986,6 +986,48 @@ the proof. The basis is R12 (107 minutes for 971 lines of Rust and a new boundar
 this session's three tasks (B22, R18 and R19: 41, 22 and 19 minutes each with their
 proofs); the plan's rules are already written once, in the throwaway.
 
+### R25: the same plan with less work, in Python
+
+Built 2026-12-31 on `fasta-less` in place of R14, after R14's review. Not reviewed. The
+reference reader is untouched; only the `fast` reader changes, and only in how much it does
+to reach the same plan.
+
+**Three facts about the rCRS**, each a test in `tests/test_adapters/test_fasta_plan.py`:
+all 16,569 of its 20-base stretches occur once on the circle; none is the reverse
+complement of one; and turning a character and raising its case give the same result in
+either order, for every character. `fasta_placement.stretches_sound` checks the first two
+for the reference in use, once a process; where they do not hold (another reference), the
+reader runs as before R25.
+
+| | Before | With R25 | Why it is the same |
+|---|---|---|---|
+| The turned strand | every record is turned and its 16,550 stretches looked up again | not where at least half of the record's windows are anchors as given (and at least `MIN_ANCHORS`) | a window and the same window turned are a stretch and its reverse complement, so not both anchors: the two strands' anchors sum to no more than the windows, the turned strand has no more than half, and as many reads as given |
+| The chain's anchors (`_lone_anchors`) | the record's stretches cut out and looked up a third time, against the reference as started for it | the placement's anchors, shifted by the reference's start, less those that run over its end (`_placed_anchors`) | every stretch of the circle occurs once, so the text started anywhere holds each stretch that does not run over its end, once |
+| A run of 121 anchors (`cuts`) | a set of the chain's 16,000 tuples, and 121 lookups at each candidate | the anchors 60 places before and after are 60 bases away in both (`_cuts_by_ends`), and the candidates too near the last cut are stepped over | a chain rises by at least one in the record and in the reference from each anchor to the next |
+| The agreeing anchors (`_agreeing`) | a start worked out, modulo the genome, for each anchor | the anchors counted by the difference of their indices, and the handful of different differences brought onto the circle (`_agreeing_by_start`) | the same count, in the same order of first sight |
+
+**What is passed, and what is not kept.** `fasta_placement.placed` returns the placement
+and the anchors it found; `FASTAAdapter._profile` hands them to `_needs_alignment` and,
+with the reference's start, to `align`, `cuts` and `anchor_chain` as an argument. Nothing
+is remembered between records and nothing is keyed on an object's identity. A genome that
+was cut gets no anchors: they were found before the cut, and a genome cut at its first
+base is the same text against a reference that starts elsewhere (the prototype's fault at
+starts 8285 to 8295). `placed` returns none for it, and `_cut_genome_profile` passes none
+on. `cuts`, `align` and `anchor_chain` called without anchors, as tests call them on
+windows, scan as before.
+
+**Where the half bound is exact.** On the rCRS no record sits at the bound with one more
+anchor turned. The longest stretch of the rCRS whose reverse complement is also in it is 16
+bases (a palindrome at 7329), and a window that is an anchor as given shares 19 bases with
+the next; so between an anchor as given and an anchor turned at least three windows are
+anchors on neither strand, and the two strands' anchors sum to at most the windows less
+three. The bound could be three lower and is not: half is what the proof gives for any
+sound reference. The test for its exact place uses a 500-base reference made for it, which
+holds 19 of its own bases turned, one short of unsound: every window of a record can then
+be an anchor on one strand or the other.
+
+**The planted faults** are in `TASKS.md` R25, with the test that catches each.
+
 ### What reading costs today
 
 The 2,534 phase 3 records in one file (sha256 `6df01302...`, not in the repository), rcrs,
