@@ -1957,6 +1957,20 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   (Recommended)".
   _Decided (owner, 2027-01-01, R-292):_ "yes to --notation and HSD row batches": B23 gains
   `--notation phylotree|empop` for HSD input, in 2.0.0 (step 10 of the plan).
+  _Decided (owner, 2027-01-01, R-306):_ "Warn only in 2.0.0", to the lead's question on gap
+  7, whose option she chose was: no re-alignment, but eveHap warns when an HSD line has a
+  deletion or insertion in a repeat region that the tree writes elsewhere; re-alignment
+  itself goes to a point release. So step 7 of the plan is B25, and 2.0.0 gets the warning
+  `HSD_UNALIGNED_INDEL`.
+  _Progress (hsd-unaligned-warning, 2027-01-01):_ the warning is built
+  (`evehap/core/unaligned.py`, `evehap/adapters/hsd_unaligned.py`; the rule and what it
+  leaves in silence are in `docs/design/hsd-notation.md`, "An indel the tree writes
+  another way"). From the CLI on the 1000 Genomes HSD file (2,534 rows), base 0d6a84a
+  against the branch on `rcrs`, `rsrs`, `rcrs17` and mitoLeaf: 1 row gains the code on
+  each tree (HG01842, `513d 514d` for `513A 523d 524d`) and no other field of any row
+  differs; one worker and four give the same bytes; `EVEHAP_SCORER=python` the same rows.
+  Four of the five gap 7 rows warn; H5'36 with `456.1T` does not, since the tree writes
+  `456T 456.1T` itself and both spellings give the same row.
   - **Reference:** `evehap/skill/empop-notation.md`, linked from `SKILL.md`: every rule with
     an example and its source, then what eveHap reads and writes and what Haplogrep 3 reads.
     Sources read: Parson et al. 2014 (ISFG, doi:10.1016/j.fsigen.2014.07.010, section 3.2,
@@ -2380,8 +2394,10 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
        without. **Moves calls and lowers scores** (see the correction under the audit); A39
        already asks for the golden set, the simulation and the owner's rule.
     7. **An HSD line written another way is re-aligned** in those regions, with the code of
-       gap 6. Stays in B23, after A39. **Moves calls** on HSD files not written
+       gap 6. **Moves calls** on HSD files not written
        phylogenetically; list them on the HSD fixtures and the golden set.
+       _Moved (owner, 2027-01-01, R-306):_ to B25, a point release. 2.0.0 warns instead
+       (`HSD_UNALIGNED_INDEL`, below).
     8. Say in `docs/inputs.md` and `classify.md` which notation HSD input follows, and link
        the page of step 11 (B21 asks for the first). Say there, in the skill and in the
        guidance that the output is not an EMPOP profile and how to get one (R-287; the
@@ -2519,7 +2535,9 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   (a FASTA record is not read as the published alignment; merged into A39) and 6 of gap 7
   (an HSD line that writes an indel at another place of a repeat than the tree does is not
   re-aligned: `513d 514d` on M30a, `310.1T` on J2a1a1a, `151d 152.1C` on M37+152+151,
-  `456.1T` on H5'36; plan step 7 of this task, after A39, with gap 6's code). So A39 alone
+  `456.1T` on H5'36; plan step 7 of this task, moved to B25, a point release, by R-306:
+  their xfail reason names B25, 2.0.0 warns of such a line, and the warning makes two
+  more of gap 7 red until then, 107 in all). So A39 alone
   does not turn all 105 green. Checked on the laptop at the head against 21e6e63, row by
   row on every field but provenance: 1000 Genomes as HSD, 2,534 rows, 0 differ on each of
   `rcrs`, `rsrs`, `rcrs17` and a mitoLeaf tree; the same without `3107`, 0 of 2,534; the
@@ -2559,6 +2577,24 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   alignment, an export would print the wrong spelling in the length-variant regions.
   Expected values from EMPOP's example file and the SWGDAM examples; prove by a round trip
   through B23's HSD reading under `--notation empop`.
+
+- [ ] **B25** An HSD line written another way than the tree is re-aligned _(owner, 2027-01-01, R-306: "Warn only in 2.0.0"; B23's gap 7)_  
+  Not worked. A point release. An HSD line whose insertion or deletion is the same bases as
+  another spelling the tree has is read as written in 2.0.0, with `HSD_UNALIGNED_INDEL`
+  (B23). Re-align it: read `513d 514d` as M30a's `513A 523d 524d`, `310.1T` as `311T
+  315.1C`, `151d 152.1C` as `151T 152C`, `16183d 16189C 16193.1C` as `16183C 16189C`. With
+  the alignment fix for FASTA (A38, A39, B23's gap 6), so that one code places a length
+  variant for both readers. **Moves calls.** To settle in its design: which spelling is
+  taken when the tree's gives up a mutation the line has (`309.1CT 310C` for `309.1C
+  315.1C`, which loses `310C`) or when two of the tree's spellings have as few differences;
+  the lines the warning leaves in silence because no node carries the published spelling
+  (`16183d 16189C`, `56.1A`, `310.1T 315.1C`); and how an insertion is named in
+  `extra_mutations` where the tree writes `456T 456.1T` (R8b2) and Huber 2018 `455.1T 456T`.
+  The acceptance list is the gap 7 rows of `tests/empop_notation_forms.py`: eight strict
+  xfails that name this task, the six B23 counts and two the warning adds (M37+152+151
+  and H1+16189 carry `HSD_UNALIGNED_INDEL` until they are re-aligned, so 107 stay red); the warning's tests (`tests/test_hsd_unaligned.py`) then assert no
+  code on those lines. On the 1000 Genomes HSD file one row of 2,534 is such a line
+  (HG01842, `513d 514d`, F1a1a either way).
 
 ## C. Validation
 

@@ -646,8 +646,11 @@ not warned of. Three things are known of a tree, and are made once a run:
 
 A line is looked at only if it has an **unknown indel**: a deleted position at which no
 node and no hotspot has a deletion, or bases inserted after a position at which no node
-and no hotspot has those bases inserted. A line written the tree's way has none, so it is
-never looked at further, and most lines cost two set lookups for each indel.
+and no hotspot has those bases inserted. A poly the tree writes without a definite state
+counts as the tree's: `965.XC` (the rsrs tree's, for the default tree's `960.1C`) is any
+number of C inserted after 965, and a bare position is any state there. A line written the
+tree's way has none, so it is never looked at further, and most lines cost a set lookup
+for each indel.
 
 For each run of unknown indels, the **window** is 12 positions either side (the tree's
 spelling of the AC repeat, `513A` with `523d 524d`, is 11 from `513d`; measured below).
@@ -669,10 +672,16 @@ The warning is given when all of these hold:
   warning, since neither is "the tree's";
 - Y keeps every token of X that is a state of the tree. So nothing the line gives the
   tree is given up by Y, and reading X can only have missed states, never gained them;
-- Y, written alone on an HSD line, is read back as Y by the reader and
-  `read_in_tree_notation`. A spelling the reader itself stores another way (the hotspot
-  `524d` written alone is stored as `525d`) would make the sentence name a token the line
-  does not hold.
+- Y is a spelling a tree would write: it holds a deletion of the hotspot list whole or
+  not at all (`523d` with `524d`; the reader stores `524d` written alone as `525d`, and
+  half a hotspot would make the sentence name `524d` to the line that wrote it), and no
+  deleted position and inserted bases of it make one shorter indel together (`523d
+  524.1AC` is the bases of `522.1C`, and nobody writes it so).
+
+A node's states are kept at their 3'-most place in the rCRS, as the reader's are, so a
+spelling of the tree is one the reader keeps: written on the line, it is read as itself.
+(A check that read Y back through the reader was built and taken out: on the three bundled
+trees and 17,000 lines with a planted indel it never decided.)
 
 Then X less Y is what the sentence calls read, and Y less X what the tree writes. Y less X
 is never empty: X holds an unknown indel and Y holds none.
@@ -701,6 +710,10 @@ line is another sequence, with three T, and is judged as that sequence.
 - `16183d 16189C` for Huber's `16183C 16189C 16193d`, `56.1A` for `57A 60.1T`, `310.1T
   315.1C` for `311T 315.1C 315.2C`: no node of the bundled tree carries `16193d` with
   `16189C`, `57A`, or two C after 315, so the tree has no spelling to name. No warning.
+- `310.1T` on a line that has none of J2a1a1a's other states in the window: the node's
+  local motif is taken whole or not at all, and a spelling made of pieces of several
+  nodes is not one the tree writes. (The first prototype allowed any of the tree's states
+  and named `309d 310C 311T` for `315d` on 22 rows of the 1000 Genomes file.)
 - A private indel that no tree spelling equals: nothing to say.
 
 Silence where a warning might have been given is the safe side; B25 re-aligns these.
@@ -737,10 +750,10 @@ gives no advice.
 - `evehap/core/unaligned.py`: the tree's states, local motifs and hotspots (made once a
   classifier, as the clusters are), and the search in a window. No adapter is imported.
 - `evehap/adapters/hsd_unaligned.py`: which rows are looked at (the row's deletions and
-  insertions against the tree's states), the check that the reader reads Y back as Y, the
-  sentence. Called by `inputs._classified` for an HSD profile after the call, so the CLI,
-  `evehap.classify` and every worker give the code; a worker's sentence is replayed by the
-  parent in row order, as its other lines are.
+  insertions against the tree's states) and the sentence. Called by `inputs._classified`
+  for an HSD profile after the call, so the CLI, `evehap.classify` and every worker give
+  the code; a worker's sentence is replayed by the parent in row order, as its other
+  lines are.
 - The call is made before and without it: no row's haplogroup, score or list can move.
 - The answer for a window is kept by its tokens, so rows that write the same indel the
   same way are searched once.
@@ -756,3 +769,23 @@ sentence; `rsrs`, `rcrs17` and mitoLeaf; one and two workers give the same bytes
 header and JSON keys are unchanged. The gap 7 rows stay strict xfails for the call, now
 naming B25, and their `warnings` expectation (none but a hotspot's, once re-aligned)
 joins them.
+
+### Measured (hsd-unaligned-warning, 2027-01-01)
+
+- The 1000 Genomes HSD file, 2,534 rows, base 0d6a84a against the branch, by the CLI on
+  `rcrs`, `rsrs`, `rcrs17` and mitoLeaf: 1 row gains the code on each tree (HG01842, `513d
+  514d`), and no other field of any row differs. 52 rows have an unknown indel and are
+  looked at; 51 have no spelling of the tree's to name.
+- Every motif of the tree written the tree's way (`tests.truth`): `rcrs` 6,380 lines, 0
+  warned; `rsrs` 5,435, 0. The `rcrs` motifs read on `rcrs17`: 1, L0d2b1b*, whose
+  `16262d` that tree writes `16257d`, which is the case the warning is for.
+- A random indel of one or two bases planted in a random motif, about 11,400 lines a
+  tree: 11 warned on `rcrs`, 6 on `rsrs`, 12 on `rcrs17`. Each is the same bases as the
+  spelling named, by applying both to the rCRS with code that shares nothing with the
+  rule (`16187.1T` for `16188T 16193.1C`, `73d` beside `72G` for `71d 73G`, `247d` beside
+  `250C` for `247A 249d`).
+- Cost on that file: the tree's index is made in 0.03 s, once; the rows are looked at in
+  0.02 s together. Reading the rows alone is 1.09 s against 1.07 s (the deleted positions
+  are noted for each row), and the whole run is within its own spread: seven runs each,
+  taken in turn on a laptop in use, have a median CPU time of 9.91 s at the base and
+  9.90 s on the branch.

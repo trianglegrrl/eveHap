@@ -62,6 +62,23 @@ The option applies to every line of every HSD file in the run, and is recorded i
 position (`152C 152T`) are both kept under every reading, with `HSD_TWO_BASES`.
 [notation.md](notation.md) has the table of every token and the sources.
 
+### HSD lines are read as written
+
+One sequence can be written several ways in a repeat: a lost AC unit as `513d 514d` or, as the
+tree writes M30a's, as `513A 523d 524d`. eveHap reads an HSD line as written, as Haplogrep 3
+does. It moves an insertion or deletion to the 3' end of its repeat in the rCRS, and reads the
+tree's own spelling where the tree's mutations lie within a few bases of each other (`247d` as
+`247A 249d`). It does not re-align the line any further. So a line that writes an insertion or
+deletion another way than the tree does can miss that mutation and get a shallower call.
+
+When eveHap finds that a line's insertion or deletion is the same bases as a spelling the tree
+has, the row carries `HSD_UNALIGNED_INDEL`, and stderr names what was read and what the tree
+writes. The call is the one made from the line as written. No warning does not mean that the
+line is written as the tree writes it: eveHap warns only when the tree has exactly one such
+spelling. [notation.md](notation.md#unaligned-indels) says how that is decided, and
+[notation.md](notation.md#where-an-indel-is-written-3-and-phylogenetic-alignment) how the
+repeat regions are written.
+
 ## VCF coverage: gVCF and callable regions
 
 A plain VCF lists variants and never says which positions were sequenced. Two inputs say which

@@ -13,6 +13,8 @@ SKIPPED_POLYS_KEY = "hsd_skipped_polys"
 SKIPPED_REASONS_KEY = "hsd_skipped_reasons"
 #: Profile metadata key: the tokens of each position written with two different states
 TWO_TOKENS_KEY = "hsd_two_tokens"
+#: Profile metadata key: the positions the line deletes, as read, if it deletes any
+DELETED_KEY = "hsd_deleted"
 #: How many skipped polymorphisms, or positions written twice, a note names before
 #: "and N more"
 SKIPPED_SHOWN = 5
@@ -25,6 +27,21 @@ def tokens_of(found: AlleleObservation) -> str:
     same whatever the order they were written in: ``152C 152T``."""
     states = (found.major_allele, *found.other_states)
     return " ".join(f"{found.position}{'d' if s == DELETED else s}" for s in states)
+
+
+def record_deleted(metadata: dict, variants: dict[int, AlleleObservation]) -> None:
+    """The positions ``variants`` deletes and nothing else is written at, in ``metadata``:
+    what is looked at for an indel the tree writes another way
+    (``evehap.adapters.hsd_unaligned``), without reading the whole profile again."""
+    deleted = tuple(
+        position
+        for position, found in variants.items()
+        # asked of the alleles first: most positions delete nothing, and their major
+        # allele is not worked out here for them
+        if DELETED in found.alleles and found.major_allele == DELETED and not found.other_states
+    )
+    if deleted:
+        metadata[DELETED_KEY] = deleted
 
 
 def _shown(items: tuple[str, ...]) -> str:

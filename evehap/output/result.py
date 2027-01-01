@@ -83,6 +83,11 @@ QC_WARNINGS = {
         "called haplogroup expects counts for it; any other is listed as private, unless it "
         "is the rCRS base or an excluded hotspot"
     ),
+    "HSD_UNALIGNED_INDEL": (
+        "An insertion or deletion of the HSD line is written another way than the tree "
+        "writes the same bases; the line is not re-aligned, so a mutation of the tree may "
+        "go unmatched and the call be shallower"
+    ),
     "HSD_SKIPPED_POLYS": (
         "HSD polymorphisms that could not be read, or lie outside 1-16569, were skipped"
     ),

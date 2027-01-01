@@ -24,6 +24,7 @@ from evehap.adapters.hsd_notes import (
     SKIPPED_POLYS_KEY,
     SKIPPED_REASONS_KEY,
     TWO_TOKENS_KEY,
+    record_deleted,
     tokens_of,
     with_notes,
 )
@@ -637,6 +638,7 @@ class HSDAdapter(InputAdapter):
             profile.mark_unobserved(position)
         _keep_placements(profile, unclear)
         _record_two_tokens(profile, variant_positions, contradicted)
+        record_deleted(profile.metadata, variant_positions)
         _record_skipped(profile, skipped, refused, convention.written)
         return profile
 

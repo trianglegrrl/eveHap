@@ -5,7 +5,10 @@ guidance in the output").
 The values are the tree's (``motif``: a node's own motif is called that node, and H+152 is
 H with 152C, H40a is H40 with 5752.1A, H2a5b1 is H2a5b with 249d, H1am is H1 with 4763A),
 the rCRS's bases, Haplogrep 3's hotspot list, and the notation's own rules (ISFG 2014,
-recommendation 8; TASKS.md B23's decisions). None is taken from a run of eveHap.
+recommendation 8; TASKS.md B23's decisions). M30a is M30 with 513A, and Bandelt and Parson
+2008 (p. 16, Table 1) write M30a's AC repeat `513A 523d 524d`, the same bases as `513d
+514d`; ISFG 3.2 rule 2 writes `16183C 16189C` for `16183d 16189C 16193.1C`. None is taken
+from a run of eveHap.
 """
 
 from __future__ import annotations
@@ -46,6 +49,7 @@ class Claim:
 
 
 TWO_BASES = "HSD_TWO_BASES"
+UNALIGNED = "HSD_UNALIGNED_INDEL"
 LOWER_CASE = "HSD_LOWER_CASE"
 CAPITAL_D = "HSD_CAPITAL_D"
 #: The sentence of ``--notation empop``, which is of the option and has no code
@@ -291,5 +295,54 @@ CLAIMS = [
         "H",
         unlisted=("3107A", "3107d"),
         warnings=(TWO_BASES,),
+    ),
+    Claim(
+        UNALIGNED,
+        "READ is read",
+        "M30a",
+        "513d 514d",
+        "M30",
+        without="513A",
+        private=("513d", "514d"),
+        warnings=(UNALIGNED,),
+    ),
+    Claim(
+        UNALIGNED,
+        "nothing matches the tree's STATES and the call may be shallower",
+        "M30a",
+        "513d 514d",
+        "M30",
+        without="513A",
+        unlisted=("513A",),
+        warnings=(UNALIGNED,),
+    ),
+    Claim(
+        UNALIGNED,
+        "where the tree writes the same bases as TREE: written so, the line is M30a",
+        "M30a",
+        "523d 524d",
+        "M30a",
+        # a hotspot's positions are left out: not counted as covered
+        uncovered=2,
+        warnings=(HOTSPOT,),
+    ),
+    Claim(
+        UNALIGNED,
+        "eveHap does not re-align an HSD line: the tokens stay what the line writes",
+        "H1+16189",
+        "16183d 16193.1C",
+        "H1+16189",
+        private=("16183d",),
+        warnings=(HOTSPOT, UNALIGNED),
+    ),
+    Claim(
+        UNALIGNED,
+        "the row does not leave out TREE as a hotspot: written so, 16183C is left out",
+        "H1+16189",
+        "16183C",
+        "H1+16189",
+        unlisted=("16183C", "16183d"),
+        uncovered=1,
+        warnings=(HOTSPOT,),
     ),
 ]

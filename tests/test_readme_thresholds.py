@@ -62,6 +62,8 @@ THRESHOLDS: dict[str, tuple[Any, str | Callable[[Any], str]]] = {
     "adapters.region_alleles.EXTEND_GAP_SCORE": (-0.5, "extension {} |"),
     "adapters.region_alleles.MAX_GAPLESS_MISMATCHES": (3, "| {} mismatches |"),
     "core.tree_spellings.CLUSTER_REACH": (3, "| {} bases from an indel |"),
+    "core.unaligned.REACH": (12, "| {} bases either side, 64 spellings |"),
+    "core.unaligned.MOST_SPELLINGS": (64, "| 12 bases either side, {} spellings |"),
     "adapters.vcf_callers.AF_SUM_TOLERANCE": (0.01, lambda v: f"| {1 + v:.2f} |"),
     "core.damage.DEFAULT_END_POSITIONS": (3, "| {} bases |"),
     "adapters.fasta_columns.FRAGMENT_END_MARGIN": (40, "| {} bases, 8 matching |"),

@@ -13,7 +13,9 @@ from typing import Any, NamedTuple
 from evehap.adapters.bam import BAMAdapter
 from evehap.adapters.base import SampleProfile
 from evehap.adapters.fasta import FASTAAdapter
-from evehap.adapters.hsd import HSDAdapter
+from evehap.adapters.hsd import HSD_FORMAT, HSDAdapter
+from evehap.adapters.hsd_guidance import UNALIGNED
+from evehap.adapters.hsd_unaligned import unaligned_notes
 from evehap.adapters.microarray import MicroarrayAdapter
 from evehap.adapters.samples import describe_error
 from evehap.adapters.vcf import VCFAdapter
@@ -440,11 +442,28 @@ def _classified(
 ) -> HaplogroupResult:
     """The classified row of one sample's profile, with its progress lines."""
     result = classifier.classify(profile)
+    if profile.source_format == HSD_FORMAT:
+        result = _warned_of_unaligned(input_file, profile, classifier, result)
     if dmg_filter is not None:
         result = warn_on_library_mismatch(input_file, dmg_filter.library, result, quiet)
     if not quiet:
         _echo_result(result)
     return result
+
+
+def _warned_of_unaligned(
+    input_file: str, profile: AlleleProfile, classifier: Classifier, result: HaplogroupResult
+) -> HaplogroupResult:
+    """``result``, or, when the HSD line writes an insertion or deletion another way than
+    the tree writes the same bases, a copy with HSD_UNALIGNED_INDEL and a line on stderr
+    for each such place (under -q too, as the line's other notes). The line is not
+    re-aligned and the call is the one already made (TASKS.md B23, R-306)."""
+    notes = unaligned_notes(input_file, profile, classifier)
+    if not notes:
+        return result
+    for note in notes:
+        say(f"  Warning: {as_typed_line(note)}")
+    return replace(result, warnings=[*result.warnings, UNALIGNED])
 
 
 def _echo_result(result: HaplogroupResult) -> None:

@@ -62,6 +62,16 @@ def _parse(poly: str) -> tuple[int, str, str]:
     return int(position), _SITE, DELETED if deleted else base
 
 
+def parsed_hotspots(hotspots: Iterable[str]) -> tuple[tuple[int, bool, str], ...]:
+    """Each hotspot poly as (position, whether it is an insertion, its base, DELETED or
+    the bases inserted after the position, at their 3'-most anchor).
+
+    Raises:
+        ValueError: If a hotspot poly cannot be read
+    """
+    return tuple((pos, kind == _INSERTION, bases) for pos, kind, bases in map(_parse, hotspots))
+
+
 def hotspot_positions(hotspots: Iterable[str]) -> frozenset[int]:
     """Positions of the hotspot polys that change a site (a base or a deletion), not
     insertions: where a mixed site's minor allele says nothing of a lineage (TASKS.md H3).

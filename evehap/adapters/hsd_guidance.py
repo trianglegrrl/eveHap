@@ -14,6 +14,11 @@ TWO_BASES = "HSD_TWO_BASES"
 LOWER_CASE = "HSD_LOWER_CASE"
 #: The warning code of a line that writes a deletion with a capital D
 CAPITAL_D = "HSD_CAPITAL_D"
+#: The warning code of a line whose insertion or deletion the tree writes another way
+UNALIGNED = "HSD_UNALIGNED_INDEL"
+#: What follows from it, by whether a state of a node is among what the tree writes
+UNMATCHED = "nothing matches the tree's {states} and the call may be shallower"
+NOT_LEFT_OUT = "the row does not leave out {tree} as a hotspot"
 #: The values of ``--notation``: PhyloTree's and Haplogrep's reading of an HSD line, and
 #: ISFG's and EMPOP's (TASKS.md B23, R-292)
 PHYLOTREE = "phylotree"
@@ -70,6 +75,11 @@ GUIDANCE = {
         "two different tokens at 3107 ({tokens}): neither is read. 3107 is the rCRS's "
         "placeholder, where no sequence has a base, so nothing written there is scored or "
         "listed.",
+    ),
+    UNALIGNED: Guidance(
+        "unaligned-indels",
+        "{read} is read where the tree writes the same bases as {tree}. eveHap does not "
+        "re-align an HSD line to the tree's spelling, so {effect}.",
     ),
     # of the option, not of a token: said for every HSD file read with --notation empop
     EMPOP: Guidance(

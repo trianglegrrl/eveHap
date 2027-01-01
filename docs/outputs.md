@@ -302,6 +302,11 @@ For `HSD_TWO_BASES`, a warning on stderr names the tokens of each sample (those 
 five positions, then how many more positions), says what was done with them and links the
 section of [notation.md](notation.md#two-tokens) that explains it.
 
+For `HSD_UNALIGNED_INDEL`, a warning on stderr names, for each such place of a sample, the
+tokens that were read and the tokens the tree writes for the same bases, says that the line
+was not re-aligned, and links [notation.md](notation.md#unaligned-indels). The row's call is
+the one made from the line as written.
+
 For `HSD_LOWER_CASE`, a warning on stderr says once for the file how a lower-case base was
 read, and links [notation.md](notation.md#lower-case). For `HSD_CAPITAL_D` it says once for
 the file that `D` was read as a deletion, and links [notation.md](notation.md#d-and-d). Neither
@@ -335,6 +340,7 @@ file how it was read and that the output is not an EMPOP profile, and links
 | `HSD_LOWER_CASE` | A lower-case base in the HSD line was read by eveHap's default: unclear and not scored unless it is a transversion; --notation phylotree or empop reads one way. |
 | `HSD_CAPITAL_D` | A capital D in the HSD line was read as a deletion; ISFG and EMPOP mean A, G or T by it; --notation phylotree or empop reads one way. |
 | `HSD_TWO_BASES` | Two different tokens at one position of the HSD line were both kept: a state the called haplogroup expects counts for it; any other is listed as private, unless it is the rCRS base or an excluded hotspot. |
+| `HSD_UNALIGNED_INDEL` | An insertion or deletion of the HSD line is written another way than the tree writes the same bases; the line is not re-aligned, so a mutation of the tree may go unmatched and the call be shallower. |
 | `HSD_SKIPPED_POLYS` | HSD polymorphisms that could not be read, or lie outside 1-16569, were skipped. |
 | `TOO_FEW_SITES` | Too few informative tree positions observed - no haplogroup called. |
 | `UNWEIGHTED_LOW_DEPTH` | Reads with a mean depth below 5x on a mitoLeaf tree: scored with every mutation weighing the same, not with the weights derived from the tree; `weights_sha256` is empty on this row. A row no score decided (`TOO_FEW_SITES`, no data) does not carry it. |

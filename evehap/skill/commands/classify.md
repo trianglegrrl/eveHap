@@ -183,6 +183,7 @@ evehap classify *.bam --output-format json -o results.json
 | `HSD_LOWER_CASE` | A lower-case base in the HSD line was read by eveHap's default: unclear and not scored unless it is a transversion; --notation phylotree or empop reads one way. |
 | `HSD_CAPITAL_D` | A capital D in the HSD line was read as a deletion; ISFG and EMPOP mean A, G or T by it; --notation phylotree or empop reads one way. |
 | `HSD_TWO_BASES` | Two different tokens at one position of the HSD line were both kept: a state the called haplogroup expects counts for it; any other is listed as private, unless it is the rCRS base or an excluded hotspot. |
+| `HSD_UNALIGNED_INDEL` | An insertion or deletion of the HSD line is written another way than the tree writes the same bases; the line is not re-aligned, so a mutation of the tree may go unmatched and the call be shallower. |
 | `HSD_SKIPPED_POLYS` | HSD polymorphisms that could not be read, or lie outside 1-16569, were skipped. |
 | `POOLED_SAMPLES` | The BAM/CRAM read groups name several samples: their reads were classified together as one, named after the file. |
 | `SAMPLE_NAME_IS_FILE_NAME` | The BAM/CRAM read groups' sample name (SM) is a file name: it ends, in any case, in .fastq or .fq (alone or with .gz, .bz2 or .zst), .bam, .sam or .cram. sample_id is that name, as the file gives it; to report the sample, set SM in the read groups (samtools addreplacerg) and classify again, or rename sample_id in the output. |

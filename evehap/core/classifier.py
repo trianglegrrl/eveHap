@@ -63,6 +63,7 @@ from evehap.core.root_damage import DAMAGE_SUSPECTED, damage_suspected
 from evehap.core.roots import rcrs_sequence
 from evehap.core.scorer import KulczynskiScorer
 from evehap.core.tree_spellings import Cluster, read_in_tree_notation, tree_clusters
+from evehap.core.unaligned import TreeSpellings
 from evehap.core.weights import load_mutation_weights
 from evehap.output.result import NO_CALL, HaplogroupResult
 
@@ -150,6 +151,7 @@ class Classifier:
         self._rooting: Rooting | None = None
         # Where the tree's indels cluster, and its spellings there; on first use
         self._clusters: tuple[Cluster, ...] | None = None
+        self._spellings: TreeSpellings | None = None
         # Each node's states at bases and deletions, for placing a deletion beside an
         # ambiguity code; on first use
         self._node_alleles: dict[str, NodeAlleles] | None = None
@@ -280,6 +282,19 @@ class Classifier:
                 sequence_states=[self._scorer.sequence_states(node) for node in nodes],
             )
         return read_in_tree_notation(profile, self._clusters, rcrs_sequence())
+
+    def spellings(self) -> TreeSpellings:
+        """What the tree writes, for finding a sample's indel it writes another way
+        (``evehap.core.unaligned``, TASKS.md B23); made once, when first asked for."""
+        if self._spellings is None:
+            nodes = list(self.phylotree.nodes.values())
+            self._spellings = TreeSpellings(
+                [self._scorer.expected_states(node) for node in nodes],
+                [self._scorer.sequence_states(node) for node in nodes],
+                self.phylotree.hotspot_polys,
+                [poly for node in nodes for poly in node.defining_mutations if not poly.is_scored],
+            )
+        return self._spellings
 
     def _place_deletions(
         self, profile: AlleleProfile, scorer: KulczynskiScorer | None

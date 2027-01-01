@@ -31,7 +31,9 @@ No expected value is eveHap's own output:
 eveHap's score and quality are not asserted: no independent source gives them.
 
 A form eveHap does not read as the rules mean is a strict ``xfail`` carrying the gap's number
-in TASKS.md B23, on the expectations that fail today (``today``) and no others.
+in TASKS.md B23, on the expectations that fail today (``today``) and no others. Gap 7, an
+HSD line re-aligned, is B25's, a point release's (R-306); until then such a line is warned
+of (``tests/test_hsd_unaligned.py``).
 """
 
 from __future__ import annotations
@@ -77,11 +79,18 @@ from tests.truth.haplotype import all_haplotypes
 from tests.truth.tree import load_tree
 from tests.truth.writers import write_fasta
 
+#: Where a gap is worked, if not under B23: gap 7, an HSD line re-aligned, is a point
+#: release's (owner, R-306: "Warn only in 2.0.0"); 2.0.0 warns with HSD_UNALIGNED_INDEL
+WORKED_ELSEWHERE = {
+    "gap 7": "TASKS.md B25: an HSD line is re-aligned in a point release (R-306, B23 gap 7)"
+}
+
 
 def _xfail(row: Any, expectation: str) -> tuple[pytest.MarkDecorator, ...]:
     if expectation not in TODAY.get(row.id, "").split():
         return ()
-    return (pytest.mark.xfail(strict=True, reason=f"TASKS.md B23 {row.gap}"),)
+    reason = WORKED_ELSEWHERE.get(row.gap, f"TASKS.md B23 {row.gap}")
+    return (pytest.mark.xfail(strict=True, reason=reason),)
 
 
 def _cases(table: list[Any], expectation: str) -> list[Any]:

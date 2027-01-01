@@ -222,14 +222,14 @@ reads the whole HSD file by one convention; "EMPOP", below, has the table.
 | `8281-8289del` | read | refuses the file |
 | `248d`, `289d 290d`, `515d 516d`, `8272-8280d` (not 3') | moved 3': `249d`, `290d 291d`, `523d 524d`, `8281d` to `8289d` | kept where written; the tree's deletion is missed (`8272-8280d` gave `R+16189`, not `B4`) |
 | `247d` | read as `247A 249d` | kept; 249d missed |
-| `513d 514d` | **gap: kept as written**, not `513A 523d 524d` | kept |
+| `513d 514d` | **gap: kept as written**, not `513A 523d 524d`; the row carries `HSD_UNALIGNED_INDEL`, see "Unaligned indels" | kept |
 | `16183d 16189C` | **gap: kept as written**, not `16183C 16189C 16193d` | kept |
 | `310.1T 315.1C` | **gap: kept as written** (and `310.1T` left out as a hotspot), not `311T 315.1C 315.2C` | kept |
 | `56.1A` | **gap: kept as written**, not `57A 60.1T` | kept |
 | `961C 965.1C` | read as `960.1C 961C` | kept |
 | `456T 456.1T` and `455.1T 456T` | read alike, but **gap: both are written `456T 456.1T`**, so the tree's `455.1T` is not matched | kept as written; each a different private variant |
 | `309.1CT 310C` | **gap: kept as written**, not `309.1C 315.1C` | kept |
-| `16183d 16189C 16193.1C` | **gap: kept as written**, not `16183C 16189C` | kept |
+| `16183d 16189C 16193.1C` | **gap: kept as written**, not `16183C 16189C`; the row carries `HSD_UNALIGNED_INDEL` | kept |
 | `3107d`, `3107DEL` | left out (`HOTSPOT_VARIANT`) | left out (hotspot) |
 | range `16024-576`, `16024-16569;1-576`, `16024-16365;73-340`, `1-16569` | read | read |
 | range `16024-16569 1-576`, `16024-16365 73-340` (EMPOP's space) | read | refuses the file |
@@ -375,6 +375,48 @@ The row carries `HSD_TWO_BASES` all the same, and the sentence is:
 - A deletion run that touches such a position is kept where it is written.
 - A token beside an IUPAC code (`152C 152Y`) is a mixed site, as before, and the same token
   twice is one token.
+
+### Unaligned indels
+
+One sequence can be written several ways ("Where an indel is written", above), and the tree
+writes each one way. eveHap moves an insertion or deletion 3' along the rCRS and reads the
+tree's own clusters in the tree's spelling, so `248d`, `515d 516d`, `247d` and `961C 965.1C`
+are read as the tree writes them. It does not re-align a line whose tokens are other events
+for the same bases, such as Bandelt 2008's `513d 514d` for M30a's `513A 523d 524d`: the line
+is read as written, the row carries `HSD_UNALIGNED_INDEL`, and stderr says, once for each
+such place of the sample:
+
+> 513d 514d is read where the tree writes the same bases as 513A 523d 524d. eveHap does not
+> re-align an HSD line to the tree's spelling, so nothing matches the tree's 513A and the
+> call may be shallower.
+
+Where what the tree writes is only a hotspot, which is left out of every row, no mutation
+of the tree is unmatched and the sentence ends another way (H1+16189's motif with `16183d
+16193.1C`):
+
+> 16183d 16193.1C is read where the tree writes the same bases as 16183C. eveHap does not
+> re-align an HSD line to the tree's spelling, so the row does not leave out 16183C as a
+> hotspot.
+
+- The call is not changed by the warning. M30a's motif written `513d 514d` is `M30`; written
+  `513A 523d 524d` it is `M30a`. Re-aligning the line is planned for a later version.
+- "May be shallower": the unmatched mutation may or may not be on the sample's branch. A
+  sample of F1a1a that writes `513d 514d` is F1a1a either way.
+- How it is decided, with no list of such pairs. A line is looked at if it deletes a
+  position, or inserts bases, where no haplogroup and no hotspot of the tree has that. The
+  bases of the 12 positions either side are then compared with every spelling the tree
+  has there: the mutations one haplogroup carries in that window, with any hotspot and any
+  substitution of the line's own. The warning is given when exactly one such spelling has
+  the fewest differences, gives the same bases, and gives up no mutation of the tree that
+  the line has.
+- No warning means no such spelling was found, not that the line is written as the tree
+  writes it: `16183d 16189C` (published `16183C 16189C 16193d`), `56.1A` (`57A 60.1T`),
+  `310.1T 315.1C` (`311T 315.1C 315.2C`) and `309.1CT 310C` (`309.1C 315.1C`) are kept as
+  written in silence. The tree has no haplogroup with the first three spellings, and the
+  fourth gives up `310C`.
+- A window that is not one known sequence is not judged: a position outside the range, an
+  ambiguity code, two tokens at one position, or 3107 within the 12 positions.
+- The warning is given under `--notation` too.
 
 ### EMPOP
 

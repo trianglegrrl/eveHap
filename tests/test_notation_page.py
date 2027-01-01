@@ -24,7 +24,7 @@ notation_page = importlib.util.module_from_spec(_SPEC)
 _SPEC.loader.exec_module(notation_page)
 
 #: The anchors the printed sentences link to. Never rename one that a release has printed
-ANCHORS = ("lower-case", "d-and-d", "two-tokens", "empop")
+ANCHORS = ("lower-case", "d-and-d", "two-tokens", "empop", "unaligned-indels")
 
 
 def heading_ids(text: str) -> list[str]:

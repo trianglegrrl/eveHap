@@ -525,11 +525,14 @@ RECORDS = [
 #: What eveHap gets wrong today, by row: the expectations that fail, each a strict xfail
 #: under the row's gap. A row with a gap is here; a row that is not here fails nothing
 TODAY: dict[str, str] = {
-    "M37+152+151:151d 152.1C": "call extra",
+    # gap 7: not re-aligned in 2.0.0 (R-306, TASKS.md B25). Four of the five carry
+    # HSD_UNALIGNED_INDEL until they are (``tests/test_hsd_unaligned.py``), which is not
+    # among the warnings the sources name, so that expectation waits with the call
+    "M37+152+151:151d 152.1C": "call extra warnings",
     "M30a:513d 514d": "call warnings",
     "J2a1a1a:310.1T": "call warnings",
     "H5'36:456.1T": "extra",
-    "H1+16189:16183d 16189C 16193.1C": "extra",
+    "H1+16189:16183d 16189C 16193.1C": "extra warnings",
     "M30a+523d 524d": "call extra",
     "X2b+226+16192+16191.1C": "call extra",
     "U4a2+315d": "call extra",

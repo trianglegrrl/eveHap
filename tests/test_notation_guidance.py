@@ -14,10 +14,19 @@ from typing import Any
 import pytest
 
 import evehap
-from evehap.adapters.hsd_guidance import GUIDANCE, page_link
+from evehap.adapters.hsd_guidance import GUIDANCE, NOT_LEFT_OUT, UNMATCHED, page_link
 from tests.empop_notation_forms import COVERED, GENOME, motif
 from tests.hsd_lines import Ran, run_lines
-from tests.notation_claims import AT_3107, CAPITAL_D, CLAIMS, EMPOP, LOWER_CASE, TWO_BASES, Claim
+from tests.notation_claims import (
+    AT_3107,
+    CAPITAL_D,
+    CLAIMS,
+    EMPOP,
+    LOWER_CASE,
+    TWO_BASES,
+    UNALIGNED,
+    Claim,
+)
 from tests.test_notation_page import ANCHORS, PAGE, heading_ids
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -50,6 +59,10 @@ SENTENCES = {
         "placeholder, where no sequence has a base, so nothing written there is scored or "
         "listed."
     ),
+    UNALIGNED: (
+        "{read} is read where the tree writes the same bases as {tree}. eveHap does not "
+        "re-align an HSD line to the tree's spelling, so {effect}."
+    ),
     EMPOP: (
         "read as ISFG and EMPOP notation: a lower-case base is a mixture with a deletion, D "
         "is A, G or T, and d is that or a deletion: each a mixed site that is not scored. An "
@@ -58,6 +71,10 @@ SENTENCES = {
         "309.1C and 315.1C."
     ),
 }
+#: What follows from an indel the tree writes another way: where what the tree writes holds
+#: a state of a node, and where it is hotspots only
+UNMATCHED_STATES = "nothing matches the tree's {states} and the call may be shallower"
+NO_HOTSPOT_LEFT_OUT = "the row does not leave out {tree} as a hotspot"
 #: What comes between a sentence and its link
 LEAD = {EMPOP: "How to write one:"}
 ANCHOR_OF = {
@@ -65,6 +82,7 @@ ANCHOR_OF = {
     CAPITAL_D: "d-and-d",
     TWO_BASES: "two-tokens",
     AT_3107: "two-tokens",
+    UNALIGNED: "unaligned-indels",
     EMPOP: "empop",
 }
 #: The sentences said once a file, whatever the number of samples that earn them
@@ -148,6 +166,32 @@ def test_the_page_holds_the_sentence_of_3107_word_for_word() -> None:
 def test_the_page_holds_the_two_tokens_sentence_word_for_word() -> None:
     sentence = SENTENCES[TWO_BASES].format(tokens="152C 152T")
     assert sentence in _section("two-tokens")
+
+
+def test_the_unmatched_ending_is_the_designs() -> None:
+    assert UNMATCHED == UNMATCHED_STATES
+
+
+def test_the_hotspot_ending_is_the_designs() -> None:
+    assert NOT_LEFT_OUT == NO_HOTSPOT_LEFT_OUT
+
+
+def test_the_page_holds_the_unaligned_sentence_word_for_word() -> None:
+    sentence = SENTENCES[UNALIGNED].format(
+        read="513d 514d",
+        tree="513A 523d 524d",
+        effect=UNMATCHED_STATES.format(states="513A"),
+    )
+    assert sentence in _section("unaligned-indels")
+
+
+def test_the_page_holds_the_unaligned_sentence_of_a_hotspot_word_for_word() -> None:
+    sentence = SENTENCES[UNALIGNED].format(
+        read="16183d 16193.1C",
+        tree="16183C",
+        effect=NO_HOTSPOT_LEFT_OUT.format(tree="16183C"),
+    )
+    assert sentence in _section("unaligned-indels")
 
 
 @pytest.mark.parametrize("key", ONCE_A_FILE)

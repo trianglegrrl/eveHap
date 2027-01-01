@@ -18,6 +18,19 @@ All notable changes to eveHap are written here. The format follows
   rows' `options` as `notation=`, and is refused with exit 2 for any input that is not an
   HSD file. With `empop`, stderr says once for the file how it was read and that the
   output is not an EMPOP profile. A run without the option gives the rows it gave.
+- An HSD line whose insertion or deletion is written another way than the tree writes the
+  same bases carries `HSD_UNALIGNED_INDEL`, and stderr names what was read and what the
+  tree writes (TASKS.md B23; owner, R-306: "Warn only in 2.0.0"). M30a's motif with
+  Bandelt 2008's `513d 514d` says "513d 514d is read where the tree writes the same bases
+  as 513A 523d 524d. eveHap does not re-align an HSD line to the tree's spelling, so
+  nothing matches the tree's 513A and the call may be shallower." The line is not
+  re-aligned and no call moves: that is B25, for a later version. It is decided from the
+  line, the rCRS and the tree, with no list of such pairs: the bases 12 positions either
+  side of an insertion or deletion the tree does not have are compared with what each
+  haplogroup of the tree carries there. On the 2,534 rows of the 1000 Genomes HSD file, 1
+  row gains the code on each of the four trees (HG01842, `513d 514d`) and no other field
+  of any row differs. `docs/notation.md#unaligned-indels` says how it is decided and which
+  lines it leaves in silence.
 - The agent skill has a reference for EMPOP and ISFG notation, `empop-notation.md`: how
   substitutions, mixtures, insertions, deletions, length variants and ranges are written,
   each rule with its source, and which forms eveHap's HSD input reads, refuses or misreads

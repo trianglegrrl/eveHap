@@ -216,6 +216,33 @@ def _combination(states: list[StateKey]) -> Combination | None:
     return Combination(tuple(sorted(alleles.items())), tuple(sorted(insertions.items())))
 
 
+def combination_of(states: Iterable[StateKey]) -> Combination | None:
+    """The states as one Combination, or None if they cannot be one sequence."""
+    return _combination(list(states))
+
+
+def local_sequence(
+    first: int,
+    last: int,
+    alleles: Mapping[int, str],
+    insertions: Mapping[int, str],
+    reference: str,
+) -> str:
+    """The sequence over reference positions ``first..last`` with the bases inserted
+    after each of them."""
+    return _local_sequence(first, last, alleles, insertions, reference)
+
+
+def shown_in(profile: AlleleProfile, first: int, last: int, reference: str) -> Combination | None:
+    """What ``profile`` reads in ``first..last`` as a Combination; None if any position
+    there is not called as one state, any insertion there is not known, or the reference
+    holds a placeholder there."""
+    if PLACEHOLDER in reference[first - 1 : last]:
+        return None
+    shown = _shown_combination(profile, Cluster(first, last, MappingProxyType({})), reference)
+    return None if shown is None else shown[1]
+
+
 def _spellings(
     first: int, last: int, combinations: set[tuple[Combination, Combination]], reference: str
 ) -> Mapping[str, Combination]:
