@@ -111,9 +111,9 @@ def _score_all_counted(monkeypatch: pytest.MonkeyPatch) -> tuple[list[str], list
     asked: list[tuple[int, str]] = []
     state_answers, carries_state = scorer.state_answers, scorer._carries_state
 
-    def counting_pass(sample: AlleleProfile) -> Any:
+    def counting_pass(sample: AlleleProfile, *apart: Any) -> Any:
         passes.append(sample.sample_id)
-        return state_answers(sample)
+        return state_answers(sample, *apart)
 
     def counting(profile: AlleleProfile, pos: int, key: str, *rest: Any) -> bool | None:
         asked.append((pos, key))

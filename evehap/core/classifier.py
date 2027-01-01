@@ -40,7 +40,13 @@ from evehap.core.profile import (
     READS_FORMAT,
     AlleleProfile,
 )
-from evehap.core.profile_facts import ProfileFacts, mean_depth_of, profile_facts, variants_of
+from evehap.core.profile_facts import (
+    ProfileFacts,
+    apart_of,
+    mean_depth_of,
+    profile_facts,
+    variants_of,
+)
 from evehap.core.ranking import Ranking
 from evehap.core.reported import (
     DEFAULT_TOP_N,
@@ -316,8 +322,11 @@ class Classifier:
         # Exhaustive search like Haplogrep3; every node, so that all ties are seen
         scorer = scorer or self._scorer_for(profile, facts)
         # The sample is asked about the tree's informative states once (TASKS.md R15):
-        # the answers are the same whichever of the two scorers scores it
-        answers = scorer.sample_answers(profile, variants_of(profile, facts))
+        # the answers are the same whichever of the two scorers scores it. Where the
+        # facts were read from the positions that differ alone, so are the answers (R20)
+        answers = scorer.sample_answers(
+            profile, variants_of(profile, facts), apart_of(profile, facts)
+        )
         scores = scorer.ranked(profile, answers)
         if not scores:
             return _no_call(profile, "NO_MATCH")

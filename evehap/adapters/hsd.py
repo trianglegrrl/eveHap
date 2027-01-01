@@ -22,6 +22,7 @@ from evehap.core.indels import right_align_insertion
 from evehap.core.polys import DELETED, Deletion, Insertion, State, Substitution
 from evehap.core.profile import MTDNA_LENGTH, AlleleObservation, AlleleProfile
 from evehap.core.roots import rcrs_sequence
+from evehap.core.shared_observations import register
 from evehap.errors import InputError
 from evehap.output.result import AMBIGUOUS_BASE
 
@@ -194,6 +195,8 @@ def _reference_observations() -> dict[int, AlleleObservation]:
             # found now, so that nothing is ever written to a shared observation
             _ = obs.major_allele
             observations[position] = obs
+    # classifying reads a profile only where it is not these (TASKS.md R20)
+    register(HSD_FORMAT, observations)
     return observations
 
 

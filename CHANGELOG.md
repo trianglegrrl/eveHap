@@ -283,6 +283,18 @@ All notable changes to eveHap are written here. The format follows
   observations equal to the version before and to the reader kept as the reference on
   4,382 records, 0 differ. On a busy laptop, three runs each, the 2,534 sequences take
   27.9 to 28.2 s where they took 28.7 to 29.2 s.
+- Complete sequences are classified faster (TASKS.md R20). A complete FASTA sequence and
+  an HSD row of the whole range are the reference at all but about 40 of 16,569
+  positions, and classifying read every one of them to find those. It now reads the
+  positions where the sample is not the reference, found afresh for each sample. No call
+  and no output field changes: the 2,534 1000 Genomes sequences as FASTA and as HSD on
+  rcrs and rsrs, the golden FASTA on rcrs, rsrs and rcrs17, generated records, fragments,
+  a VCF, two BAMs and a microarray file, 11,431 calls compared with the version before, 0
+  differ, with stderr and the exit code the same in all 14 runs; what is read from each
+  sample equal to reading all of it on 22,932 readings across four trees, 0 differ. On a
+  busy laptop, three runs each, the 2,534 sequences take 25.9 to 26.6 s as FASTA where
+  they took 28.8 to 30.2 s, and 9.7 to 10.1 s as HSD where they took 11.8 to 12.2 s. The
+  figures on the benchmark machine are still to be taken.
 - An HSD file of many rows is read faster (TASKS.md R22). A row with a range is the
   reference at every position it does not list, and an observation was made for each:
   16,568 a row of a complete sequence. They are now made once and shared between rows, and
