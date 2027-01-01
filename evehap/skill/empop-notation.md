@@ -12,7 +12,7 @@ which forms are read, refused or misread; "Converting" says what to rewrite.
 
 | Key | Source |
 |-----|--------|
-| ISFG | Parson W et al. DNA Commission of the ISFG: revised and extended guidelines for mitochondrial DNA typing. Forensic Sci Int Genet 2014;13:134-142. Section 3.2 and recommendations 7 to 11. Not open access. |
+| ISFG | Parson W et al. DNA Commission of the ISFG: revised and extended guidelines for mitochondrial DNA typing. Forensic Sci Int Genet 2014;13:134-142. Section 3.2 and recommendations 7 to 11 and 16. Not open access. |
 | EMPOP | The EMPOP manual, <https://empop-use.readthedocs.io/en/latest/using_empop/> (sections "Ranges", "Mitotype", "Match type", "Disregard InDels" and 4.4, "Neighbors") and <https://empop-use.readthedocs.io/en/latest/tools/> (6.2, EMPcheck). Read 2027-01-01, EMPOP v4/R15. |
 | EMP | EMPOP's example file `AUT273_spec.emp` and `EMPOPformatdescription.pdf`, linked from <https://empop.online/downloads>. |
 | SWGDAM | SWGDAM Interpretation Guidelines for Mitochondrial DNA Analysis by Forensic DNA Testing Laboratories, approved September 9, 2024, section 4 (<https://www.swgdam.org/_files/ugd/4344b0_9784320e1188491fbdd0dbf040ca69ae.pdf>), and the numbered nomenclature examples of its Supplemental Information (<https://swgdam.org/_files/ugd/4344b0_746ea923d6f74ea595ae0264e2d8c4a9.pdf>). Read 2027-01-01. |
@@ -121,6 +121,8 @@ repeat, the 6-bp deletion at 105-110 or 106-111, and the 9-bp deletion as one ev
 
 Write the dominant length variant, found from the first base after the tract that reads
 cleanly (ISFG recommendation 11); when two are equal, EMPOP takes the shorter (ISFG 3.3 (length heteroplasmy)).
+Length variants in homopolymeric stretches are left out of a frequency search, and a
+heteroplasmic call is queried so that neither variant is excluded (ISFG recommendation 16).
 A mixture of lengths that must be shown is a lower-case insertion or deletion (`315.1c`).
 
 ### The rCRS and 3107
