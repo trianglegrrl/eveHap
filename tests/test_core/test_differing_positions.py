@@ -476,6 +476,13 @@ def test_a_base_at_the_placeholder_is_a_variant() -> None:
     assert (3107, "N", "C") in profile_facts(_placeholder_base()).variants
 
 
+def test_a_record_with_a_base_at_the_placeholder_and_one_n_lacks_the_n_s_position() -> None:
+    # as many observations as the shared dictionary has, and still one of its positions short
+    found = differences(fasta_profile(mutated((3107, "C"), (16223, "N"))))
+    assert found is not None
+    assert found.absent == (16223,)
+
+
 def _inserted() -> AlleleProfile:
     """A record with a C inserted after 5899, which the aligner places."""
     sequence = mutated(*VARIANTS)

@@ -4972,7 +4972,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
     golden set's substitutions (129 samples), the two BAM fixtures and the microarray
     fixture: **11,431 calls, 0 differ**; stdout byte for byte, stderr and the exit code
     the same in all 14 runs.
-  - **Planted faults: 19, all caught** (each against `test_differing_positions.py`,
+  - **Planted faults: 20, all caught** (each against `test_differing_positions.py`,
     `test_differing_paths.py`, `test_profile_facts.py` and `test_state_answers.py`, 492
     tests; `/tmp/r20-build/faults.py`). The first failing assertion of each:
 
@@ -4996,9 +4996,10 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
     | Short answers whatever the table's reference | 1 | `test_a_table_that_is_not_the_rcrs_read_is_answered_in_full[a state at 3107]` |
     | A fragment walked | 3 | `test_a_profile_of_under_half_the_reference_is_not_walked` |
     | Positions found in another dictionary used | 3 | `test_positions_found_in_a_dictionary_since_replaced_are_not_used`: `Apart(own=(73, 263, 750, 1438, 4769, 8860), absent=()) is None` |
+    | "Nothing is absent" taken when the profile holds as many observations as the shared dictionary (`len(observations) >= len(theirs)`) | 1 | `test_a_record_with_a_base_at_the_placeholder_and_one_n_lacks_the_n_s_position`: `assert () == (16223,)`. Found by the review's challenge; no earlier test caught it. Through the Python API, with a mixed site kept at 3107 and one N, it made 262 of 262 rows wrong (3 haplogroups moved); this one was run against the two new files, 397 tests |
     | `register` accepts anything | 7 | `test_observations_that_are_not_the_rcrs_read_plainly_are_refused`: `DID NOT RAISE` |
 
-  - **Tests.** 396 new in the two files: the hand-made profiles, on a FASTA record and an
+  - **Tests.** 397 new in the two files: the hand-made profiles, on a FASTA record and an
     HSD row (an equal observation that is another object, the reference's base with a
     depth, a mixed site whose major allele is the reference's, a shared object under the
     wrong key, an observation of another position, a base replaced in place, a key added
