@@ -1028,6 +1028,19 @@ be an anchor on one strand or the other.
 
 **The planted faults** are in `TASKS.md` R25, with the test that catches each.
 
+### R26: a place for a base at 3107
+
+Built 2026-12-31 on `fasta-slot`, the one part of R20's design that stands alone (R20 is
+held: `TASKS.md`). The reference has no observation at its placeholder N, 3107. A record
+with a base there had it added last and its dictionary made again in column order, 1.22 ms
+of a record's reading. `_Shared.slotted` is the shared dictionary with every position in
+order and None at 3107; a record that spans the whole reference from position 1 and gives
+an observation there starts from a copy of it (`_whole_reference`), and is in order as it
+is filled. Whether the record fills the place is checked before the copy is taken, so no
+profile holds an empty place; every other record, a part or a rotation goes the old way.
+The template is built once for a source format, lives as long as `_shared`'s cache, and is
+never written to or handed out. The reference reader does not use it.
+
 ### What reading costs today
 
 The 2,534 phase 3 records in one file (sha256 `6df01302...`, not in the repository), rcrs,

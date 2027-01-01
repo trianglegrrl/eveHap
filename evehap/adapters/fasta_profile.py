@@ -59,6 +59,13 @@ class _Shared(NamedTuple):
     #: For each 0-based reference index, and for the reference's length, how many of
     #: ``pairs`` lie before it (the reference's placeholder N at 3107 has none)
     before: tuple[int, ...]
+    #: Every position of the reference in order, with its observation, or None where the
+    #: reference has none (3107): the place a record's base there goes (TASKS.md R26).
+    #: Never handed out or changed: a profile takes a copy, and only when the record
+    #: fills every empty place (``_whole_reference``)
+    slotted: dict[int, AlleleObservation | None]
+    #: The positions that are None in ``slotted``
+    slots: frozenset[int]
 
 
 class _Marks(NamedTuple):
@@ -86,7 +93,10 @@ def _shared(source: str) -> _Shared:
             _ = obs.major_allele
             pairs.append((position, obs))
     before.append(len(pairs))
-    return _Shared(dict(pairs), tuple(pairs), tuple(before))
+    observations = dict(pairs)
+    slotted = {position: observations.get(position) for position in range(1, len(before))}
+    slots = frozenset(slotted.keys() - observations.keys())
+    return _Shared(observations, tuple(pairs), tuple(before), slotted, slots)
 
 
 def reads_reference(aligned_ref: str, rotation: int) -> bool:
@@ -126,10 +136,7 @@ def aligned_profile(
     profile.observes_insertions = True
     first, last = span
     lo, hi = _bases_before(aligned_ref, first), _bases_before(aligned_ref, last + 1) - 1
-    observed = _reference_part(_shared(source), lo, hi, rotation, length)
-    marks = _put(observed, changed, source)
-    if marks.absent:
-        observed = _in_column_order(observed, lo, hi, rotation, length)
+    observed, marks = _observed(changed, source, lo, hi, rotation, length)
     _finish(profile, observed, marks, margins)
     _add_insertions(profile, inserted, margins, length, unknown)
     return profile
@@ -153,12 +160,57 @@ def naive_profile(
     ]
     length = len(ref_sequence)
     hi = min(length, len(sample_sequence)) - 1
-    observed = _reference_part(_shared(source), 0, hi, 0, length)
-    marks = _put(observed, changed, source)
-    if marks.absent:
-        observed = _in_column_order(observed, 0, hi, 0, length)
+    observed, marks = _observed(changed, source, 0, hi, 0, length)
     _finish(profile, observed, marks, set())
     return profile
+
+
+def _observed(
+    changed: list[Column], source: str, lo: int, hi: int, rotation: int, length: int
+) -> tuple[dict[int, AlleleObservation], _Marks]:
+    """A profile's own dictionary of what the record shows at the indices ``lo`` to
+    ``hi`` of the reference started at ``rotation``, in column order, and what its
+    ``changed`` columns hold.
+
+    A base where the reference has no observation (3107) is added last, and the dictionary
+    is then made again in column order (``_in_column_order``). A record that is the whole
+    reference from position 1 and has such a base starts from a copy of the dictionary
+    with a place for it (``_whole_reference``), and is in order as it is filled."""
+    shared = _shared(source)
+    whole = _whole_reference(shared, changed, source, lo, hi, rotation, length)
+    if whole is not None:
+        return whole, _put(whole, changed, source)
+    observed = _reference_part(shared, lo, hi, rotation, length)
+    marks = _put(observed, changed, source)
+    if marks.absent:
+        observed = _in_column_order(observed, lo, hi, rotation, length)
+    return observed, marks
+
+
+def _whole_reference(
+    shared: _Shared,
+    changed: list[Column],
+    source: str,
+    lo: int,
+    hi: int,
+    rotation: int,
+    length: int,
+) -> dict[int, AlleleObservation] | None:
+    """A copy of ``shared.slotted`` for a record that spans the whole reference from
+    position 1 and whose ``changed`` columns give an observation at every position the
+    reference has none for, so that no place stays empty once they are put; else None
+    (an N at 3107, as nearly every record has, is no changed column)."""
+    if lo + rotation != 0 or hi + 1 != length or not shared.slots:
+        return None
+    filled = {
+        position
+        for position, ref_base, sample_base in changed
+        if position in shared.slots
+        and _observation(position, ref_base, sample_base, source) is not None
+    }
+    if filled != shared.slots:
+        return None
+    return shared.slotted.copy()  # type: ignore[return-value]
 
 
 def _bases_before(aligned_ref: str, column: int) -> int:

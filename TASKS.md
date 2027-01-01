@@ -4470,7 +4470,8 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   | | | | R21, the Rust call hands back less (done; laptop 56.42 s to 54.24 s, one run) | 3 to 4 | 86 to 91 | no |
   | | | | R25, the record's plan with less work, in Python (done; laptop 40.25 and 39.35 s to 28.76 and 28.26 s; not yet timed on the VM) | about 23 by the two machines' ratio at `20383b1` (83.02 s to 39.9 s) | about 60 | yes, if the ratio holds |
   | | | | R14, the record's plan in Rust (designed, not built: the fallback; measured again after R18 and R19: 33 to 38) | 25 to 28 | 57 to 66 | yes, by 15 to 24 s |
-  | | | | R20, a profile that says where it differs | 7 to 9 | 49 to 59 | yes |
+  | | | | R26, a place for a base at 3107 (done; laptop 28.94, 29.17 and 28.72 s to 28.17, 27.87 and 28.11 s; not yet timed on the VM) | 1 to 3 | | |
+  | | | | R20, a profile that says where it differs (designed, held; the variant that is safe measured about 2.0 s on the laptop, not the 4.0 s estimated) | 4 to 5 | | not needed if R25 holds on the VM |
   | One sample (HSD, FASTA) | 1.5 to 1.7 at R9 | 1.6 to 1.75 | none; time it again | | | at R9, by 0.1 s |
   | One deep BAM | 32.2 | none | R24 sets one | | | no target |
   | HSD of many rows | not timed | none | R22 | | | no target |
@@ -4912,7 +4913,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
     other references than the rCRS were not timed; a review of this change in a fresh
     context.
 
-- [ ] **R20** A complete sequence's profile says where it differs _(lead, from R16's profile and R15's "Left", 2026-12-31)_  
+- [ ] **R20** A complete sequence's profile says where it differs (**designed, reviewed, held: not built unless R25's VM time calls for it**) _(lead, from R16's profile and R15's "Left", 2026-12-31)_  
   `classify` reads all 16,569 observations of a complete sequence to find the 40 that
   differ: `profile_facts` 3.00 s and `state_answers` 1.24 s of the 13.5 s of classifying the
   2,534 records (1.18 and 0.49 ms a sample, timers). A VCF sample's profile holds only what
@@ -4929,7 +4930,94 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   **Risk to calls:** a list that goes stale is a variant not scored. **Proof:** the facts and
   the answers of the new path against the full passes on every profile of the proof sets
   (R15's 11,131 calls and their seven sets), then row by row and the simulation's hash.  
-  **Depends on:** R22 gains from it too. Not needed for a target if R14 is built (R16).
+  **Depends on:** R22 gains from it too. Not needed for a target if R14 is built (R16).  
+  **Held (lead, 2027-01-01 UTC), after the design, its review and the review's challenge
+  (tally 2 hold, 2 corrected, 0 wrong).** Only the part that stands alone is built, as R26.
+  What the design measured, on the laptop, the 2,534 records:
+  - **As written here, a list kept on the profile:** 4.2 s off the command (40.99 s to
+    36.71 s). **Rejected:** 5 of 6 faults planted in the list's upkeep passed every check
+    (rows, facts and answers), and `profile.observations` is a plain dictionary a caller
+    may write to without the list knowing.
+  - **A derived variant, nothing stored:** the differing positions worked out again for
+    each profile as it is scored, by comparing each observation with the shared one by
+    identity. About 2.0 s (2.0 to 2.6 s round by round; 40.99 s to 39.00 s by medians). It
+    cannot go stale.
+  - **If it is ever built:** start from `StateTable.assumed` and `assumed_shows`, with no
+    cache on the scorer; a test that they equal the full pass over the shared dictionary;
+    the rCRS with one N at 16223 as the smallest test of an absent position; the tests
+    unset `EVEHAP_FASTA`.
+
+- [x] **R26** FASTA: a record with a base at 3107 is not rebuilt _(lead, 2027-01-01 UTC, from R20's design and its review)_  
+  The rCRS has a placeholder N at 3107 and so no observation there. A record with a base
+  there (828 of the 2,534) had it added last to its dictionary of observations, and the
+  whole dictionary of 16,569 was then made again to put it in column order
+  (`fasta_profile._in_column_order`): 1.22 ms a record against 0.06 ms (R20's review).  
+  **Conditions (lead, from the challenge):** (1) the template only for a record known to
+  have a base at 3107, and no empty place ever left in a profile; (2) `_in_column_order`
+  kept for parts and rotations; the `reference` reader untouched; (3) the template built
+  once, never written to, a copy a record; (4) profiles, content and key order, old against
+  new and `fast` against `reference`; planted faults; the quick verification.  
+  _Done (`fasta-slot`, 2026-12-31):_ such a record starts from a copy of a dictionary that
+  has every position in order and None at 3107, and its base goes into that place. No
+  call, no field, no profile and no order of observations changes on the sets below.
+  - **Where the template lives.** `_Shared.slotted`, beside the shared observations it is
+    made from, in `fasta_profile._shared(source)`: built once for each source format, kept
+    for the process by that function's `lru_cache` (4 entries), never handed out. The key is
+    the source's name, not an object's identity. `_whole_reference` returns a copy or None.
+  - **When it is used.** Only if the record spans the whole reference from position 1
+    (not rotated, not a part) and its changed columns give an observation at every
+    position the template has empty; that is checked before the copy is taken, so the
+    place is always filled. An N at 3107 is no changed column, and a gap or an unknown
+    character there gives no observation: those records, parts and rotations go the old
+    way, `_in_column_order` included.
+  - **Profiles, two checkouts** (`37ae865` and this branch): every attribute, the order of
+    the observations' keys, the covered positions, and whether any place is empty. Old
+    `fast` against new `fast`, and `reference` against new `fast`:
+
+    | Set | Records | With 3107 | Differ, old | Differ, reference | Empty places |
+    |---|---|---|---|---|---|
+    | The 2,534 | 2,534 | 828 | 0 | 0 | 0 |
+    | Golden | 129 | 42 | 0 | 0 | 0 |
+    | Golden, T put at index 3106, as given and forced | 258 | 84 | 0 | 0 | 0 |
+    | Every 8th of the 2,534 with a base at index 3106, forced | 317 | 110 | 0 | 0 | 0 |
+    | Generated, 12 of each of 56 kinds (12 refused) | 672 | 36 | 0 | 0 | 0 |
+    | Aimed, as given and forced: nine characters at 3107 (a base, lower case, N, a code, a gap, `?`, sharp s, e acute), each with indels just before and after, masked and gapped neighbours, 3107 the only character, rotated and cut genomes, fragments that end at 3106 or 3107 or start at 3107 or 3108 | 472 | 90 | 0 | 0 | 0 |
+
+    The reader does not depend on the tree, so these are not repeated on rsrs; the command
+    is (below).
+    4,382 records, each compared twice, 0 differ; no profile holds an empty place.
+  - **Planted faults** (9, each run against four test files, 807 tests). Caught, with a
+    test of `tests/test_adapters/test_fasta_slot.py` that catches it:
+
+    | Fault | Tests failing | Among them |
+    |---|---|---|
+    | The template for every record | 135 | `test_a_covered_position_is_one_with_an_observation` |
+    | The template shared, not copied | 63 | `test_a_record_after_one_with_a_base_at_3107_has_its_own`, `test_two_records_observations_are_two_dictionaries` |
+    | The place one column late; one column early | 51 each | `test_a_base_at_3107_is_between_3106_and_3108`, `test_the_template_has_every_position_in_order` |
+    | The order not remade for a part or a rotation | 33 | `test_a_fragment_with_a_base_at_3107_is_still_rebuilt` |
+    | The template for a rotated genome | 24 | `test_a_rotated_genome_with_a_base_at_3107_is_still_rebuilt` |
+    | The template for a record short at its end; at its start | 4; 8 | `test_a_record_reads_as_by_the_reference_reader_in_the_same_order` |
+
+    **One is not caught, and is equivalent:** a changed column at 3107 that shows nothing
+    (a gap, an unknown character) counted as filling the place. `_put` drops the position
+    of such a column, and with it the empty place; the aimed records with a gap and a `?`
+    at 3107 read alike either way. The check is kept, so that no empty place depends on
+    what `_put` does with it.
+  - **Quick proof (R-262), laptop.** The command, base `37ae865` against this branch, TSV
+    and JSON, every field but provenance: the 2,534 on rcrs and on rsrs, the golden FASTA
+    on rcrs, rsrs and rcrs17: 5,455 calls, 0 differ; the five TSVs byte for byte. The 2,534
+    on rcrs, three alternated rounds: 28.94, 29.17 and 28.72 s before; 28.17, 27.87 and
+    28.11 s after (0.6 to 1.3 s). Fast tier once: 8,112 passed, 16 skipped. Eight FASTA
+    test files with `EVEHAP_FASTA=reference`: 439 passed, 2 skipped. `ruff`, `black`:
+    clean; `mypy`: the 4 errors every base has. `_FAST_CODE` takes every function of
+    `fasta_profile`, so the two new ones are counted, and the generated records reach
+    every line.
+  - **Peak memory** in those rounds: 222, 220 and 222 MB before (R25, which gave 215 to
+    268 MB in its own four runs); 270, 226 and 226 MB after. The spread is the runs', not
+    a change's; still to be settled on the VM.
+  - **Left for the R16 end verification:** the simulation and its hash; the whole suite
+    with the slow tests; the validation sets; the timing on the VM; a review of this
+    change in a fresh context.
 
 - [x] **R21** The Rust call hands back only what `classify` reads _(lead, from R16's profile and R15's "Left", 2026-12-31)_  
   R15 asked for timers inside `Scorer.score` before any design. Done here, in a scratch build
