@@ -303,7 +303,8 @@ five positions, then how many more positions), says what was done with them and 
 section of [notation.md](notation.md#two-tokens) that explains it.
 
 For `HSD_LOWER_CASE`, a warning on stderr says once for the file how a lower-case base was
-read, and links [notation.md](notation.md#lower-case).
+read, and links [notation.md](notation.md#lower-case). For `HSD_CAPITAL_D` it says once for
+the file that `D` was read as a deletion, and links [notation.md](notation.md#d-and-d).
 
 | Code | Meaning |
 |------|---------|
@@ -329,6 +330,7 @@ read, and links [notation.md](notation.md#lower-case).
 | `ARRAY_COORDINATES_UNKNOWN` | The array export has too few mtDNA bases to tell whether its positions are on rCRS or the Yoruba sequence, and some lie at 310 or above, where the two differ: they were read as rCRS. |
 | `ARRAY_REFERENCE_MISMATCH` | Fewer than 80% of the array export's mtDNA bases match rCRS under any known coordinate table: its positions or alleles may be on another reference or strand. |
 | `HSD_LOWER_CASE` | A lower-case base in the HSD line was read by eveHap's default: unclear and not scored unless it is a transversion. |
+| `HSD_CAPITAL_D` | A capital D in the HSD line was read as a deletion; ISFG and EMPOP mean A, G or T by it. |
 | `HSD_TWO_BASES` | Two different tokens at one position of the HSD line were both kept: a state the called haplogroup expects counts for it; any other is listed as private, unless it is the rCRS base or an excluded hotspot. |
 | `HSD_SKIPPED_POLYS` | HSD polymorphisms that could not be read, or lie outside 1-16569, were skipped. |
 | `TOO_FEW_SITES` | Too few informative tree positions observed - no haplogroup called. |

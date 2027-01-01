@@ -15,7 +15,8 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True)
 class Claim:
-    """One clause of the sentence ``sentence``: ``tokens`` on the motif of ``node``, run
+    """One clause of the sentence ``sentence``: ``tokens`` on the motif of ``node`` (less
+    ``without``), run
     with ``options``, is called ``haplogroup`` and shows what the other fields say."""
 
     sentence: str
@@ -24,6 +25,8 @@ class Claim:
     tokens: str
     haplogroup: str
     options: tuple[str, ...] = ()
+    #: Tokens of the node's motif left out of the line, for ``tokens`` to write again
+    without: str = ""
     #: In ``extra_mutations``
     private: tuple[str, ...] = ()
     #: In none of the row's lists of mutations
@@ -43,6 +46,7 @@ class Claim:
 
 TWO_BASES = "HSD_TWO_BASES"
 LOWER_CASE = "HSD_LOWER_CASE"
+CAPITAL_D = "HSD_CAPITAL_D"
 HOTSPOT = "HOTSPOT_VARIANT"
 
 CLAIMS = [
@@ -81,6 +85,23 @@ CLAIMS = [
         "4763a",
         "H1am",
         warnings=(LOWER_CASE,),
+    ),
+    Claim(
+        CAPITAL_D,
+        "a capital D after a position is read as a deletion",
+        "H2a5b",
+        "249D",
+        "H2a5b1",
+        warnings=(CAPITAL_D,),
+    ),
+    Claim(
+        CAPITAL_D,
+        "a capital D after a range is read as a deletion of the range",
+        "B4",
+        "8281-8289D",
+        "B4",
+        without=" ".join(f"{position}d" for position in range(8281, 8290)),
+        warnings=(CAPITAL_D,),
     ),
     Claim(
         TWO_BASES,

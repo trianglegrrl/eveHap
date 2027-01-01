@@ -6,18 +6,26 @@ a base with a deletion so (Parson et al. 2014, recommendation 8). A line does no
 it follows, so by the owner's ruling (R-284) a lower-case base is read by a split rule: the
 rCRS base, a transition from it or an inserted base is unclear and not scored; a
 transversion is the firm base. The row says so (``HSD_LOWER_CASE``).
+
+A ``D`` after a position is IUPAC's code for A, G or T in ISFG and EMPOP notation, and a
+deletion to Haplogrep. It is read as a deletion (R-285), and the row says so
+(``HSD_CAPITAL_D``).
 """
 
 import re
 from typing import NamedTuple
 
-from evehap.adapters.hsd_guidance import LOWER_CASE
+from evehap.adapters.hsd_guidance import CAPITAL_D, LOWER_CASE
 from evehap.core.profile import MTDNA_LENGTH
 from evehap.core.roots import rcrs_sequence
 
 #: A line none of whose tokens this finds is read as it is written, with no second pass: a
-#: lower-case letter other than the ``d``, ``e``, ``l`` of a deletion
-HINT = re.compile(r"[a-cf-km-z]")
+#: lower-case letter other than the ``d``, ``e``, ``l`` of a deletion, or a capital ``D``
+#: that is not ``DEL``'s
+HINT = re.compile(r"[a-cf-km-z]|D(?![Ee])")
+#: A deletion of a position or a range written with a capital ``D`` and no more: IUPAC's
+#: code for A, G or T, which Haplogrep and eveHap read as a deletion (R-285)
+D_DELETION = re.compile(r"^\d+(?:-\d+)?D$")
 #: A substitution whose base is lower case, with or without a base before the position
 LOWER_BASE = re.compile(r"^([ACGTacgt])?(\d+)([acgt])$")
 #: A lower-case base before the position and nothing after (ISFG 3.2 writes the rCRS base
@@ -62,18 +70,20 @@ def by_convention(tokens: list[str]) -> Conventional:
     rcrs = rcrs_sequence()
     kept: list[str] = []
     unclear: dict[int, str] = {}
-    warned = False
+    warnings: dict[str, None] = {}
     for token in tokens:
         position, reading = _lower_case(token, rcrs)
         if reading is None:
+            if D_DELETION.match(token):
+                warnings[CAPITAL_D] = None
             kept.append(token)
             continue
-        warned = True
+        warnings[LOWER_CASE] = None
         if position:
             unclear[position] = joined(unclear.get(position), reading)
         else:
             kept.append(reading)
-    return Conventional(kept, unclear, (LOWER_CASE,) if warned else ())
+    return Conventional(kept, unclear, tuple(warnings))
 
 
 def _lower_case(token: str, rcrs: str) -> tuple[int, str | None]:

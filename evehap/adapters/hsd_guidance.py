@@ -12,9 +12,11 @@ from typing import NamedTuple
 TWO_BASES = "HSD_TWO_BASES"
 #: The warning code of a line with a lower-case base read by the default rule
 LOWER_CASE = "HSD_LOWER_CASE"
+#: The warning code of a line that writes a deletion with a capital D
+CAPITAL_D = "HSD_CAPITAL_D"
 
 #: The codes whose sentence is the same for every sample, and so is said once for a file
-ONCE_A_FILE = (LOWER_CASE,)
+ONCE_A_FILE = (LOWER_CASE, CAPITAL_D)
 
 #: The notation page of one version of eveHap, by the tag of that version: the link a run
 #: prints shows the page as it was for the program that printed it, and resolves as soon
@@ -38,6 +40,11 @@ GUIDANCE = {
         "so), and so is an inserted base (with and without the insertion); a lower-case "
         "transversion is read as the firm base PhyloTree writes so (as 4763a is 4763A), "
         "where EMPOP means a mixture with a deletion.",
+    ),
+    CAPITAL_D: Guidance(
+        "d-and-d",
+        "a capital D after a position is read as a deletion, as Haplogrep reads it; in ISFG "
+        "and EMPOP notation D is A, G or T.",
     ),
     TWO_BASES: Guidance(
         "two-tokens",

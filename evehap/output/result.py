@@ -74,6 +74,9 @@ QC_WARNINGS = {
         "A lower-case base in the HSD line was read by eveHap's default: unclear and not "
         "scored unless it is a transversion"
     ),
+    "HSD_CAPITAL_D": (
+        "A capital D in the HSD line was read as a deletion; ISFG and EMPOP mean A, G or T " "by it"
+    ),
     "HSD_TWO_BASES": (
         "Two different tokens at one position of the HSD line were both kept: a state the "
         "called haplogroup expects counts for it; any other is listed as private, unless it "

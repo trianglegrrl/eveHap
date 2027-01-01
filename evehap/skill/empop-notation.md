@@ -179,9 +179,8 @@ eveHap to the rows below, and carries each row marked **gap** as an expected fai
 the token, and its position is treated as not observed. Haplogrep refuses the whole file
 for one token it cannot read.
 
-These are today's readings. Decided for the next major version and not built yet: `d` and
-`D` stay a deletion, `D` with a warning; and `--notation phylotree|empop` will apply one
-convention throughout an HSD file.
+These are today's readings. Decided for the next major version and not built yet:
+`--notation phylotree|empop` will apply one convention throughout an HSD file.
 
 ### Read in an HSD file
 
@@ -213,6 +212,7 @@ convention throughout an HSD file.
 | `302.1C`, `310.1C`, `567.1C`, `2150.1A`, `42.1C` (not 3') | moved 3': `309.1C`, `315.1C`, `573.1C`, `2156.1A`, `44.1C` | kept where written: a private variant, and the tree's variant is missed |
 | `16191.1C 16192T`, `5748.1A 5750G` (an insertion 5' of a variant the line lists) | moved 3' up to the listed position and not past it: `16191.1C`, `5749.1A` | kept where written |
 | `249d`, `249DEL`, `249del` | read | read |
+| `249D`, `8281-8289D` (IUPAC's code for A, G or T) | read as a deletion, with `HSD_CAPITAL_D`; see "d and D" | read as a deletion |
 | `249Del` | read | refuses the file |
 | `249-`, `523- 524-`, `290- 291-`, `8281- 8282- 8283- 8284- 8285- 8286- 8287- 8288- 8289-` | **gap: refused aloud** | refuses the file |
 | `A249-`, `249delA`, `A249del`, `A249DEL` | **gap: refused aloud** | refuses the file |
@@ -337,9 +337,15 @@ the file:
 
 ### d and D
 
-Decided, not built yet. Without `--notation`, `249d` and `249D` are both a deletion, as
-Haplogrep reads them; in ISFG and EMPOP notation `D` is A, G or T. A row with a capital `D`
-carries `HSD_CAPITAL_D`.
+`249d` and `249D` are both read as a deletion, as Haplogrep reads them and as PhyloTree
+writes `249d`. In ISFG and EMPOP notation `D` is the IUPAC code for A, G or T, and `d` is
+that mixture with a deletion. `249d` is so common as a deletion that it is read in silence.
+A row with a capital `D` carries `HSD_CAPITAL_D`, and stderr says, once for the file:
+
+> a capital D after a position is read as a deletion, as Haplogrep reads it; in ISFG and
+> EMPOP notation D is A, G or T.
+
+`249DEL`, `249del` and `249Del` are a deletion in every notation and carry no warning.
 
 ### Two tokens
 

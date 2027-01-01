@@ -323,7 +323,6 @@ def test_a_capital_d_is_a_deletion(rows: dict[str, Any]) -> None:
     assert rows["D"]["haplogroup"] == "H2a5b1"
 
 
-@pytest.mark.xfail(strict=True, reason="TASKS.md B23 gap 9")
 def test_a_capital_d_carries_a_warning(rows: dict[str, Any]) -> None:
     """R-285: "warn on D is okay"; `249d` stays quiet (its row in FORMS)."""
     assert rows["D"]["warnings"] == [CAPITAL_D]

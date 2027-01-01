@@ -223,6 +223,10 @@ All notable changes to eveHap are written here. The format follows
     was `H+152`; `c299` was skipped as unreadable. A firm token beside an unclear one
     (`152C 152c`) leaves the position unclear. No row of the five sets has a lower-case
     base.
+  - A deletion written with a capital `D` (`249D`, `8281-8289D`) is read as before, as a
+    deletion, and its row now carries the new warning `HSD_CAPITAL_D`, with a sentence on
+    stderr once for the file (TASKS.md B23, R-285): in ISFG and EMPOP notation `D` is A, G
+    or T. `249d`, `249DEL` and `249del` carry no warning. No row of the five sets has one.
   - Two IUPAC codes at one position join their bases (`247R 247Y`: any base), in either
     order. The last code won.
 

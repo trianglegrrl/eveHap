@@ -17,7 +17,7 @@ import evehap
 from evehap.adapters.hsd_guidance import GUIDANCE, page_link
 from tests.empop_notation_forms import COVERED, GENOME, motif
 from tests.hsd_lines import Ran, run_lines
-from tests.notation_claims import CLAIMS, LOWER_CASE, TWO_BASES, Claim
+from tests.notation_claims import CAPITAL_D, CLAIMS, LOWER_CASE, TWO_BASES, Claim
 from tests.test_notation_page import ANCHORS, PAGE, heading_ids
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -32,6 +32,10 @@ SENTENCES = {
         "transversion is read as the firm base PhyloTree writes so (as 4763a is 4763A), "
         "where EMPOP means a mixture with a deletion."
     ),
+    CAPITAL_D: (
+        "a capital D after a position is read as a deletion, as Haplogrep reads it; in ISFG "
+        "and EMPOP notation D is A, G or T."
+    ),
     TWO_BASES: (
         "two different tokens at one position ({tokens}): both are kept, as Haplogrep 3 "
         "keeps them. A state the called haplogroup expects counts for it; any other is "
@@ -39,9 +43,9 @@ SENTENCES = {
         "token a position, or an IUPAC code for a mixture."
     ),
 }
-ANCHOR_OF = {LOWER_CASE: "lower-case", TWO_BASES: "two-tokens"}
+ANCHOR_OF = {LOWER_CASE: "lower-case", CAPITAL_D: "d-and-d", TWO_BASES: "two-tokens"}
 #: The sentences said once a file, whatever the number of samples that earn them
-ONCE_A_FILE = (LOWER_CASE,)
+ONCE_A_FILE = (LOWER_CASE, CAPITAL_D)
 
 
 @pytest.fixture(scope="module")
@@ -49,7 +53,9 @@ def claimed(tmp_path_factory: pytest.TempPathFactory) -> dict[str, dict[str, Any
     """The row of each claim, each set of options its own run."""
     rows: dict[str, dict[str, Any]] = {}
     for options in sorted({claim.options for claim in CLAIMS}):
-        lines = {c.id: f"{motif(c.node)} {c.tokens}" for c in CLAIMS if c.options == options}
+        lines = {
+            c.id: f"{motif(c.node, c.without)} {c.tokens}" for c in CLAIMS if c.options == options
+        }
         rows |= run_lines(tmp_path_factory.mktemp("claims"), lines, *options).rows
     return rows
 
@@ -256,3 +262,31 @@ def test_the_sentences_are_said_once_whatever_the_workers(
     lines = {f"row {i}": f"{motif('H')} 152c 3010C 3010T" for i in range(6)}
     ran = run_lines(tmp_path_factory.mktemp("workers"), lines, "--workers", workers)
     assert (ran.stderr.count("a lower-case base"), ran.stderr.count("two different")) == (1, 6)
+
+
+@pytest.fixture(scope="module")
+def capital(tmp_path_factory: pytest.TempPathFactory) -> Ran:
+    lines = {
+        "D": f"{motif('H2a5b')} 249D",
+        "a range": f"{motif('B4')} 8281-8289D",
+        "d": f"{motif('H2a5b')} 249d",
+        "DEL": f"{motif('H2a5b')} 249DEL",
+        "del": f"{motif('H2a5b')} 249del",
+        "Del": f"{motif('H2a5b')} 249Del",
+    }
+    return run_lines(tmp_path_factory.mktemp("capital_said"), lines)
+
+
+def test_the_capital_d_sentence_is_said_whole_once_for_two_samples(capital: Ran) -> None:
+    assert capital.warnings_said() == [f"{SENTENCES[CAPITAL_D]} See {page_link('d-and-d')}"]
+
+
+@pytest.mark.parametrize("key", ["d", "DEL", "del", "Del"])
+def test_a_deletion_written_another_way_does_not_carry_the_code(key: str, capital: Ran) -> None:
+    assert capital.rows[key]["warnings"] == []
+
+
+@pytest.mark.parametrize("key", ["d", "DEL", "del", "Del"])
+def test_a_deletion_written_another_way_is_the_deletion(key: str, capital: Ran) -> None:
+    """H2a5b1 is H2a5b with 249d."""
+    assert capital.rows[key]["haplogroup"] == "H2a5b1"
