@@ -1,11 +1,13 @@
-"""``evehap classify --workers N``: a multi-sample VCF's batches read and classified in
-worker processes, with the rows and the stderr text of a one-worker run (TASKS.md R3).
+"""``evehap classify --workers N``: the worker processes and what one does with a unit
+(TASKS.md R3, R27). ``evehap.worker_run`` is the parent's side: which units a run is made
+of, and their rows and stderr text given in the order of a one-worker run.
 
-A unit is one batch of the VCF's samples (``VCFAdapter.batches``): a worker reads it and
-classifies its samples. Workers are spawned, not forked, on every platform, and each is
-given the parent's classifier as it was before its first sample, so no worker reads the
-tree file again. A worker prints nothing: what it would have said on stderr comes back with
-its rows, and the parent says it in the order of the samples.
+A unit is a batch of a VCF's samples (``VCFAdapter.batches``), a batch of a FASTA's
+records (read by the parent and sent as text), or a whole input file. Workers are spawned,
+not forked, on every platform, and each is given the parent's classifier as it was before
+its first sample, so no worker reads the tree file again. A worker prints nothing: what it
+would have said on stderr comes back with its rows, and the parent says it in the order of
+the samples.
 
 Imported only when ``--workers`` is above 1.
 """
@@ -19,22 +21,15 @@ import os
 import pickle
 import signal
 import sys
+import tempfile
 import types
-from collections import deque
 from collections.abc import Iterator, Sequence
-from concurrent.futures import Future, ProcessPoolExecutor
-from concurrent.futures.process import BrokenProcessPool
+from concurrent.futures import ProcessPoolExecutor
 from typing import Any, NamedTuple
 
 from evehap.adapters.samples import SelectedSample
 from evehap.debug import debug_enabled, force_debug
-from evehap.inputs import (
-    _classify_sample,
-    _failed,
-    _warn_once,
-    file_error_reason,
-    get_adapter,
-)
+from evehap.inputs import _classify_sample, _file_rows, file_error_reason, get_adapter
 from evehap.messages import say
 from evehap.output.result import HaplogroupResult
 
@@ -137,7 +132,7 @@ def _running_pool(workers: int, frozen: bytes, quiet: bool) -> Iterator[Any]:
                 child.terminate()
 
 
-def _vcf_unit(input_file: str, adapter_args: tuple, batch: Sequence[SelectedSample]) -> UnitAnswer:
+def vcf_unit(input_file: str, adapter_args: tuple, batch: Sequence[SelectedSample]) -> UnitAnswer:
     """Read one batch of ``input_file`` and classify its samples, saying nothing."""
     said = io.StringIO()
     with contextlib.redirect_stderr(said):
@@ -154,73 +149,79 @@ def _vcf_unit(input_file: str, adapter_args: tuple, batch: Sequence[SelectedSamp
     return UnitAnswer(tuple(samples))
 
 
-def _say_again(said: str) -> None:
+def fasta_unit(
+    input_file: str, adapter_args: tuple, records: Sequence[tuple[str, str, str | None]]
+) -> UnitAnswer:
+    """Read and classify some of a FASTA's records (``FASTAAdapter.chosen_records``, read
+    by the parent), saying nothing. The worker keeps one adapter for the run: the
+    reference is read once a worker, not once a unit."""
+    kept = _STATE.get("fasta")
+    if kept is None or kept[0] != adapter_args:
+        kept = _STATE["fasta"] = (adapter_args, get_adapter("fasta", *adapter_args))
+    samples = []
+    for sample_id, sequence, error in records:
+        said = io.StringIO()
+        with contextlib.redirect_stderr(said):
+            sample = kept[1].sample(sample_id, sequence, error)
+            row = _classify_sample(input_file, sample, _STATE["classifier"], None, _STATE["quiet"])
+        samples.append(SampleAnswer(tuple(sample.notes), said.getvalue(), row))
+    return UnitAnswer(tuple(samples))
+
+
+class FileAnswer(NamedTuple):
+    """A whole file read by a worker: its rows and everything it said on stderr, what
+    htslib wrote there itself included, in order."""
+
+    rows: tuple[HaplogroupResult, ...]
+    said: str
+
+
+def file_unit(
+    input_file: str, input_format: str, adapter_args: tuple, dmg_filter: Any
+) -> FileAnswer:
+    """Read and classify one input file as one process does (``inputs._file_rows``),
+    saying nothing."""
+    classifier, quiet = _STATE["classifier"], _STATE["quiet"]
+    with _stderr_kept() as said:
+        rows = tuple(
+            _file_rows(input_file, input_format, adapter_args, classifier, dmg_filter, quiet)
+        )
+        text = said()
+    return FileAnswer(rows, text)
+
+
+@contextlib.contextmanager
+def _stderr_kept() -> Iterator[Any]:
+    """While this is open, what the process writes to stderr goes to a file, whether
+    Python writes it or a C library does (htslib says a BAM is cut short on file
+    descriptor 2 itself); what it yields gives the text so far. Where stderr is not a
+    real file (a test that captures it), Python's stream alone is taken."""
+    try:
+        sys.stderr.flush()
+        descriptor = sys.stderr.fileno()
+    except (AttributeError, OSError, ValueError):
+        text = io.StringIO()
+        with contextlib.redirect_stderr(text):
+            yield text.getvalue
+        return
+    with tempfile.TemporaryFile("w+b") as kept:
+        saved = os.dup(descriptor)
+        os.dup2(kept.fileno(), descriptor)
+        try:
+            yield lambda: _read_back(kept)
+        finally:
+            sys.stderr.flush()
+            os.dup2(saved, descriptor)
+            os.close(saved)
+
+
+def _read_back(kept: Any) -> str:
+    sys.stderr.flush()
+    kept.seek(0)
+    return str(kept.read().decode("utf-8", "surrogateescape"))
+
+
+def say_again(said: str) -> None:
+    """Say on the parent's stderr what a worker would have said."""
     for line in said.splitlines():
         say(line)
-
-
-def _answers(
-    pool: Any, input_file: str, adapter_args: tuple, batches: Sequence, ahead: int
-) -> Iterator[UnitAnswer | None]:
-    """The batches' answers in file order, at most ``ahead`` of them handed to ``pool``
-    before the one being given; None, and no more, once a worker has stopped. A pool whose
-    worker has stopped refuses the next batch as it is handed over: no more are handed
-    over then, and the batches already with it that were finished are still given."""
-    waiting: deque[Future] = deque()
-    todo = iter(batches)
-    broken = False
-    while True:
-        while not broken and len(waiting) < ahead and (batch := next(todo, None)) is not None:
-            try:
-                waiting.append(pool.submit(_vcf_unit, input_file, adapter_args, batch))
-            except BrokenProcessPool:
-                broken = True
-        if not waiting:
-            if broken:
-                yield None
-            return
-        try:
-            yield waiting.popleft().result()
-        except BrokenProcessPool:
-            yield None
-            return
-
-
-def vcf_rows(
-    input_file: str,
-    adapter_args: tuple,
-    batches: Sequence[Sequence[SelectedSample]],
-    frozen: bytes,
-    quiet: bool,
-    workers: int,
-) -> Iterator[HaplogroupResult]:
-    """The rows of ``input_file``'s ``batches`` in file order, each batch read and
-    classified by one of ``workers`` processes.
-
-    A batch that cannot be read ends the file with a failed row, the rows before it kept,
-    as with one worker. So does a worker that stops (killed, or a crash in a C library):
-    the pool cannot say which unit it had, so the row names how many samples were finished.
-    Ctrl-C stops the workers and is raised on, the rows already given kept by the caller.
-    """
-    ahead = UNITS_AHEAD_PER_WORKER * workers
-    noted: frozenset = frozenset()
-    finished = 0
-    with _running_pool(min(workers, len(batches)), frozen, quiet) as pool:
-        for answer in _answers(pool, input_file, adapter_args, batches, ahead):
-            if answer is None:
-                yield _failed(
-                    "",
-                    f"{input_file}: a worker process stopped; the samples after the first "
-                    f"{finished} were not classified",
-                )
-                return
-            for sample in answer.samples:
-                noted = _warn_once(sample.notes, noted)
-                _say_again(sample.said)
-                finished += 1
-                yield sample.row
-            if answer.file_error is not None:
-                _say_again(answer.said)
-                reason = answer.file_error
-                yield _failed("", reason if input_file in reason else f"{input_file}: {reason}")
-                return

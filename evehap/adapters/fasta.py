@@ -61,7 +61,7 @@ from evehap.adapters.region_alleles import (
     MISMATCH_SCORE,
     OPEN_GAP_SCORE,
 )
-from evehap.adapters.samples import read_sample, select_samples
+from evehap.adapters.samples import SelectedSample, read_sample, select_samples
 from evehap.core.letter_case import upper_case
 from evehap.core.profile import AlleleObservation, AlleleProfile
 from evehap.core.roots import rcrs_sequence
@@ -406,16 +406,42 @@ class FASTAAdapter(InputAdapter):
             FileNotFoundError: If the FASTA or the reference does not exist
             ValueError: If it has no sequences, or none with the adapter's ``sample_id``
         """
-        self._check_paths(file_path)
-        ids = [name for name, _ in self._scanned(file_path)]
-        selected = {
-            s.file_index: s for s in select_samples(file_path, ids, self.sample_id, NO_SAMPLES)
-        }
+        for sample_id, sequence, error in self.chosen_records(file_path):
+            yield self.sample(sample_id, sequence, error)
+
+    def chosen_count(self, file_path: str) -> int:
+        """How many records ``chosen_records`` gives, from the first pass alone.
+
+        Raises:
+            As ``extract_profiles``
+        """
+        return len(self._selected(file_path))
+
+    def chosen_records(self, file_path: str) -> Iterator[tuple[str, str, str | None]]:
+        """The id, the sequence and the error (None if it can be read) of each record
+        ``extract_profiles`` reports, in file order, one sequence held at a time: what
+        ``sample`` makes a profile of, here or in another process (TASKS.md R27).
+
+        Raises:
+            As ``extract_profiles``
+        """
+        selected = self._selected(file_path)
         for index, record in enumerate(_records(file_path)):
             chosen = selected.get(index)
             if chosen is not None:
                 error = chosen.error if chosen.error is not None else record.error
-                yield self._sample_profile(record.id, record.sequence, error)
+                yield record.id, record.sequence, error
+
+    def sample(self, sample_id: str, sequence: str, error: str | None) -> SampleProfile:
+        """One of ``chosen_records`` as a sample: its profile, or why it has none."""
+        return self._sample_profile(sample_id, sequence, error)
+
+    def _selected(self, file_path: str) -> dict[int, SelectedSample]:
+        """The records to report, by their place in the file (``select_samples``)."""
+        self._check_paths(file_path)
+        ids = [name for name, _ in self._scanned(file_path)]
+        chosen = select_samples(file_path, ids, self.sample_id, NO_SAMPLES)
+        return {sample.file_index: sample for sample in chosen}
 
     def _scanned(self, file_path: str) -> list[tuple[str, int]]:
         """Each record's id and length (``fasta_reading.scan``), from one pass over the
