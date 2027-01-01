@@ -13,13 +13,19 @@ The file is unpickled by the workers, so it must be the parent's and no one else
   0600) inside a directory made with ``mkdtemp`` (mode 0700) for this pool alone;
 - a worker is sent the SHA-256 of the bytes with the path and loads nothing that does
   not have it: not another file at the path, not one cut short, not an earlier pool's;
-- the directory is removed when the pool ends, however it ends: its units done, a
-  worker killed, the pool broken, Ctrl-C, an exception in the parent. A parent that is
-  itself killed outright (SIGKILL) cannot remove it.
+- the directory is removed when the pool ends: its units done, a worker killed, the
+  pool broken, Ctrl-C, an exception in the parent.
 
-Where the file cannot be made or written (no temporary directory that can be written to,
-a full disk) the bytes go down the pipe as before: the run is the same, its start slower,
-and nothing is said, since what a run says must not depend on the hand-over.
+A parent ended by a signal other than Ctrl-C (SIGTERM, SIGHUP, SIGKILL) removes nothing:
+the directory and its file stay in the temporary directory, about 1.4 MB, mode 0600, the
+tree's data and no sample's. No signal handler is set to prevent it: one would stop a run
+under ``nohup``, and would change the process of a caller of the Python API.
+
+The temporary directory is Python's (``tempfile.gettempdir``): TMPDIR, then the system's,
+and the current directory when none of those can be written to, so the file can be made
+there. Where it cannot be made or written at all (nowhere to write, a full disk) the bytes
+go down the pipe as before: the run is the same, its start slower, and nothing is said,
+since what a run says must not depend on the hand-over.
 """
 
 from __future__ import annotations
@@ -69,7 +75,8 @@ def _filed(folder: str, frozen: bytes) -> Filed | bytes:
 def handed_over(frozen: bytes) -> Iterator[Filed | bytes]:
     """What to start a pool's workers with: while this is open, the file that holds
     ``frozen``; ``frozen`` itself where no file can be written. The file and its
-    directory are removed on the way out, whatever the way."""
+    directory are removed on the way out, by a return or an exception; not if the
+    process is ended by a signal."""
     try:
         folder = tempfile.mkdtemp(prefix=PREFIX)
     except OSError:

@@ -3,7 +3,8 @@
 
 The bytes are unpickled by the workers, so the file is the run's alone: made with
 ``mkstemp`` in a directory of the run's own, checked against a digest before it is loaded,
-and removed when the pool ends, however it ends. Where no file can be written the
+and removed when the pool ends, by a return or an exception (a parent ended by a signal
+other than Ctrl-C leaves it). Where no file can be written the
 classifier goes down the pipe, as before.
 """
 

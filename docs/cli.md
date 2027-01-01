@@ -103,8 +103,8 @@ Options:
                                   samples 512 at a time, a FASTA's records or an HSD file's rows 32
                                   or fewer at a time, any other file whole. The output is that of
                                   one process. About 205 MB a process, and about a second of CPU to
-                                  start one: more of them than the machine has cores, or than the
-                                  run has seconds of work, do not make it faster  [default: 1; x>=1]
+                                  start one: more of them than the machine has cores do not make a
+                                  run faster  [default: 1; x>=1]
   -q, --quiet                     Print no progress lines (errors and warnings are still printed)
   --help                          Show this message and exit.
 ```

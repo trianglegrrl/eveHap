@@ -264,10 +264,23 @@ submits take 0.03 to 0.06 s.
 that cannot be guessed, opened exclusively, mode 0600) inside a directory made with
 `mkdtemp` (mode 0700) for that pool. A worker loads nothing whose digest is not the one it
 was sent: not another file at the path, not one cut short, not an earlier pool's. The
-directory is removed when the pool ends, however it ends (done, a worker killed, the pool
-broken, Ctrl-C, an exception in the parent), and a pool made after a break writes its own.
-A parent killed outright (SIGKILL) cannot remove it; the system's temporary directory is
-where it is left.
+directory is removed when the pool ends (done, a worker killed, the pool broken, Ctrl-C,
+an exception in the parent), and a pool made after a break writes its own.
+
+**What a signal leaves.** A parent ended by a signal other than Ctrl-C (SIGTERM, SIGHUP,
+SIGKILL) removes nothing: the directory `evehap-workers-*` and its file stay in the
+temporary directory, about 1.4 MB, mode 0600, the tree's data (and the path of the weights
+file) and no sample's. Seen in the review's challenge: SIGTERM and SIGHUP, to the parent
+or to its process group, 4 workers; the base left nothing, having no file. Signal handlers
+were proposed and not taken: with SIGHUP ignored, as `nohup` leaves it, a run finishes and
+writes its output today, and with a handler it stopped with exit 129 and none; the parent
+would exit 143 where it now dies by the signal; and the pool is reached from the Python
+API, whose caller's process a handler would change. Removing the file once every worker
+has read it needs a channel the pool does not have, and a kill in the first second would
+still leave it. The temporary directory is Python's: the current directory when no other
+can be written to, so the file can be made there (private, checked and removed all the
+same). R30 is the task for the older fault beside this one: workers left running when the
+parent alone is killed.
 
 **No file can be written** (no temporary directory that can be written to, a full disk):
 the bytes go down the pipe as before. The run is the same and its start slower; nothing is
@@ -282,10 +295,18 @@ a test runs the command with `fork` as well.
 - *The pool's `initializer` and `initargs`:* that is the hand-over that was slow. Under
   `spawn` the arguments are pickled into the bytes written to the worker's pipe when it is
   started, which is at `submit`; there is no later, unwaited moment to send them.
-- *Each worker builds the classifier from the tree's path:* R3's review turned it down,
-  and the reasons stand: a worker would print the tree's warnings again, would read a
-  tree that may not be the one the parent hashed for the provenance, and would spend the
-  parse (about 1 s) on every worker.
+- *Each worker builds the classifier from the tree's path:* it gets most of the gain, and
+  was not taken for what it adds, not for its cost. The cost is small: about 0.1 s of CPU
+  a worker to build from the path (0.09 to 0.13 s over six kinds of tree), against 0.01
+  to 0.05 s to unpickle. (This section first said "about 1 s"; that was wrong.) The
+  challenge built it and timed the 2,534-row HSD on rcrs, median seconds: 8 workers, base
+  4.02, the file 2.61, the path 2.75; 16 workers, 4.46, 3.27, 3.45; and 3,308 rows on 1
+  worker against 3, 0 differ. The reasons that stand for the file: the path is a recipe
+  (tree and weights with their checksums, root, method, `top_n`, the loader's warnings
+  silenced) that must be kept in step with the parent, so that any later option that
+  alters the classifier and is left out of it changes calls on workers only; and a tree
+  changed or removed while a run goes on breaks the workers, where the file holds what
+  the parent hashed. For the path: no pickle on disk and nothing to clean up.
 - *Shared memory (`multiprocessing.shared_memory`):* a name in a shared namespace, a
   resource tracker to satisfy on every exit path, and no gain over a file read once.
 - *A file descriptor inherited by the workers:* `spawn` closes every descriptor but the
@@ -293,7 +314,9 @@ a test runs the command with `fork` as well.
 
 **What is not fixed.** A worker still costs about 1 s of CPU to start (its interpreter,
 its imports, the classifier's tables): 0.9 to 1.2 s on a laptop, measured as the CPU of a
-run on N workers less that of one process, over N. More workers than cores, or than the
-run has seconds of work, do not make a run faster, and the help says so. A cap on the
+run on N workers less that of one process, over N. More workers than cores do not make
+a run faster, and the help says so. (The help first added "or than the run has seconds of
+work"; that was false and is gone: 400 HSD rows took 2.24 s on 1 worker and 1.33 s on 8.)
+A cap on the
 workers started was considered and not built: it would change what `--workers N` does,
 and the number of real cores is not to be had from the standard library (TASKS.md R29).

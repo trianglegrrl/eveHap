@@ -50,7 +50,9 @@ All notable changes to eveHap are written here. The format follows
   R29). The classifier is handed to them in a private temporary file (mode 0600, in a
   directory of the run's own, checked against a digest, removed when the run ends) in
   place of each worker's pipe; where no file can be written, it goes down the pipe as
-  before. On a laptop, starting 16 workers took the parent 1.3 to 2.9 s and now takes 0.03
+  before. A run ended by a signal other than Ctrl-C (SIGTERM, SIGHUP, SIGKILL) leaves the
+  file in the temporary directory, as `evehap-workers-*`: about 1.4 MB of tree data, no
+  sample data. On a laptop, starting 16 workers took the parent 1.3 to 2.9 s and now takes 0.03
   to 0.06 s; the 2,534-record FASTA on 8 workers went from 8.7 s to 5.9 s and the
   2,534-row HSD from 3.1 s to 2.7 s. No output changes: 48,059 rows compared with the
   commit before on 1, 2 and 4 workers, 0 differ. The help says that a worker takes about

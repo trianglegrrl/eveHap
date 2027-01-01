@@ -5358,15 +5358,21 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
     `initializer`/`initargs` is the hand-over that was slow (under `spawn` the arguments
     are written to the worker's pipe when it is started, at `submit`, and a pipe holds 64
     KiB of the 1.4 MB); building the classifier in each worker from the tree's path was
-    turned down in R3's review (the tree's warnings said again, a tree that may not be the
-    one hashed, about 1 s of parsing a worker); shared memory has a name in a shared
+    not taken because it is a recipe (tree, weights, checksums, root, method, `top_n`)
+    that must be kept in step with the parent, and a tree changed mid-run breaks the
+    workers; its cost is about 0.1 s of CPU a worker, against 0.01 to 0.05 s to unpickle,
+    not the "about 1 s" this entry first gave; shared memory has a name in a shared
     namespace and a tracker to satisfy; an inherited descriptor does not survive `spawn`.
   - **The file is unpickled, so:** `mkstemp` (mode 0600, a name not to be guessed) inside
     a `mkdtemp` directory (0700) of the pool's own; the worker is sent the SHA-256 and
-    loads nothing without it; removed when the pool ends, on every path (done, a worker
-    killed, the pool broken, Ctrl-C, an exception in the parent); a pool made after a
-    break writes its own after the broken one's is gone. Not removed if the parent itself
-    is killed with SIGKILL.
+    loads nothing without it; removed when the pool ends (done, a worker killed, the
+    pool broken, Ctrl-C, an exception in the parent); a pool made after a break writes
+    its own after the broken one's is gone. **Not removed if the parent is ended by a
+    signal other than Ctrl-C (SIGTERM, SIGHUP, SIGKILL):** `evehap-workers-*` and its file
+    stay in the temporary directory, about 1.4 MB, mode 0600, tree data only, no sample
+    data. (This entry first said SIGKILL alone; the challenge sent SIGTERM and SIGHUP.)
+    The temporary directory is Python's, which ends at the current directory when no
+    other can be written to.
   - **No file can be written** (no temporary directory, a full disk): chosen, the present
     hand-over down the pipe, silently, since stderr must not depend on it. Tested for
     `mkdtemp` failing, `mkstemp` failing and a write failing part-way (nothing left).
@@ -5416,9 +5422,8 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
     cores, and the standard library does not give real cores; (b) start no more workers
     than the run has units over some number: the units are known only for the first file;
     (c) say on stderr that N is more than the cores: changes stderr by worker count, which
-    the proof forbids. Recommended: none; the help text only, as built: "about a second
-    of CPU to start one: more of them than the machine has cores, or than the run has
-    seconds of work, do not make it faster".
+    the proof forbids. Recommended: none; the help text only: "about a second of CPU to
+    start one: more of them than the machine has cores do not make a run faster".
   - **Planted faults** (22, each against `tests/test_workers_start.py`; 22 caught): the
     file not removed; removed only when the run ends well; its directory left; a removal
     that fails failing the run; removed before the pool starts; the digest not checked;
@@ -5437,12 +5442,50 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
     `evehap-workers-*` directory left in the temporary directory after it. `ruff`,
     `black`: clean; `mypy`: the 4 errors every base has. One error site added to the
     inventory (`worker_handover.handed_bytes`).
+  - **Reviewed and challenged (2027-01-01; 3 findings hold, 1 corrected, 0 wrong, 0 not
+    required, 1 added; `/tmp/r29-challenge/report.md`): text only, the file kept, no
+    signal handlers.** Changed for it, no code: (1) the clean-up text above, here, in
+    the module, the design and the changelog; (2) the help lost "or than the run has
+    seconds of work", which was false (400 HSD rows: 2.24 s on 1 worker, 1.33 s on 8);
+    (3) the figure for building from the path, above. The challenger built that route
+    and timed the 2,534-row HSD, rcrs, median: 8 workers, base 4.02 s, the file 2.61 s,
+    the path 2.75 s; 16 workers, 4.46, 3.27, 3.45 s; (4) the current directory, above;
+    (5) R30, the older fault found beside this. Signal handlers were not built: with
+    SIGHUP ignored, as under `nohup`, a run that finishes today stopped with exit 129 and
+    no output. Fast tier after these changes, 2 pytest workers: 8,837 passed, 16 skipped.
+    The challenger's 8,836 and 17 is one test,
+    `test_the_installed_metadata_version_is_the_package_version`
+    (`tests/test_packaging.py`): it skips where the evehap installed is another
+    checkout's, and the challenger's copy (`/tmp/r29-challenge/file`) has no environment
+    of its own. Run there with this worktree's environment it skips with that reason; 24
+    passed and 1 skipped here against 23 and 2 there.
   - **Left for the R16 end verification (VM):** the FASTA and the HSD on 1, 4, 8, 12, 16,
     20, 32 and 44 workers, same bytes, and whether 44 is now no slower than 20; the time
     the parent spends starting 44 workers; a temporary directory on a network or a slow
     disk; Linux, where `/tmp` may be a tmpfs counted as memory (1.4 MB); Python 3.11 to
-    3.14; the whole suite with the slow tests; a review of this change in a fresh
-    context.
+    3.14; the whole suite with the slow tests; a tree file changed during a run.
+
+- [ ] **R30** A run whose parent is killed leaves its workers running _(lead, 2027-01-01 UTC, from the challenge of R29's review; older than R29)_  
+  Not built; the task only. With `--workers` above 1, a signal that ends the parent alone
+  (SIGTERM, SIGHUP or SIGKILL sent to its process id, as a scheduler or `kill PID` does)
+  leaves the worker processes alive: on the base `21e6e63`, 4 workers, SIGTERM to the
+  parent only, 5 processes were still alive after 60 s (543 MB resident at 3 s). A signal
+  to the whole process group stops them, and Ctrl-C is handled. Since R29 such a parent
+  also leaves its hand-over file (about 1.4 MB, tree data only).
+  - **Tried by the challenger** (`/tmp/r29-challenge/watch`, 11 lines in
+    `evehap/workers.py`): a daemon thread in each worker waits on
+    `multiprocessing.parent_process().sentinel`, removes the hand-over directory and
+    ends the worker with `os._exit(1)`. After SIGTERM, SIGHUP and SIGKILL to the parent:
+    no process and no file left; Ctrl-C still exits 130 with its output. No signal
+    handler is involved, so `nohup` and a caller of the Python API are not touched.
+  - **It does not help** when the whole group is killed at once: the workers die with
+    the parent and the file stays, so R29's text on what a signal leaves holds either way.
+  - **To do, tests first:** a worker ends within a second or two of its parent's death by
+    each of the three signals (the command, real processes); the hand-over directory is
+    gone; Ctrl-C, a worker killed, a broken pool and a normal end are as now, bytes and
+    exit code; under `fork` as under `spawn`; no thread is left in a worker that ends
+    normally; a worker in the middle of a unit in C code (htslib, the aligner) still
+    ends. Then 1 against 2 and 4 workers on the R27 to R29 sets, and Linux.
 
 - [x] **R21** The Rust call hands back only what `classify` reads _(lead, from R16's profile and R15's "Left", 2026-12-31)_  
   R15 asked for timers inside `Scorer.score` before any design. Done here, in a scratch build
