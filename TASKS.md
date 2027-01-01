@@ -2508,6 +2508,27 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
     and `D` as a deletion. Huber 2018 2.2 lists both among the ambiguous symbols, and 2.1
     only reads the `d` of one GenBank record as a deletion; mitoLEAF converts a capital `D`
     only.
+  _Progress (empop-notation, 2027-01-01):_ the reader is built as `docs/design/hsd-notation.md`
+  designs it, in eight commits (34106a7 to acb6206) and two of tests after them: the page
+  `docs/notation.md` with its copy in the skill; malformed tokens refused aloud with the
+  reason; an insertion not moved past a listed position; two tokens at one position both
+  kept (`AlleleObservation.other_states`, `HSD_TWO_BASES`); the lower-case rule
+  (`HSD_LOWER_CASE`); `D` (`HSD_CAPITAL_D`); `--notation phylotree|empop`; B21's spellings.
+  128 expected failures turned green (8, 11, 11, 16, 1, 59 and 22 by commit), and none
+  that was not meant to. **105 stay red, which is why the task is not ticked:** 99 of gap 6
+  (a FASTA record is not read as the published alignment; A39) and 6 of gap 7 (the output
+  is not an EMPOP profile; B24). Checked on the laptop at the head against 21e6e63, row by
+  row on every field but provenance: 1000 Genomes as HSD, 2,534 rows, 0 differ on each of
+  `rcrs`, `rsrs`, `rcrs17` and a mitoLeaf tree; the same without `3107`, 0 of 2,534; the
+  fixture, 0 of 4; Haplogrep 3's examples, 0 of 120; a local set of 130, 2 differ, both in
+  `warnings` alone (`16183C 16183d` now carries `HSD_TWO_BASES`). 3,000 random lines with
+  tokens that contradict each other, each in both orders, under no option, `empop` and
+  `phylotree`, on `rcrs` and the mitoLeaf tree: 0 of 18,000 pairs depend on the order, no
+  error row. `--workers 1` and `4` give the same bytes, and both scorers the same rows. The
+  2,534 rows take 9.6 to 9.7 s before and after. 185 planted faults, the design's wrong
+  builds among them: at least one test fails under each but three, of which two change
+  nothing in the built code and one did not take; every passing test of the notation files
+  fails under at least one. The fast tier passes with 2 workers.
 - [ ] **B24** An export in EMPOP's notation _(owner, 2027-01-01, R-287: "Keep; export after the fix (Recommended)")_  
   Not worked. Moved to a point release (owner, 2027-01-01, R-298: "Export and wheel move;
   guidance stays"; R-299 leaves the export out of 2.0.0's EMPOP scope). eveHap's output is

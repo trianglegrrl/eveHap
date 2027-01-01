@@ -199,9 +199,12 @@ All notable changes to eveHap are written here. The format follows
     and Haplogrep 3 calls the deeper haplogroup at 164 of them.
   - Not measured: CRAM input, and the mitoLeaf tree.
 - **The row of an HSD line with one of these tokens changes** (TASKS.md B23, B21;
-  `docs/notation.md`). On lines without them nothing moves: of the 2,534 1000 Genomes rows
-  as HSD, Haplogrep 3's 120 example rows, the 130 rows of another local set and the 4 rows
-  of the fixture, against the commit before, 2 rows differ, both named below.
+  `docs/notation.md`). On lines without them nothing moves. Against the commit before,
+  row by row on every field but provenance: the 2,534 1000 Genomes rows as HSD on `rcrs`,
+  `rsrs`, `rcrs17` and a mitoLeaf tree, 0 differ on each; the same file without `3107`
+  tokens, 2,534 rows, 0 differ; Haplogrep 3's 120 example rows, 0 differ; the 4 rows of
+  the fixture, 0 differ; the 130 rows of another local set, 2 differ, in `warnings` alone,
+  both named below.
   - A base written before the position that is not the rCRS base (`A3010G`, `A3010A`) is
     refused aloud: the token is skipped with `HSD_SKIPPED_POLYS`, the note on stderr says
     why, and the position is not observed. It was read as if the base were the reference,
