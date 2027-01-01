@@ -18,6 +18,11 @@ COVERED = GENOME - 1
 SKIPPED = "HSD_SKIPPED_POLYS"
 HOTSPOT = "HOTSPOT_VARIANT"
 MIXED = "AMBIGUOUS_BASE"
+#: The warning codes the owner's decisions ask for (TASKS.md B23, R-284 to R-286). The names
+#: are the plan's proposal: eveHap has none of them yet, and a rename changes these lines only
+LOWER_CASE = "HSD_LOWER_CASE"
+CAPITAL_D = "HSD_CAPITAL_D"
+TWO_BASES = "HSD_TWO_BASES"
 NINE = " ".join(f"{p}d" for p in range(8281, 8290))
 NINE_INSERTED = " ".join(f"8289.{i}{b}" for i, b in enumerate("CCCCCTCTA", start=1))
 
@@ -252,16 +257,16 @@ FORMS = [
 class Unclear:
     """``written`` on the motif of ``node`` says that ``position`` is not one known base, so
     the sample is ``node`` and no more: ``firm``, the variant of the branch of ``child``, is
-    not the sample's. ``alleles`` is the mixed site to report ("": none, as for N);
-    ``warnings`` the row's (None: some warning, which one is the owner's to say)."""
+    not the sample's. ``alleles`` is the mixed site to report ("": none, as for N; None: not
+    decided, not asserted); ``warnings`` the row's."""
 
     node: str
     written: str
     position: int
     firm: str
     child: str
-    alleles: str
-    warnings: tuple[str, ...] | None
+    alleles: str | None
+    warnings: tuple[str, ...]
     source: str
     gap: str = ""
 
@@ -274,38 +279,23 @@ UNCLEAR = [
     Unclear("H", "3010R", 3010, "3010A", "H1", "AG", (MIXED,), "ISFG rec. 8: A and G is R"),
     Unclear("H", "G3010R", 3010, "3010A", "H1", "AG", (MIXED,), "ISFG 3.2: T152Y"),
     Unclear("H", "3010N", 3010, "3010A", "H1", "", (), "ISFG rec. 8: N is no call"),
-    Unclear(
-        "H",
-        "3010a",
-        3010,
-        "3010A",
-        "H1",
-        "",
-        None,
-        "ISFG 3.2; EMPOP Mitotype; Huber 2018 2.1 (249g): lower case is the base and a gap",
-        "gap 3",
-    ),
+    # --- lower case, decided by the owner (R-284): the rCRS base, a transition from it or an
+    # --- insertion in lower case is unclear, not scored, with a warning
+    Unclear("H", "3010a", 3010, "3010A", "H1", None, (LOWER_CASE,), "R-284: a transition", "gap 3"),
+    Unclear("H", "152c", 152, "152C", "H+152", None, (LOWER_CASE,), "R-284: a transition", "gap 3"),
     Unclear(
         "H40",
         "5752.1a",
         5752,
         "5752.1A",
         "H40a",
-        "",
         None,
-        "ISFG 3.2: 315.1c is with and without the insertion",
+        (LOWER_CASE,),
+        "R-284: an insertion",
         "gap 3",
     ),
     Unclear(
-        "H2a5b",
-        "249a",
-        249,
-        "249d",
-        "H2a5b1",
-        "",
-        None,
-        "SWGDAM supplement: 249a is A and a deletion at 249",
-        "gap 3",
+        "H2a5b", "249a", 249, "249d", "H2a5b1", None, (LOWER_CASE,), "R-284: the rCRS base", "gap 3"
     ),
 ]
 
@@ -525,7 +515,7 @@ RECORDS = [
     Record(
         "H",
         "308d 309d 315.1C",
-        "Bandelt 2008 Table 3, type 5/6",
+        "Bandelt 2008 Table 3, type 5/6; `308T 310d` is from Table 1",
         "308d 309d 315.1C",
         "308T 310d",
         extra=("308d", "309d"),
@@ -558,6 +548,7 @@ TODAY: dict[str, str] = {
     "H:309+CC": "warnings",
     "H:523- 524-": "warnings",
     "H:3010a": "call firm covered warnings",
+    "H:152c": "call firm covered warnings",
     "H40:5752.1a": "call firm covered warnings",
     "H2a5b:249a": "covered warnings",
     "H:A3010A": "warnings covered",

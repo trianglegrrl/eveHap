@@ -45,17 +45,20 @@ from click.testing import CliRunner
 
 from evehap.cli import main
 from tests.empop_notation_forms import (
+    CAPITAL_D,
     COVERED,
     FORMS,
     GENOME,
     HOTSPOT,
     LAYOUTS,
+    LOWER_CASE,
     RANGES,
     RECORDS,
     REFUSED,
     SEPARATED,
     SKIPPED,
     TODAY,
+    TWO_BASES,
     UNCLEAR,
     WHOLE,
     Form,
@@ -115,7 +118,7 @@ def rows(tmp_path_factory: pytest.TempPathFactory) -> dict[str, dict[str, Any]]:
     lines |= {f"parent of {f.node}": motif(f.node, f.stands_for) for f in SEPARATED}
     lines |= {row.id: f"{motif(row.node)} {row.written}".strip() for row in UNCLEAR + REFUSED}
     lines |= {f"child of {u.id}": f"{motif(u.node)} {u.firm}".strip() for u in UNCLEAR}
-    lines["two bases"] = f"{motif('H')} 152C 152T"
+    lines |= {f"two bases: {written}": f"{motif('H')} {written}" for written in TWO_AT_152}
     lines["D"] = f"{motif('H2a5b')} 249D"
     lines["transversion"] = f"{motif('H1')} 4763a"
     return _run_lines(tmp_path_factory.mktemp("empop"), lines)
@@ -214,8 +217,8 @@ def test_an_unclear_base_is_not_a_firm_variant(unclear: Unclear, rows: dict[str,
     assert unclear.firm not in row["found_mutations"] + row["extra_mutations"], unclear.source
 
 
-# A lower-case base is left out: whether it is reported as a mixed site is question 1
-@pytest.mark.parametrize("unclear", _cases([u for u in UNCLEAR if u.warnings is not None], "sites"))
+# A lower-case base is left out: the decision (R-284) does not say it is a mixed site
+@pytest.mark.parametrize("unclear", _cases([u for u in UNCLEAR if u.alleles is not None], "sites"))
 def test_an_unclear_base_reports_the_bases_of_its_code(
     unclear: Unclear, rows: dict[str, Any]
 ) -> None:
@@ -231,20 +234,9 @@ def test_an_unclear_base_is_not_a_covered_position(unclear: Unclear, rows: dict[
     assert rows[unclear.id]["coverage_fraction"] == covered, unclear.source
 
 
-@pytest.mark.parametrize(
-    "unclear", _cases([u for u in UNCLEAR if u.warnings is not None], "warnings")
-)
+@pytest.mark.parametrize("unclear", _cases(UNCLEAR, "warnings"))
 def test_an_unclear_base_warns_as_the_source_says(unclear: Unclear, rows: dict[str, Any]) -> None:
-    assert rows[unclear.id]["warnings"] == list(unclear.warnings or ()), unclear.source
-
-
-@pytest.mark.parametrize("unclear", _cases([u for u in UNCLEAR if u.warnings is None], "warnings"))
-def test_a_lower_case_base_is_not_read_without_a_word(
-    unclear: Unclear, rows: dict[str, Any]
-) -> None:
-    """Which warning is the owner's to say (TASKS.md B23, question 1); that there is one is
-    not."""
-    assert rows[unclear.id]["warnings"] != [], unclear.source
+    assert rows[unclear.id]["warnings"] == list(unclear.warnings), unclear.source
 
 
 @pytest.mark.parametrize("unclear", UNCLEAR, ids=[u.id for u in UNCLEAR])
@@ -285,30 +277,56 @@ def test_an_unreadable_form_is_not_a_covered_position(
     assert rows[refused.id]["coverage_fraction"] == covered, refused.source
 
 
-# --- forms whose reading is an open question for the owner (TASKS.md B23): only what
-# --- every reading on the table agrees on is asserted
+# --- readings the owner decided on 1 Jan 2027 (TASKS.md B23, R-284 to R-286)
+
+#: Two tokens at one position, the variant and the rCRS base, in both orders. Haplogrep
+#: 3.3.2 (tree phylotree-fu-rcrs@1.3, run 2027-01-01) calls H's motif with either `H+152`
+#: and lists `152T` as a private mutation; H+152 is H with `152C` and nothing else
+TWO_AT_152 = ("152C 152T", "152T 152C")
+#: The order whose call is wrong today: the last token wins
+CALL_WRONG_TODAY = {"152C 152T"}
 
 
-@pytest.mark.xfail(strict=True, reason="TASKS.md B23 gap 5")
-def test_two_bases_at_one_position_are_not_read_without_a_word(rows: dict[str, Any]) -> None:
-    """``152C 152T``: refused, or a mixed site (question 3). Either way there is a warning;
-    today 152T, the rCRS base, silently replaces 152C."""
-    assert rows["two bases"]["warnings"] != []
+def _two(written: str, fails_today: bool) -> Any:
+    marks = (pytest.mark.xfail(strict=True, reason="TASKS.md B23 gap 5"),) if fails_today else ()
+    return pytest.param(written, id=written, marks=marks)
 
 
-def test_a_capital_d_is_a_deletion_or_a_mixed_site(rows: dict[str, Any]) -> None:
-    """``249D``: a deletion (Haplogrep's HSD) or A, G or T (IUPAC; ISFG 3.2), question 2.
-    Either way the sample, H2a5b's motif, is not called H2a5b with 249 read as A in
-    silence: it is H2a5b1, whose branch is 249d, or it carries a warning."""
-    row = rows["D"]
-    assert row["haplogroup"] == "H2a5b1" or row["warnings"] != []
+@pytest.mark.parametrize("written", [_two(w, w in CALL_WRONG_TODAY) for w in TWO_AT_152])
+def test_two_bases_at_one_position_keep_the_variant(written: str, rows: dict[str, Any]) -> None:
+    """R-286, "Keep both, as Haplogrep 3": the variant is scored in either order. Today the
+    last token wins, so `152C 152T` is `H`."""
+    assert rows[f"two bases: {written}"]["haplogroup"] == "H+152"
+
+
+@pytest.mark.parametrize("written", [_two(w, True) for w in TWO_AT_152])
+def test_two_bases_at_one_position_carry_a_warning(written: str, rows: dict[str, Any]) -> None:
+    assert rows[f"two bases: {written}"]["warnings"] == [TWO_BASES]
+
+
+def test_a_capital_d_is_a_deletion(rows: dict[str, Any]) -> None:
+    """R-285: `249D` is a deletion, as `249d` is. H2a5b1 is H2a5b with `249d` and nothing
+    else; read as IUPAC's A, G or T, or as the rCRS base, the sample is `H2a5b`."""
+    assert rows["D"]["haplogroup"] == "H2a5b1"
+
+
+@pytest.mark.xfail(strict=True, reason="TASKS.md B23 gap 9")
+def test_a_capital_d_carries_a_warning(rows: dict[str, Any]) -> None:
+    """R-285: "warn on D is okay"; `249d` stays quiet (its row in FORMS)."""
+    assert rows["D"]["warnings"] == [CAPITAL_D]
+
+
+def test_a_lower_case_transversion_is_firm(rows: dict[str, Any]) -> None:
+    """R-284: a lower-case transversion is firm, PhyloTree's spelling. `4763a` on H1: H1am
+    is H1 with `4763A` (C to A) and nothing else; read as a mixture with a deletion the
+    sample is `H1`."""
+    assert rows["transversion"]["haplogroup"] == "H1am"
 
 
 @pytest.mark.xfail(strict=True, reason="TASKS.md B23 gap 3")
-def test_a_lower_case_transversion_is_not_read_without_a_word(rows: dict[str, Any]) -> None:
-    """``4763a`` on H1 (H1am is H1 with 4763A, a transversion): unclear by ISFG, firm with
-    a warning by B21's proposal (question 1). Either way there is a warning."""
-    assert rows["transversion"]["warnings"] != []
+def test_a_lower_case_transversion_carries_a_warning(rows: dict[str, Any]) -> None:
+    """R-284: "with a warning naming both readings"; never silent."""
+    assert rows["transversion"]["warnings"] == [LOWER_CASE]
 
 
 # --- the layout of the line, the range
