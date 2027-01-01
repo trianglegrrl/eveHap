@@ -156,6 +156,7 @@ THRESHOLDS: dict[str, tuple[Any, str | Callable[[Any], str]]] = {
 NOT_THRESHOLDS = {
     "adapters.microarray.NAMES_SHOWN": "printing",
     "adapters.hsd_notes.SKIPPED_SHOWN": "printing",
+    "adapters.hsd_notes.PLACEHOLDER": "the rCRS's position without a base, not a limit",
     "adapters.microarray.HEAD_LINES": "how much of a file is read to tell its format",
     # How numbers are printed (docs/outputs.md)
     "output.result.CONFIDENCE_DECIMALS": "printing",

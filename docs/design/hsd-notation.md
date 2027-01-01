@@ -330,6 +330,12 @@ time and names the tag of the version that printed it.
   deletion as a mixture. See PAGE#two-tokens". The tokens are the sample's own, by
   position; the first five positions are named, then how many more, as the note of
   `HSD_SKIPPED_POLYS` does.
+- G3 at 3107 (added after the build's review, which found G3 false there): "sample S: two
+  different tokens at 3107 (3107C 3107T): neither is read. 3107 is the rCRS's placeholder,
+  where no sequence has a base, so nothing written there is scored or listed. See
+  PAGE#two-tokens". The row carries `HSD_TWO_BASES` as anywhere; G3 itself names the
+  tokens of the other positions only, and is not said for a line whose only such position
+  is 3107.
 - G4: "read as ISFG and EMPOP notation: a lower-case base is a mixture with a deletion, D
   is A, G or T, and d is that or a deletion: each a mixed site that is not scored. An
   inserted base in lower case is not scored. The output is written as Haplogrep writes it

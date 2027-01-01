@@ -3,7 +3,7 @@
 import dataclasses
 
 from evehap.adapters.base import SampleProfile
-from evehap.adapters.hsd_guidance import ONCE_A_FILE, TWO_BASES, said
+from evehap.adapters.hsd_guidance import ONCE_A_FILE, TWO_AT_PLACEHOLDER, TWO_BASES, said
 from evehap.core.polys import DELETED
 from evehap.core.profile import MTDNA_LENGTH, AlleleObservation
 
@@ -16,6 +16,8 @@ TWO_TOKENS_KEY = "hsd_two_tokens"
 #: How many skipped polymorphisms, or positions written twice, a note names before
 #: "and N more"
 SKIPPED_SHOWN = 5
+#: The rCRS's placeholder position: it has no base, and nothing written there is read
+PLACEHOLDER = 3107
 
 
 def tokens_of(found: AlleleObservation) -> str:
@@ -36,10 +38,12 @@ def _two_tokens_note(file_path: str, sample_id: str, metadata: dict) -> tuple[st
     """The sentence of HSD_TWO_BASES for a sample whose line writes two different tokens
     at a position, naming them: nothing else in the output says where (TASKS.md B23)."""
     written = metadata.get(TWO_TOKENS_KEY, ())
-    if not written:
-        return ()
-    sentence = said(TWO_BASES, tokens=_shown(written))
-    return (f"{file_path}: sample {sample_id!r}: {sentence}",)
+    # at 3107 both tokens are dropped, so the sentence of the code would be false there
+    unread = tuple(tokens for tokens in written if tokens.startswith(f"{PLACEHOLDER}"))
+    kept = tuple(tokens for tokens in written if tokens not in unread)
+    sentences = [said(TWO_BASES, tokens=_shown(kept))] if kept else []
+    sentences += [said(TWO_AT_PLACEHOLDER, tokens=unread[0])] if unread else []
+    return tuple(f"{file_path}: sample {sample_id!r}: {sentence}" for sentence in sentences)
 
 
 def _skipped_note(file_path: str, sample_id: str, metadata: dict) -> tuple[str, ...]:

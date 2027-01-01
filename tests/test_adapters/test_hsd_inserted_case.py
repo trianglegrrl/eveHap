@@ -80,7 +80,7 @@ def test_an_upper_case_base_after_ins_in_mixed_case_does_not_warn(runs: dict) ->
 def test_every_spelling_the_parser_reads_is_one_the_rule_is_asked_of(token: str) -> None:
     """The list is of tokens the reader takes for an insertion: were one not, its warning
     would say nothing of the rule."""
-    assert parse_polymorphism(token)[1].position == 5752  # type: ignore[union-attr]
+    assert parse_polymorphism(token)[1].position == 5752
 
 
 @pytest.mark.parametrize("token", LOWER_TOKENS)

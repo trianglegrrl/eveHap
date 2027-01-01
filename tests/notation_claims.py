@@ -50,6 +50,8 @@ LOWER_CASE = "HSD_LOWER_CASE"
 CAPITAL_D = "HSD_CAPITAL_D"
 #: The sentence of ``--notation empop``, which is of the option and has no code
 EMPOP = "empop"
+#: The sentence for two tokens at 3107, which has the code HSD_TWO_BASES and its own words
+AT_3107 = "two-at-3107"
 MIXED = "AMBIGUOUS_BASE"
 AS_EMPOP = ("--notation", "empop")
 AS_PHYLOTREE = ("--notation", "phylotree")
@@ -271,5 +273,23 @@ CLAIMS = [
         private=("16183d",),
         unlisted=("16183C",),
         warnings=(TWO_BASES, HOTSPOT),
+    ),
+    Claim(
+        AT_3107,
+        "neither is read: two bases",
+        "H",
+        "3107C 3107T",
+        "H",
+        unlisted=("3107C", "3107T"),
+        warnings=(TWO_BASES,),
+    ),
+    Claim(
+        AT_3107,
+        "neither is read: a base and a deletion",
+        "H",
+        "3107A 3107d",
+        "H",
+        unlisted=("3107A", "3107d"),
+        warnings=(TWO_BASES,),
     ),
 ]

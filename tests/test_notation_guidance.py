@@ -17,7 +17,7 @@ import evehap
 from evehap.adapters.hsd_guidance import GUIDANCE, page_link
 from tests.empop_notation_forms import COVERED, GENOME, motif
 from tests.hsd_lines import Ran, run_lines
-from tests.notation_claims import CAPITAL_D, CLAIMS, EMPOP, LOWER_CASE, TWO_BASES, Claim
+from tests.notation_claims import AT_3107, CAPITAL_D, CLAIMS, EMPOP, LOWER_CASE, TWO_BASES, Claim
 from tests.test_notation_page import ANCHORS, PAGE, heading_ids
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -45,6 +45,11 @@ SENTENCES = {
         "token a position, or an IUPAC code for a mixture; --notation empop reads a base "
         "beside a deletion as a mixture."
     ),
+    AT_3107: (
+        "two different tokens at 3107 ({tokens}): neither is read. 3107 is the rCRS's "
+        "placeholder, where no sequence has a base, so nothing written there is scored or "
+        "listed."
+    ),
     EMPOP: (
         "read as ISFG and EMPOP notation: a lower-case base is a mixture with a deletion, D "
         "is A, G or T, and d is that or a deletion: each a mixed site that is not scored. An "
@@ -59,6 +64,7 @@ ANCHOR_OF = {
     LOWER_CASE: "lower-case",
     CAPITAL_D: "d-and-d",
     TWO_BASES: "two-tokens",
+    AT_3107: "two-tokens",
     EMPOP: "empop",
 }
 #: The sentences said once a file, whatever the number of samples that earn them
@@ -132,6 +138,11 @@ def _section(anchor: str) -> str:
     body = text.split(heading, 1)[1].split("\n#", 1)[0]
     # a quoted sentence's lines each start with the quote mark
     return " ".join(body.replace("\n> ", "\n").split())
+
+
+def test_the_page_holds_the_sentence_of_3107_word_for_word() -> None:
+    sentence = SENTENCES[AT_3107].format(tokens="3107C 3107T")
+    assert sentence in _section("two-tokens")
 
 
 def test_the_page_holds_the_two_tokens_sentence_word_for_word() -> None:
@@ -409,3 +420,38 @@ def test_the_sentences_are_on_stderr_and_not_in_the_rows(every: dict) -> None:
 
 def test_the_sentences_do_not_change_the_exit_code(every: dict) -> None:
     assert every["earning"].code == 0
+
+
+# --- two tokens at 3107, where nothing is read
+
+
+@pytest.fixture(scope="module")
+def placeholder(tmp_path_factory: pytest.TempPathFactory) -> Ran:
+    lines = {
+        "3107 alone": f"{motif('H')} 3107C 3107T",
+        "3107 and 152": f"{motif('H')} 3107T 3107C 152T 152C",
+        "152 alone": f"{motif('H')} 152C 152T",
+    }
+    return run_lines(tmp_path_factory.mktemp("placeholder"), lines)
+
+
+def test_two_tokens_at_3107_are_said_not_to_be_read(placeholder: Ran) -> None:
+    sentence = SENTENCES[AT_3107].format(tokens="3107C 3107T")
+    assert _said_of(placeholder, "s0") == [f"{sentence} See {page_link('two-tokens')}"]
+
+
+def test_a_line_with_two_tokens_at_3107_and_elsewhere_says_each_sentence(
+    placeholder: Ran,
+) -> None:
+    kept = SENTENCES[TWO_BASES].format(tokens="152C 152T")
+    unread = SENTENCES[AT_3107].format(tokens="3107C 3107T")
+    link = f"See {page_link('two-tokens')}"
+    assert _said_of(placeholder, "s1") == [f"{kept} {link}", f"{unread} {link}"]
+
+
+def test_two_tokens_elsewhere_say_nothing_of_3107(placeholder: Ran) -> None:
+    assert [line for line in _said_of(placeholder, "s2") if "3107" in line] == []
+
+
+def test_two_tokens_at_3107_keep_the_code(placeholder: Ran) -> None:
+    assert placeholder.rows["3107 alone"]["warnings"] == [TWO_BASES]

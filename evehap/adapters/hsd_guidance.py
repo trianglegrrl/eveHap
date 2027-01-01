@@ -18,6 +18,8 @@ CAPITAL_D = "HSD_CAPITAL_D"
 #: ISFG's and EMPOP's (TASKS.md B23, R-292)
 PHYLOTREE = "phylotree"
 EMPOP = "empop"
+#: The key of the sentence for two tokens at 3107, which carry HSD_TWO_BASES
+TWO_AT_PLACEHOLDER = "two-at-3107"
 NOTATIONS = (PHYLOTREE, EMPOP)
 
 #: The codes whose sentence is the same for every sample, and so is said once for a file
@@ -61,6 +63,13 @@ GUIDANCE = {
         "listed as private, unless it is the rCRS base or an excluded hotspot. Write one "
         "token a position, or an IUPAC code for a mixture; --notation empop reads a base "
         "beside a deletion as a mixture.",
+    ),
+    # of HSD_TWO_BASES where its own sentence would be false: nothing at 3107 is read
+    TWO_AT_PLACEHOLDER: Guidance(
+        "two-tokens",
+        "two different tokens at 3107 ({tokens}): neither is read. 3107 is the rCRS's "
+        "placeholder, where no sequence has a base, so nothing written there is scored or "
+        "listed.",
     ),
     # of the option, not of a token: said for every HSD file read with --notation empop
     EMPOP: Guidance(

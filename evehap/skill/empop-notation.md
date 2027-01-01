@@ -360,6 +360,12 @@ A line that writes two different tokens at one position (`152C 152T`, `152C 152A
 > unless it is the rCRS base or an excluded hotspot. Write one token a position, or an IUPAC
 > code for a mixture; --notation empop reads a base beside a deletion as a mixture.
 
+At 3107 that would be false, as nothing written there is read (see "The rCRS and 3107").
+The row carries `HSD_TWO_BASES` all the same, and the sentence is:
+
+> two different tokens at 3107 (3107C 3107T): neither is read. 3107 is the rCRS's
+> placeholder, where no sequence has a base, so nothing written there is scored or listed.
+
 - The order of the tokens does not matter. H's motif with `152C 152T`, `152C 152A` or `152C
   152d` is `H+152` in either order, as in Haplogrep v3.3.2.
 - The other token is in `extra_mutations` (`152A`, `152d`). The rCRS base (`152T`) is not

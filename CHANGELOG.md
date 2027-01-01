@@ -228,6 +228,8 @@ All notable changes to eveHap are written here. The format follows
     last base won in silence and a deletion won over a base, so H's motif with `152C 152T`
     was `H` and with `152T 152C` was `H+152`. 2 of the 130 rows write such a pair (`16183C
     16183d`): their `warnings` gain `HSD_TWO_BASES` and no other field changes.
+    At 3107, the rCRS's placeholder, nothing written is read, and the sentence for two
+    tokens there (`3107C 3107T`) says so.
   - A lower-case base is read by one rule (TASKS.md B23, R-284), with the new warning
     `HSD_LOWER_CASE` and a sentence on stderr once for the file: the rCRS base (`249a`,
     `c299`), a transition from it (`152c`, `3010a`) or an inserted base (`5752.1a`) in
