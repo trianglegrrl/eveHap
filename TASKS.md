@@ -5422,8 +5422,8 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
     cores, and the standard library does not give real cores; (b) start no more workers
     than the run has units over some number: the units are known only for the first file;
     (c) say on stderr that N is more than the cores: changes stderr by worker count, which
-    the proof forbids. Recommended: none; the help text only: "about a second of CPU to
-    start one: more of them than the machine has cores do not make a run faster".
+    the proof forbids. Recommended: none; the help text only (its words are now those
+    of "On the VM" below).
   - **Planted faults** (22, each against `tests/test_workers_start.py`; 22 caught): the
     file not removed; removed only when the run ends well; its directory left; a removal
     that fails failing the run; removed before the pool starts; the digest not checked;
@@ -5459,8 +5459,26 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
     checkout's, and the challenger's copy (`/tmp/r29-challenge/file`) has no environment
     of its own. Run there with this worktree's environment it skips with that reason; 24
     passed and 1 skipped here against 23 and 2 there.
-  - **Left for the R16 end verification (VM):** the FASTA and the HSD on 1, 4, 8, 12, 16,
-    20, 32 and 44 workers, same bytes, and whether 44 is now no slower than 20; the time
+  - **On the VM at `e381520`** (lead, 2027-01-01 UTC; 44 cores, 2,534 samples, rcrs,
+    median of 3; memory is PSS summed over the processes):
+
+    | Workers | FASTA | One HSD file | Memory, FASTA |
+    |---|---|---|---|
+    | 1 | 51.86 s | 19.98 s | 162 MB |
+    | 4 | 15.85 s | 7.22 s | 650 MB |
+    | 8 | 9.91 s | 5.21 s | 1.2 GB |
+    | 20 | 6.58 s | 4.00 s | 2.9 GB |
+    | 44 | 7.97 s | 5.74 s | 6.3 GB |
+
+    All 50 outputs the same bytes; no file left behind. **44 is still slower than 20**
+    (before, at `21e6e63`: FASTA 7.83 s on 20 and 10.19 s on 44; HSD 5.57 and 6.58 s), so
+    the goal's second half applies: the help, `docs/cli.md`, the skill page and the design
+    now tell a user not to reach for every core, with what was measured and no formula:
+    about a second to start a worker and about 150 MB (6.3 GB over 44), fastest on about
+    20 of 44, most of the gain by 4 to 8. Text only; the help, docs and skill tests run
+    again.
+  - **Left for the R16 end verification (VM):** the FASTA and the HSD on 12, 16 and 32
+    workers, to place the best count more closely than "about 20"; the time
     the parent spends starting 44 workers; a temporary directory on a network or a slow
     disk; Linux, where `/tmp` may be a tmpfs counted as memory (1.4 MB); Python 3.11 to
     3.14; the whole suite with the slow tests; a tree file changed during a run.

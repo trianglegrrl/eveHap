@@ -55,8 +55,10 @@ All notable changes to eveHap are written here. The format follows
   sample data. On a laptop, starting 16 workers took the parent 1.3 to 2.9 s and now takes 0.03
   to 0.06 s; the 2,534-record FASTA on 8 workers went from 8.7 s to 5.9 s and the
   2,534-row HSD from 3.1 s to 2.7 s. No output changes: 48,059 rows compared with the
-  commit before on 1, 2 and 4 workers, 0 differ. The help says that a worker takes about
-  a second of CPU to start, so more workers than cores do not make a run faster.
+  commit before on 1, 2 and 4 workers, 0 differ. The help says not to reach for
+  every core: a worker takes about a second to start and about 150 MB, and 2,534 samples
+  on a 44-core machine ran fastest on about 20 workers (FASTA 51.9 s on 1 worker, 15.9 s
+  on 4, 9.9 s on 8, 6.6 s on 20, 8.0 s on 44).
 
 ### Results change
 

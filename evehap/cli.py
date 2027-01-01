@@ -278,9 +278,9 @@ def main(debug: bool) -> None:
     show_default=True,
     help="Processes that read and classify the inputs: a multi-sample VCF's samples 512 at "
     "a time, a FASTA's records or an HSD file's rows 32 or fewer at a time, any other "
-    "file whole. The output is that of one process. About 205 MB a process, and about a "
-    "second of CPU to start one: more of them than the machine has cores do not make "
-    "a run faster",
+    "file whole. The output is that of one process. A process takes about a second to "
+    "start and about 150 MB, so do not reach for every core: 2,534 samples on a 44-core "
+    "machine ran fastest on about 20, and 4 to 8 gave most of the gain",
 )
 @click.option(
     "--quiet",

@@ -102,12 +102,30 @@ Options:
   --workers INTEGER RANGE         Processes that read and classify the inputs: a multi-sample VCF's
                                   samples 512 at a time, a FASTA's records or an HSD file's rows 32
                                   or fewer at a time, any other file whole. The output is that of
-                                  one process. About 205 MB a process, and about a second of CPU to
-                                  start one: more of them than the machine has cores do not make a
-                                  run faster  [default: 1; x>=1]
+                                  one process. A process takes about a second to start and about 150
+                                  MB, so do not reach for every core: 2,534 samples on a 44-core
+                                  machine ran fastest on about 20, and 4 to 8 gave most of the gain
+                                  [default: 1; x>=1]
   -q, --quiet                     Print no progress lines (errors and warnings are still printed)
   --help                          Show this message and exit.
 ```
+
+`--workers N` classifies in N processes, and the output is that of one. Each worker takes
+about a second to start and about 150 MB, so on a big machine do not give it every core: for a
+file of a few thousand samples the best count is below the core count. Measured on a 44-core
+machine (2,534 samples of the 1000 Genomes Project, the rCRS tree, median of 3 runs; memory
+is the proportional set size summed over the processes):
+
+| Workers | FASTA, 2,534 records | One HSD file, 2,534 rows | Memory, FASTA, all processes |
+|---|---|---|---|
+| 1 | 51.86 s | 19.98 s | 162 MB |
+| 4 | 15.85 s | 7.22 s | 650 MB |
+| 8 | 9.91 s | 5.21 s | 1.2 GB |
+| 20 | 6.58 s | 4.00 s | 2.9 GB |
+| 44 | 7.97 s | 5.74 s | 6.3 GB |
+
+44 workers were slower than 20, and 4 to 8 already gave most of the gain. The 50 outputs were
+the same bytes. Other machines and other sizes of file were not measured.
 
 `--json-output FILE` also writes the rows as JSON, from the same run. `-o results.tsv
 --json-output results.json` gives, byte for byte, the two files that a TSV run and a JSON run

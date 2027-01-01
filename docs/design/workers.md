@@ -315,8 +315,26 @@ a test runs the command with `fork` as well.
 **What is not fixed.** A worker still costs about 1 s of CPU to start (its interpreter,
 its imports, the classifier's tables): 0.9 to 1.2 s on a laptop, measured as the CPU of a
 run on N workers less that of one process, over N. More workers than cores do not make
-a run faster, and the help says so. (The help first added "or than the run has seconds of
+a run faster. (The help first said so, and added "or than the run has seconds of
 work"; that was false and is gone: 400 HSD rows took 2.24 s on 1 worker and 1.33 s on 8.)
 A cap on the
 workers started was considered and not built: it would change what `--workers N` does,
 and the number of real cores is not to be had from the standard library (TASKS.md R29).
+
+**Measured on the VM at `e381520`** (44 cores, 2,534 samples, rcrs, median of 3; memory is
+the proportional set size summed over the processes, about 150 MB a worker):
+
+| Workers | FASTA, 2,534 records | One HSD file, 2,534 rows | Memory, FASTA, all processes |
+|---|---|---|---|
+| 1 | 51.86 s | 19.98 s | 162 MB |
+| 4 | 15.85 s | 7.22 s | 650 MB |
+| 8 | 9.91 s | 5.21 s | 1.2 GB |
+| 20 | 6.58 s | 4.00 s | 2.9 GB |
+| 44 | 7.97 s | 5.74 s | 6.3 GB |
+
+All 50 outputs were the same bytes and no file was left behind. 44 workers are still
+slower than 20 (before R29, at `21e6e63`: FASTA 16.20 s on 4, 7.83 s on 20, 10.19 s on
+44; HSD 7.41, 5.57, 6.58 s), and 4 to 8 give most of the gain. So the help tells a user
+not to reach for every core, with this figure and no formula: only this machine and this
+size of file were measured. The laptop's "about 205 MB a worker" above was resident size,
+which counts shared pages once for every process.
