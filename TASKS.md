@@ -5029,6 +5029,27 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
     Two of the three HSD runs of the branch peaked at 235 and 236 MB; nothing is kept
     from one profile to the next, and the runs of one code have differed this much
     before (R19: 216 to 274 MB), but it is not explained here.
+  - **After the review and its challenge (accept; tally 0 hold, 1 corrected, 0 wrong, 2 not
+    required), rebased onto `hsd-workers` (`54c1e64`, R27 and R28), 2027-01-01.** The
+    challenge's test was added first (the last planted fault above). No conflict. On the
+    rebased head: the four worker test files and R20's, 761 passed; the fast tier, 2
+    workers, 8,804 passed, 16 skipped; ruff and black clean. The 2,534 as FASTA and as
+    HSD, `--workers` 1 and 4, against the outputs taken before the rebase: 10,136 rows,
+    0 differ, TSV byte for byte and JSON on every field but provenance (and the same for
+    `hsd-workers` alone). Laptop, load 16 to 31, three alternated rounds, `hsd-workers`
+    alone then this branch:
+
+    | | `hsd-workers` | This branch | Peak memory |
+    |---|---|---|---|
+    | FASTA, 1 worker | 30.11, 28.81, 29.46 s | 26.00, 25.54, 26.00 s | 202 to 214 / 205 to 257 MB |
+    | FASTA, 4 workers | 8.76, 9.07, 8.63 s | 7.97, 8.39, 7.92 s | 200 to 204 / 201 to 208 MB |
+    | HSD, 1 worker | 12.11, 11.69, 11.84 s | 9.81, 9.78, 9.76 s | 191 to 211 / 235 to 236 MB |
+    | HSD, 4 workers | 4.48, 5.00, 4.48 s | 4.40, 3.78, 3.79 s | 182 to 183 / 185 MB |
+
+    The HSD peak with one worker is higher on this branch in 5 runs of 6 (235 or 236 MB
+    against 191 to 211). It is not more live Python objects: traced by `tracemalloc`
+    the peak is 121.0 MB on `hsd-workers` and 122.1 MB here
+    (`/tmp/r20-build/mem.py`). What the allocator does with it is not explained.
   - **Left for the R16 end verification:** the timing and peak memory on the VM (the HSD
     peak above among them); the simulation (80,000 samples) and its hash; the slow tests
     and the whole suite; the validation sets; Linux and Python 3.11 to 3.14 (here Python
