@@ -103,6 +103,40 @@ All notable changes to eveHap are written here. The format follows
 
 ### Results change
 
+- **On the `rsrs` tree, eight common back-mutated states no longer weigh as rare changes**
+  (TASKS.md A44, owner ruling of 2027-01-01). Haplogrep's `weights-rsrs.txt` weighs a
+  mutation by how often the tree writes it, and the RSRS tree reaches some states mostly
+  through back mutations written another way: `16311C` is written twice, reached on 138
+  branches and weighed 8.8. eveHap reads a sample against the rCRS, where such a state is a
+  site of the sample, so a sample that lacks H1's only site and has 16311C was called
+  `H1+16311T!`. The tree is now scored with `weights-rsrs-branch-counts.txt`: Haplogrep's
+  file with the lines of 103A, 182T, 195C, 10398G, 13650T, 16189C, 16278T and 16311C
+  replaced by the weight the file's own rule gives for the branches on which the tree
+  reaches the state (1.6 to 7.6, from 8.1 to 10.0). `scripts/make_rsrs_weights.py` makes
+  it from the bundled tree and Haplogrep's file, which stays as it was.
+  BAM or CRAM reads whose mean depth is below 5x keep Haplogrep's file, by the rule and
+  the floor of the mitoLeaf weights: their row carries the new warning `LOW_DEPTH_WEIGHTS`
+  and that file's `weights_sha256`; every other row carries the new file's
+  (`4bfe3fc7...`). The `rcrs`, `rcrs17` and mitoLeaf trees are untouched.
+  Calls moved, base `3545be0` against this change, every one listed in
+  `validation/results/a44/`: 20 of the 2,534 sequences of 1000 Genomes phase 3 from FASTA,
+  the same 20 from HSD, 2 of the 129 golden records, 1 of the 4 of the HSD fixture and 0
+  of the 5 fixture read files (all below 5x); on `rcrs` and `rcrs17`, 0 rows differ.
+  Measured before the floor was built, with the new file scoring every input: the same 20
+  of 2,534 from the phase 3 VCF, 2 of 828 HGDP and 3 of 500 NYGC read sets, 1 of 100 AADR
+  read sets, and on the 40,000-sample `rsrs` simulation 12 VCF calls (10 wrong and 2
+  ancestor calls to exact) and 17 read calls, all at a nominal 0.1x to 2x, where wrong
+  calls went from 73 to 75; the floor keeps those 17 as they were. The reads and the
+  simulation are still to be run again with the floor in place. Of the 20, 14 leave
+  Haplogrep 3's `rsrs` call and 3 reach it (exact agreement 2,394 to 2,383), and 11 reach
+  its call on the `rcrs` tree; 7 move to an ancestor of the old call and 3 to a
+  descendant. Agreement with Haplogrep 3 is concordance, not accuracy (`DEVIATIONS.md`
+  D17). Every `rsrs` row not below the floor changes in `weights_sha256`, and 1,402 of the
+  2,534 in their score.
+  From Python, `Phylotree.load` of the bundled `rsrs` tree and
+  `TREE_TYPES["rsrs"]["weights"]` give the new file; pass `weights-rsrs.txt` to score
+  every sample with Haplogrep's.
+
 - **Calls on complete input can be deeper, on every tree.** A haplogroup is reported only
   if the sample supports its own branch. With a site of the branch observed against it,
   eveHap asked for at least three sites for it and no second one against, and otherwise

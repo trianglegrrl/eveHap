@@ -7,7 +7,7 @@ with, or with none, every mutation then weighing the same.
 
 from pathlib import Path
 
-from evehap.resources import BUNDLED_TREE_WEIGHTS, PHYLOTREE_DIR
+from evehap.resources import BUNDLED_TREE_WEIGHTS, LOW_DEPTH_WEIGHTS, PHYLOTREE_DIR
 
 #: Marks a back mutation in a weights file's mutation column
 BACK_MUTATION_MARK = "!"
@@ -25,6 +25,17 @@ def bundled_weights_path(tree_path: str) -> str | None:
     if weights_name is None or tree.parent != BUNDLED_PHYLOTREE_DIR:
         return None
     return str(BUNDLED_PHYLOTREE_DIR / weights_name)
+
+
+def low_depth_weights_path(weights_path: str) -> str | None:
+    """The weights file that scores reads below the depth floor in place of
+    ``weights_path`` (``LOW_DEPTH_WEIGHTS``, TASKS.md A44) if that is one of the package's
+    own files and has one, else None. A copy of a bundled file elsewhere is a custom file."""
+    weights = Path(weights_path).resolve()
+    stand_in = LOW_DEPTH_WEIGHTS.get(weights.name)
+    if stand_in is None or weights.parent != BUNDLED_PHYLOTREE_DIR:
+        return None
+    return str(BUNDLED_PHYLOTREE_DIR / stand_in)
 
 
 def load_mutation_weights(weights_path: str) -> dict[str, float]:

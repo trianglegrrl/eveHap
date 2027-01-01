@@ -125,14 +125,16 @@ def test_weights_given_are_used_at_any_depth(tmp_path: Path) -> None:
     assert UNWEIGHTED not in result.warnings
 
 
-@pytest.mark.parametrize("tree_type", ["rcrs", "rsrs", "rcrs17"])
+# The rsrs tree has a second weights file below the floor (TASKS.md A44,
+# tests/test_core/test_rsrs_branch_weights.py); neither scorer of it is unweighted
+@pytest.mark.parametrize("tree_type", ["rcrs", "rcrs17"])
 def test_a_bundled_tree_has_no_unweighted_scorer(tree_type: str) -> None:
     config = TREE_TYPES[tree_type]
     classifier = Classifier(Phylotree.load(str(config["tree"])), reference=rcrs_sequence())
-    assert classifier._unweighted is None
+    assert classifier._low_depth is None
 
 
-@pytest.mark.parametrize("tree_type", ["rcrs", "rsrs", "rcrs17"])
+@pytest.mark.parametrize("tree_type", ["rcrs", "rcrs17"])
 def test_a_bundled_tree_scores_low_depth_reads_with_its_file(tree_type: str) -> None:
     config = TREE_TYPES[tree_type]
     classifier = Classifier(Phylotree.load(str(config["tree"])), reference=rcrs_sequence())

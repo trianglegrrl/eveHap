@@ -64,7 +64,8 @@ assert format_output(rows, "tsv") + "\n" == out.getvalue()
 `evehap.classify` does what follows. To build it yourself: `evehap classify` loads the
 tree with its own weights file and passes the reference sequence to the classifier;
 leaving either out gives different results. For the RSRS tree use `tree-rsrs.xml` and
-`weights-rsrs.txt`.
+`weights-rsrs-branch-counts.txt` (reads below 5x mean depth are then scored with Haplogrep's
+`weights-rsrs.txt`, and their rows carry `LOW_DEPTH_WEIGHTS`).
 
 The input adapters are in `evehap.adapters`: `BAMAdapter`, `VCFAdapter`, `FASTAAdapter`,
 `HSDAdapter`, `MicroarrayAdapter`. `extract_profile(path)` returns the `AlleleProfile` of

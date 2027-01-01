@@ -26,6 +26,18 @@ simulation of the mitoLeaf tree the derived weights added wrong calls only in re
 below ([thresholds.md](thresholds.md), under Making a call). Input without reads (FASTA, HSD, VCF,
 arrays) is always scored with the weights.
 
+The `rsrs` tree has two weights files. Haplogrep's (`weights-rsrs.txt`) weighs a mutation by
+how often the tree writes it, and the RSRS tree reaches some states mostly through back
+mutations written another way: `16311C` is written twice and reached on 138 branches, and
+weighs 8.8, a rare change's weight. eveHap reads a sample against the rCRS, where `16311C` is
+a site of the sample, so eight such states (103A, 182T, 195C, 10398G, 13650T, 16189C, 16278T,
+16311C) are weighed by the branches on which the tree reaches them, by the same rule and on
+the file's own scale (`weights-rsrs-branch-counts.txt`,
+[design/rsrs-weights.md](design/rsrs-weights.md), TASKS.md A44). The same floor applies: BAM or
+CRAM reads whose mean depth is below 5x are scored with Haplogrep's file, as before 2.0, and
+their row carries `LOW_DEPTH_WEIGHTS`; everything else is scored with the new one. The row's
+`weights_sha256` names the file that scored it.
+
 The best-scoring haplogroup is not always the call. These rules decide what eveHap reports:
 
 - **Own sites.** eveHap reports a haplogroup only when it observed a defining site of the

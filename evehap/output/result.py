@@ -130,6 +130,12 @@ QC_WARNINGS = {
         "empty on this row. A row no score decided (TOO_FEW_SITES, no data) does not "
         "carry it"
     ),
+    "LOW_DEPTH_WEIGHTS": (
+        "Reads with a mean depth below 5x on the rsrs tree: scored with Haplogrep's weights "
+        "file as it is distributed (weights-rsrs.txt), not with the weights that follow "
+        "the tree's branch counts; weights_sha256 on this row is that file's. A row no "
+        "score decided (TOO_FEW_SITES, no data) does not carry it"
+    ),
     "ROOT_ASSUMED": (
         "The tree has no node equal to the RSRS, so it was rooted at its top node; "
         "ancestors and back-off follow the file's own rooting"

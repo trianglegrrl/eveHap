@@ -1,0 +1,3 @@
+sample	bundled_call	bundled_score	bundled_quality	bundled_call_status	new_call	new_score	new_quality	new_call_status
+HGDP00601	H4b	0.881	medium	called	H4b1	0.913	high	called
+HGDP00688	D4+195T!	0.899	medium	called	D4i	0.899	medium	called

@@ -30,7 +30,7 @@ from evehap.core.state_answers import (
     state_table,
     weight_sum,
 )
-from evehap.core.weights import load_mutation_weights
+from evehap.core.weights import load_mutation_weights, low_depth_weights_path
 
 #: A node's expected state as scored: position, state key, the insertion the key names
 #: (None for any other key), the state's weight, and whether it is the first state of its
@@ -148,8 +148,9 @@ class KulczynskiScorer:
         self._node_tables: tuple[NodeTable, ...] | None = None
         #: Which engine scores every node and ranks them
         self.engine = default_engine()
-        if weights_path is None:
-            weights_path = phylotree.weights_path
+        #: The weights file read; None for the tree's derived weights and for none
+        self.weights_path = phylotree.weights_path if weights_path is None else weights_path
+        weights_path = self.weights_path
         if weights_path is not None:
             self.weights = load_mutation_weights(weights_path)
         else:
@@ -162,14 +163,27 @@ class KulczynskiScorer:
         """A scorer of the same tree in which every mutation weighs ``DEFAULT_WEIGHT``. It
         shares this one's replayed states (the same dictionaries, so neither replays a
         node the other has) and keeps its own weighted tables."""
-        plain = copy.copy(self)
-        plain.weights = {}
-        plain.weights_derived = False
-        plain._scored = {}
-        plain._evidence_weights = None
-        plain._node_tables = None
-        plain._native = None
-        return plain
+        return self._weighing({}, None)
+
+    def low_depth(self) -> "KulczynskiScorer | None":
+        """The scorer of reads below the depth floor (``Classifier``), or None when this
+        one scores them too: the unweighted one for weights derived from the tree (TASKS.md
+        A35); one that read the stand-in of a bundled weights file that has one
+        (``low_depth_weights_path``, A44)."""
+        if self.weights_derived:
+            return self.unweighted()
+        path = low_depth_weights_path(self.weights_path) if self.weights_path else None
+        return None if path is None else self._weighing(load_mutation_weights(path), path)
+
+    def _weighing(self, weights: dict[str, float], path: str | None) -> "KulczynskiScorer":
+        """A copy with ``weights``, read from ``path``, and its own weighted tables."""
+        other = copy.copy(self)
+        other.weights, other.weights_path, other.weights_derived = weights, path, False
+        other._scored = {}
+        other._evidence_weights = None
+        other._node_tables = None
+        other._native = None
+        return other
 
     def __getstate__(self) -> dict[str, Any]:
         """The scorer without its compiled tables, which do not travel: a copy, a pickled

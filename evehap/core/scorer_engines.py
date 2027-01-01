@@ -200,17 +200,26 @@ def compare_returned(
             )
 
 
+def _twin_of(
+    scorer: KulczynskiScorer, twins: dict[int, KulczynskiScorer | None]
+) -> KulczynskiScorer | None:
+    """``scorer``'s twin for reads below the depth floor, made once and kept in ``twins``."""
+    if id(scorer) not in twins:
+        twins[id(scorer)] = scorer.low_depth()
+    return twins[id(scorer)]
+
+
 @contextlib.contextmanager
 def comparing() -> Iterator[Tally]:
     """While open, every ``score_all`` and every ``ranked`` (a classifier's reading of
     every node, TASKS.md R21) of this process also compares the two engines on its profile,
     and what it returns with the list its own engine makes from the profile itself
-    (``compare_returned``), and the tally given counts both. A scorer whose weights are
-    derived from its tree is compared with its unweighted twin as well, since a classifier
-    holds both and chooses by read depth (TASKS.md A35). Not for use from several
-    threads."""
+    (``compare_returned``), and the tally given counts both. A scorer that has a
+    twin for reads below the depth floor (``KulczynskiScorer.low_depth``) is compared with
+    it as well, since a classifier holds both and chooses by read depth (TASKS.md A35,
+    A44). Not for use from several threads."""
     tally = Tally()
-    twins: dict[int, KulczynskiScorer] = {}
+    twins: dict[int, KulczynskiScorer | None] = {}
     score_all = KulczynskiScorer.score_all
     ranked = KulczynskiScorer.ranked
 
@@ -218,10 +227,9 @@ def comparing() -> Iterator[Tally]:
         tally.profiles += 1
         tally.calling.add(self.engine)
         own = compare(self, profile, tally)[self.engine]
-        if self.weights_derived:
-            if id(self) not in twins:
-                twins[id(self)] = self.unweighted()
-            compare(twins[id(self)], profile, tally)
+        twin = _twin_of(self, twins)
+        if twin is not None:
+            compare(twin, profile, tally)
         return own
 
     def compared(

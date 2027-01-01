@@ -1,0 +1,44 @@
+set	sample_id	old_call	old_score	old_quality	new_call	new_score	new_quality	columns_differing
+fasta2534.rsrs	HG01171	A2+(64T) +16189T!	0.899	medium	A2	0.919	high	haplogroup,score,quality,branch_sites,branch_observed,branch_supporting
+fasta2534.rsrs	HG01747	H1+16311T!	0.865	medium	H	0.888	medium	haplogroup,score,branch_sites,branch_observed,branch_supporting
+fasta2534.rsrs	HG01840	M7b1a1a	0.899	medium	M7b1a1f	0.956	high	haplogroup,score,quality,path_sites,path_observed,path_supporting,path_conflicting
+fasta2534.rsrs	HG02031	M7b1a1a	0.899	medium	M7b1a1f	0.988	high	haplogroup,score,quality,path_sites,path_observed,path_supporting,path_conflicting
+fasta2534.rsrs	HG02079	M7b1a1a	0.899	medium	M7b1a1f	0.976	high	haplogroup,score,quality,path_sites,path_observed,path_supporting,path_conflicting
+fasta2534.rsrs	HG02355	M7b1a1a	0.899	medium	M7b1a1f	0.983	high	haplogroup,score,quality,path_sites,path_observed,path_supporting,path_conflicting
+fasta2534.rsrs	HG02419	L2a1+143A +16189T! (16192T) +16309A!	0.947	high	L2a1+143A +16309A!	0.947	high	haplogroup
+fasta2534.rsrs	HG02574	L3d2b	0.899	medium	L3d2	0.899	medium	haplogroup,warnings,call_status,path_sites,path_observed,path_supporting,branch_sites,branch_observed,branch_supporting
+fasta2534.rsrs	HG02728	M4''67	0.818	medium	M45	0.832	medium	haplogroup,score,path_sites,path_observed,path_conflicting,branch_sites,branch_observed,branch_supporting,branch_conflicting
+fasta2534.rsrs	HG03129	L3d2b	0.899	medium	L3d2	0.899	medium	haplogroup,warnings,call_status,path_sites,path_observed,path_supporting,branch_sites,branch_observed,branch_supporting
+fasta2534.rsrs	HG03247	L3d2b	0.899	medium	L3d2	0.899	medium	haplogroup,warnings,call_status,path_sites,path_observed,path_supporting,branch_sites,branch_observed,branch_supporting
+fasta2534.rsrs	HG03485	L2a1l	0.963	high	L2a1+143A +16309A!	0.962	high	haplogroup,score,path_sites,path_observed,path_supporting,path_conflicting
+fasta2534.rsrs	HG03640	M4''67	0.827	medium	M45	0.842	medium	haplogroup,score,path_sites,path_observed,path_conflicting,branch_sites,branch_observed,branch_supporting,branch_conflicting
+fasta2534.rsrs	NA07051	H2+152C! 16311T!	0.742	medium	H+152C!	0.740	medium	haplogroup,score,branch_sites,branch_observed,branch_supporting
+fasta2534.rsrs	NA12286	H1+16278!	0.895	medium	H	0.906	high	haplogroup,score,quality,branch_sites,branch_observed,branch_supporting
+fasta2534.rsrs	NA19313	L2a1+143A +16189T! (16192T) +16309A!	0.918	high	L2a1+143A +16309A!	0.920	high	haplogroup,score
+fasta2534.rsrs	NA19403	L2a1+143A +16189T! (16192T) +16309A!	0.918	high	L2a1+143A +16309A!	0.920	high	haplogroup,score
+fasta2534.rsrs	NA19735	B2+16278C!	0.899	medium	B2y	0.899	medium	haplogroup,path_sites,path_observed,path_supporting,path_conflicting
+fasta2534.rsrs	NA20538	H	0.834	medium	H82	0.869	medium	haplogroup,score,warnings,call_status,path_sites,path_observed,path_supporting,branch_sites,branch_observed,branch_supporting,tied_nodes
+fasta2534.rsrs	NA20808	H55b	0.895	medium	H55	0.911	high	haplogroup,score,quality
+fixture-hsd.rsrs	Africa02	HV+16311!	0.899	medium	HV+73A!	0.934	high	haplogroup,score,quality
+golden129.rsrs	HG02419	L2a1+143A +16189T! (16192T) +16309A!	0.947	high	L2a1+143A +16309A!	0.947	high	haplogroup
+golden129.rsrs	HG03640	M4''67	0.827	medium	M45	0.842	medium	haplogroup,score,path_sites,path_observed,path_conflicting,branch_sites,branch_observed,branch_supporting,branch_conflicting
+hsd2534.rsrs	HG01171	A2+(64T) +16189T!	0.899	medium	A2	0.919	high	haplogroup,score,quality,branch_sites,branch_observed,branch_supporting
+hsd2534.rsrs	HG01747	H1+16311T!	0.865	medium	H	0.888	medium	haplogroup,score,branch_sites,branch_observed,branch_supporting
+hsd2534.rsrs	HG01840	M7b1a1a	0.899	medium	M7b1a1f	0.956	high	haplogroup,score,quality,path_sites,path_observed,path_supporting,path_conflicting
+hsd2534.rsrs	HG02031	M7b1a1a	0.899	medium	M7b1a1f	0.988	high	haplogroup,score,quality,path_sites,path_observed,path_supporting,path_conflicting
+hsd2534.rsrs	HG02079	M7b1a1a	0.899	medium	M7b1a1f	0.976	high	haplogroup,score,quality,path_sites,path_observed,path_supporting,path_conflicting
+hsd2534.rsrs	HG02355	M7b1a1a	0.899	medium	M7b1a1f	0.983	high	haplogroup,score,quality,path_sites,path_observed,path_supporting,path_conflicting
+hsd2534.rsrs	HG02419	L2a1+143A +16189T! (16192T) +16309A!	0.947	high	L2a1+143A +16309A!	0.947	high	haplogroup
+hsd2534.rsrs	HG02574	L3d2b	0.899	medium	L3d2	0.899	medium	haplogroup,warnings,call_status,path_sites,path_observed,path_supporting,branch_sites,branch_observed,branch_supporting
+hsd2534.rsrs	HG02728	M4''67	0.818	medium	M45	0.832	medium	haplogroup,score,path_sites,path_observed,path_conflicting,branch_sites,branch_observed,branch_supporting,branch_conflicting
+hsd2534.rsrs	HG03129	L3d2b	0.899	medium	L3d2	0.899	medium	haplogroup,warnings,call_status,path_sites,path_observed,path_supporting,branch_sites,branch_observed,branch_supporting
+hsd2534.rsrs	HG03247	L3d2b	0.899	medium	L3d2	0.899	medium	haplogroup,warnings,call_status,path_sites,path_observed,path_supporting,branch_sites,branch_observed,branch_supporting
+hsd2534.rsrs	HG03485	L2a1l	0.963	high	L2a1+143A +16309A!	0.962	high	haplogroup,score,path_sites,path_observed,path_supporting,path_conflicting
+hsd2534.rsrs	HG03640	M4''67	0.827	medium	M45	0.842	medium	haplogroup,score,path_sites,path_observed,path_conflicting,branch_sites,branch_observed,branch_supporting,branch_conflicting
+hsd2534.rsrs	NA07051	H2+152C! 16311T!	0.742	medium	H+152C!	0.740	medium	haplogroup,score,branch_sites,branch_observed,branch_supporting
+hsd2534.rsrs	NA12286	H1+16278!	0.895	medium	H	0.906	high	haplogroup,score,quality,branch_sites,branch_observed,branch_supporting
+hsd2534.rsrs	NA19313	L2a1+143A +16189T! (16192T) +16309A!	0.918	high	L2a1+143A +16309A!	0.920	high	haplogroup,score
+hsd2534.rsrs	NA19403	L2a1+143A +16189T! (16192T) +16309A!	0.918	high	L2a1+143A +16309A!	0.920	high	haplogroup,score
+hsd2534.rsrs	NA19735	B2+16278C!	0.899	medium	B2y	0.899	medium	haplogroup,path_sites,path_observed,path_supporting,path_conflicting
+hsd2534.rsrs	NA20538	H	0.834	medium	H82	0.869	medium	haplogroup,score,warnings,call_status,path_sites,path_observed,path_supporting,branch_sites,branch_observed,branch_supporting,tied_nodes
+hsd2534.rsrs	NA20808	H55b	0.895	medium	H55	0.911	high	haplogroup,score,quality

@@ -22,7 +22,12 @@ from typing import (
 from evehap.adapters.bam import DEFAULT_MIN_DEPTH
 from evehap.adapters.hsd_guidance import NOTATIONS
 from evehap.adapters.vcf_calls import MIN_MAJOR_ALLELE_FRACTION
-from evehap.core.classifier import UNWEIGHTED_LOW_DEPTH, WEIGHTS_MIN_READ_DEPTH, Classifier
+from evehap.core.classifier import (
+    LOW_DEPTH_WEIGHTS,
+    UNWEIGHTED_LOW_DEPTH,
+    WEIGHTS_MIN_READ_DEPTH,
+    Classifier,
+)
 from evehap.core.damage import DamageFilter
 from evehap.core.derived_weights import weights_sha256
 from evehap.core.library import DOUBLE_STRANDED, LIBRARY_TYPES
@@ -34,6 +39,7 @@ from evehap.core.roots import (
     rcrs_sequence,
     rsrs_root_sequence,
 )
+from evehap.core.weights import low_depth_weights_path
 from evehap.debug import echo_traceback
 from evehap.download_pins import DOWNLOAD_RESOURCES, pinned_mismatch
 from evehap.errors import InputError, OptionError, ReferenceDataError
@@ -47,7 +53,7 @@ from evehap.inputs import (
     run_apart,
 )
 from evehap.messages import say
-from evehap.output.provenance import Provenance, run_provenance
+from evehap.output.provenance import Provenance, file_sha256, run_provenance
 from evehap.output.result import HaplogroupResult, as_typed_line
 from evehap.reference_fasta import ReferenceRefused, rcrs_name
 from evehap.resources import TREE_TYPES
@@ -191,17 +197,23 @@ class PreparedRun(NamedTuple):
     adapter_args: tuple
     tree: str
     provenance: Provenance
+    #: sha256 of the weights file that scores reads below the depth floor in place of the
+    #: run's (``LOW_DEPTH_WEIGHTS``, TASKS.md A44); None when the run's has no stand-in
+    low_depth_weights_sha256: str | None = None
 
     def named(self, rows: Iterable[HaplogroupResult]) -> list[HaplogroupResult]:
-        """``rows`` with the run's tree and provenance. A row scored unweighted because
-        its reads are below the depth floor (``UNWEIGHTED_LOW_DEPTH``, TASKS.md A35) names
-        no weights: the derived table did not score it."""
-        unweighted = replace(self.provenance, weights_sha256=None)
+        """``rows`` with the run's tree and provenance. A row whose reads are below the
+        depth floor names what scored it, not the run's weights: no weights where it was
+        scored unweighted (``UNWEIGHTED_LOW_DEPTH``, TASKS.md A35: the derived table did
+        not score it), the stand-in file's where that scored it (``LOW_DEPTH_WEIGHTS``,
+        A44)."""
+        below_floor = replace(self.provenance, weights_sha256=self.low_depth_weights_sha256)
+        marks = {UNWEIGHTED_LOW_DEPTH, LOW_DEPTH_WEIGHTS}
         return [
             replace(
                 row,
                 tree=self.tree,
-                provenance=unweighted if UNWEIGHTED_LOW_DEPTH in row.warnings else self.provenance,
+                provenance=below_floor if marks & set(row.warnings) else self.provenance,
             )
             for row in rows
         ]
@@ -278,7 +290,22 @@ def load_run(options: ClassifyOptions, checked: CheckedOptions, quiet: bool) -> 
         options.notation,
     )
     provenance = _naming_derived_weights(provenance, classifier.phylotree)
-    return PreparedRun(classifier, dmg_filter, adapter_args, tree or tree_type, provenance)
+    return PreparedRun(
+        classifier,
+        dmg_filter,
+        adapter_args,
+        tree or tree_type,
+        provenance,
+        _low_depth_weights_sha256(tree_type),
+    )
+
+
+def _low_depth_weights_sha256(tree_type: str) -> str | None:
+    """sha256 of the weights file that scores reads below the depth floor in place of the
+    --tree-type's (TASKS.md A44); None for a tree type whose weights have no stand-in. The
+    classifier has read the file by now (``KulczynskiScorer.low_depth``)."""
+    weights_path = _weights_path(tree_type)
+    return file_sha256(low_depth_weights_path(weights_path) if weights_path else None)
 
 
 def _naming_derived_weights(provenance: Provenance, phylotree: Phylotree) -> Provenance:
@@ -453,9 +480,15 @@ def _tree_line(tree: str | None, tree_type: str) -> str:
             f"Tree: {as_typed_line(tree)} (a mitoLeaf tree, weighted by its own branch counts; "
             f"reads below {WEIGHTS_MIN_READ_DEPTH:g}x mean depth are scored unweighted)"
         )
+    floor = ""
+    if low_depth_weights_path(str(TREE_TYPES[tree_type]["weights"])) is not None:
+        floor = (
+            f"; reads below {WEIGHTS_MIN_READ_DEPTH:g}x mean depth are scored with "
+            "Haplogrep's weights"
+        )
     if tree:
-        return f"Tree: {as_typed_line(tree)} (a custom tree, with the {tree_type} weights)"
-    return f"Tree type: {tree_type} ({TREE_TYPES[tree_type]['description']})"
+        return f"Tree: {as_typed_line(tree)} (a custom tree, with the {tree_type} weights{floor})"
+    return f"Tree type: {tree_type} ({TREE_TYPES[tree_type]['description']}{floor})"
 
 
 @contextmanager
