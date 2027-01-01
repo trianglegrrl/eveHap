@@ -373,3 +373,34 @@ def test_the_bytes_are_the_same_for_one_worker_and_two(mode: str, tmp_path: Path
         ran = run_lines(tmp_path, lines, "--notation", mode, "--workers", workers)
         runs.append((ran.tsv, ran.json, ran.stderr))
     assert runs[0] == runs[1]
+
+
+# --- what a program reads stays as it was
+
+
+@pytest.fixture(scope="module")
+def every(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Ran]:
+    """A file whose rows earn every code and sentence, and the same rows without the tokens
+    that earn them."""
+    earning = {f"row {i}": f"{motif('H')} 152c 249D 3010C 3010T" for i in range(3)}
+    plain = {f"row {i}": motif("H") for i in range(3)}
+    return {
+        "earning": run_lines(tmp_path_factory.mktemp("earning"), earning),
+        "plain": run_lines(tmp_path_factory.mktemp("plain"), plain),
+    }
+
+
+def test_the_tsv_header_is_the_one_of_a_file_that_earns_no_sentence(every: dict) -> None:
+    assert every["earning"].tsv.splitlines()[0] == every["plain"].tsv.splitlines()[0]
+
+
+def test_the_json_keys_are_those_of_a_file_that_earns_no_sentence(every: dict) -> None:
+    assert list(every["earning"].rows["row 0"]) == list(every["plain"].rows["row 0"])
+
+
+def test_the_sentences_are_on_stderr_and_not_in_the_rows(every: dict) -> None:
+    assert "eveHap's default" not in every["earning"].tsv + every["earning"].json
+
+
+def test_the_sentences_do_not_change_the_exit_code(every: dict) -> None:
+    assert every["earning"].code == 0

@@ -216,6 +216,15 @@ CLAIMS = [
         warnings=(HOTSPOT,),
     ),
     Claim(
+        EMPOP,
+        "its lists leave out hotspots: a length variant that is no hotspot is listed",
+        "H",
+        "573.1C",
+        "H",
+        options=AS_EMPOP,
+        private=("573.1C",),
+    ),
+    Claim(
         TWO_BASES,
         "a state the called haplogroup expects counts for it",
         "H",
