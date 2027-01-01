@@ -5064,8 +5064,9 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
     errors every base has. The new tests with a real pool (about 25) have no recorded
     time, so they run in the fast tier, as `tests/test_workers.py` does: about 90 s on 2
     workers; `tests/durations.json` is not refreshed (it wants a 4-core machine).
-  - **Open, for the owner: should `--workers` default to every core?** Recommendation:
-    keep 1. The facts:
+  - **Should `--workers` default to every core?** _Decided (owner, 2027-01-01):_ "we can
+    default --workers to 1". No code change: the build's default was 1. The facts that
+    were put to her, with the recommendation to keep 1:
     - The output is identical either way.
     - About 205 MB a worker: about 9 GB on 44 cores (an estimate, not measured).
     - `os.cpu_count()` ignores a container's and a scheduler's limits; Python 3.11 and

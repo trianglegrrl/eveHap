@@ -201,7 +201,7 @@ input (`not_a_file` refuses a pipe), with or without workers. The Python API
 
 **Memory.** About 205 MB a worker and about 90 MB for the parent, measured on a laptop
 (490 to 530 MB on 2 workers, 863 to 1,025 MB on 4, the 2,534-record FASTA). The default
-stays 1 (TASKS.md R27, open question).
+stays 1 (decided by the owner, 2027-01-01; TASKS.md R27).
 
 **Proof** is in TASKS.md under R27: 1 worker against 2 and 4 on the TSV, the JSON, stderr
 and the exit code, and the planted faults.
