@@ -39,8 +39,9 @@ LOWER_BASE = re.compile(r"^([ACGTacgt])?(\d+)([acgt])$")
 LOWER_FIRST = re.compile(r"^([acgt])(\d+)$")
 #: An ambiguity code in lower case: the code with a deletion (Dür et al. 2022, 2.1)
 LOWER_CODE = re.compile(r"^([ACGTacgt])?(\d+)([ryswkmbhvn])$")
-#: An insertion with a lower-case base among its bases
-LOWER_INSERTED = re.compile(r"^(\d+\.\d+)([ACGTacgt]*[acgt][ACGTacgt]*)$")
+#: An insertion with a lower-case base among its bases, in any of its spellings
+#: (``5752.1a``, ``-5752.1a``, ``5752+a``, ``5752insa``)
+LOWER_INSERTED = re.compile(r"^(-?\d+\.\d+|\d+(?:\+|ins|INS))([ACGTacgt]*[acgt][ACGTacgt]*)$")
 #: A deletion of a position or a range written with a capital ``D`` and no more
 D_DELETION = re.compile(r"^\d+(?:-\d+)?D$")
 #: ``d`` or ``D`` after one position, and after a range

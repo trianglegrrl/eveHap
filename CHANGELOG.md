@@ -238,6 +238,14 @@ All notable changes to eveHap are written here. The format follows
     deletion, and its row now carries the new warning `HSD_CAPITAL_D`, with a sentence on
     stderr once for the file (TASKS.md B23, R-285): in ISFG and EMPOP notation `D` is A, G
     or T. `249d`, `249DEL` and `249del` carry no warning. No row of the five sets has one.
+  - The spellings ISFG, EMPOP and SWGDAM write and Haplogrep's HSD does not are read
+    (TASKS.md B21): a deletion as `249-`, `A249-`, `249delA` or `A249del` (a nine-base
+    deletion written `8281-` to `8289-` was dropped whole), an insertion as `-315.1C`,
+    `315+C`, `309+CC` or `490insT`, and the rCRS base before the position with nothing
+    after (`T152`: no difference, the position observed). Each was skipped with
+    `HSD_SKIPPED_POLYS` and its position left unobserved. A base written with one of them
+    that is not the rCRS base (`C249-`, `C152`) is refused aloud. No row of the five sets
+    writes one.
   - Two IUPAC codes at one position join their bases (`247R 247Y`: any base), in either
     order. The last code won.
 

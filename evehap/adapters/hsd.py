@@ -67,6 +67,19 @@ INSERT_PATTERN = re.compile(r"^(\d+)\.(\d+)([ACGTRYSWKMBDHVN]+)$", re.IGNORECASE
 # Deletion: position(s) + d/del/DEL (e.g., "523d", "523DEL", "8281-8289d")
 DELETE_PATTERN = re.compile(r"^(\d+)(?:-(\d+))?[dD](?:EL)?$", re.IGNORECASE)
 
+# The spellings ISFG, EMPOP and SWGDAM write and Haplogrep's HSD does not (TASKS.md B21;
+# docs/notation.md has the source of each).
+# The rCRS base before the position and nothing after: no difference ("T152", ISFG 3.2)
+REFERENCE_PATTERN = re.compile(r"^([ACGT])(\d+)$", re.IGNORECASE)
+# A deletion of one base as a dash, with or without the rCRS base first ("249-", "A249-")
+DASH_PATTERN = re.compile(r"^([ACGT])?(\d+)-$", re.IGNORECASE)
+# A deletion with the deleted base before the position or after del ("A249del", "249delA")
+DELETED_BASE_PATTERN = re.compile(r"^(?:([ACGT])(\d+)del|(\d+)del([ACGT]))$", re.IGNORECASE)
+# An insertion after a dash ("-315.1C"), and with + or ins, numbered from 1 ("315+C",
+# "309+CC", "490insT")
+DASH_INSERT_PATTERN = re.compile(r"^-(\d+)\.(\d+)([ACGTRYSWKMBDHVN]+)$", re.IGNORECASE)
+PLUS_INSERT_PATTERN = re.compile(r"^(\d+)(?:\+|ins)([ACGTRYSWKMBDHVN]+)$", re.IGNORECASE)
+
 # One segment of the range column: "16024-16569" or "73"
 RANGE_PATTERN = re.compile(r"^(\d+)(?:-(\d+))?$")
 # Between range segments: ";" (Haplogrep), "," or whitespace; spaces around "-" are dropped.
@@ -96,7 +109,8 @@ def parse_polymorphism(poly_str: str) -> tuple[str | None, State]:
     """Parse a polymorphism notation string.
 
     Args:
-        poly_str: Polymorphism string (e.g., "73G", "A73G", "315.1C", "523d", "8281-8289d")
+        poly_str: Polymorphism string (e.g., "73G", "A73G", "315.1C", "523d", "8281-8289d"),
+            or one of ISFG's and EMPOP's other spellings ("249-", "A249del", "315+C", "T152")
 
     Returns:
         (the reference base written before the position, or None; the typed state). A
@@ -123,7 +137,36 @@ def parse_polymorphism(poly_str: str) -> tuple[str | None, State]:
         start = int(match.group(1))
         return None, Deletion(start, int(match.group(2)) if match.group(2) else start)
 
-    raise InputError(f"Cannot parse polymorphism: {poly_str}")
+    other = _other_spelling(poly_str)
+    if other is None:
+        raise InputError(f"Cannot parse polymorphism: {poly_str}")
+    return other
+
+
+def _other_spelling(token: str) -> tuple[str | None, State] | None:
+    """``token`` as (the base written for the reference, the state) if it is one of the
+    spellings ISFG and EMPOP write and Haplogrep's HSD does not (TASKS.md B21), else None.
+    The rCRS base alone (``T152``) is that base at the position: no difference, and
+    observed. A base that is not the rCRS's is refused by the line's reader
+    (``hsd_line.refusals``), as ``A3010G`` is."""
+    match = REFERENCE_PATTERN.match(token)
+    if match:
+        return match.group(1).upper(), Substitution(int(match.group(2)), match.group(1).upper())
+    match = DASH_PATTERN.match(token)
+    if match:
+        ref = match.group(1).upper() if match.group(1) else None
+        return ref, Deletion(int(match.group(2)), int(match.group(2)))
+    match = DELETED_BASE_PATTERN.match(token)
+    if match:
+        position = int(match.group(2) or match.group(3))
+        return (match.group(1) or match.group(4)).upper(), Deletion(position, position)
+    match = DASH_INSERT_PATTERN.match(token)
+    if match:
+        return None, Insertion(int(match.group(1)), int(match.group(2)), match.group(3).upper())
+    match = PLUS_INSERT_PATTERN.match(token)
+    if match:
+        return None, Insertion(int(match.group(1)), 1, match.group(2).upper())
+    return None
 
 
 #: Range column values that say nothing about which positions were observed

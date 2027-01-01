@@ -1793,7 +1793,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   1,000,000 from one FASTA file. Split it into files of fewer records", one failed row. The 10.5-million-record
   .fa.gz (73 KB) fails in 1.7 s on the Mac (`test_fasta_record_count.py`).
 
-- [ ] **B21** HSD input reads a lower-case mixture as a firm variant and drops the `-` deletion _(owner, 2026-12-30: "yes, add the HSD notation task for 2.0.0", R-153; lead reproduced on 2.0.0rc2)_  
+- [x] **B21** HSD input reads a lower-case mixture as a firm variant and drops the `-` deletion _(owner, 2026-12-30: "yes, add the HSD notation task for 2.0.0", R-153; lead reproduced on 2.0.0rc2)_  
   Not worked. For 2.0.0 final. The ISFG guidelines for mtDNA typing (Parson et al. 2014,
   Forensic Sci Int Genet 13:134-142, doi:10.1016/j.fsigen.2014.07.010, recommendation 8 and
   section 3.2) write a sample's mixture of a base and a gap in lower case (`152c`: 152C and a
@@ -1826,6 +1826,23 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   and `249a` to the forms above, with a strict `xfail` for each in
   `tests/test_empop_notation.py` (gaps 1 to 4). Its recommendation that every lower-case base
   be unclear was not taken: the owner chose the split rule (R-284).
+  _Done (empop-notation, 2027-01-01):_ built with B23's HSD reader, in the order of
+  `docs/design/hsd-notation.md`. Lower case follows the split rule, with `HSD_LOWER_CASE`
+  and a sentence on stderr (B23's commit for R-284); `c299` is unclear. The other spellings
+  are read by the one parser (`adapters/hsd.py`, `_other_spelling`): `249-`, `A249-`,
+  `249delA`, `A249del` as a deletion, `-315.1C`, `315+C`, `309+CC`, `490insT` as an
+  insertion, `T152` as the rCRS base (no difference, the position observed); a base
+  written with one of them that is not the rCRS's (`C249-`, `C152`) is refused aloud, as
+  `A3010G` is. 22 strict xfails of `tests/test_empop_notation.py` (gaps 1, 2 and 4) pass,
+  and `tests/test_adapters/test_hsd_other_spellings.py` holds the rest. `docs/inputs.md`
+  and `docs/notation.md` say which notation HSD input follows and cite Parson et al. 2014.
+  The other readers, looked at on the CLI with 73G and 152C written in upper and in lower
+  case: a FASTA record, a VCF's REF and ALT and a 23andMe export each give the same
+  profile and row in either case, which is what those formats mean by lower case
+  (soft-masking; VCF's REF and ALT are case-insensitive); nothing was changed there.
+  Calls: the 2,534 1000 Genomes rows as HSD (with and without 3107), the 4 fixture rows
+  and Haplogrep 3's 120 example rows, 0 differ against 21e6e63; no row of these or of the
+  130-row local set writes one of the spellings or a lower-case base.
 
 - [x] **B22** FASTA: a letter whose upper case is longer than the letter put every later cut a base off _(lead, 2026-12-31; found by R18's proof)_  
   `str.upper` makes 102 characters longer: the sharp s (U+00DF) becomes `SS`, U+0149 an

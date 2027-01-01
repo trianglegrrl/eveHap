@@ -190,7 +190,7 @@ reads the whole HSD file by one convention; "EMPOP", below, has the table.
 | `G3010A` (the rCRS base first) | read | refuses the file |
 | `A3010G`, `A3010A` (a first base that is not the rCRS base) | refused aloud; the note says the base before the position is not the rCRS's | refuses the file |
 | `3010G` (the rCRS base after the position) | read as no difference | listed as a private variant |
-| `G3010`, `T152` (ISFG's reference form) | **gap: refused aloud** | read as `3010G` |
+| `G3010`, `T152` (ISFG's reference form) | the rCRS base: no difference, the position observed. Another base there (`C152`) is refused aloud | read as `3010G` |
 | `152Y`, `3010R`, every capital code but `D` | a mixed site (`AMBIGUOUS_BASE`), not scored | R and Y can count as the variant (`152Y` gave `H+152`); `B` and `V` refuse the file |
 | `T152Y` | as `152Y` | refuses the file |
 | `152N`, `16519N` | not observed | listed as a private variant |
@@ -203,8 +203,8 @@ reads the whole HSD file by one convention; "EMPOP", below, has the table.
 | `c299`, `t152` (the same, base first) | unclear, as `152c` | read as the base |
 | `315.1C`, `2156.1A`, `309.1C 309.2C`, `573.1C 573.2C 573.3C`, `524.1A 524.2C` | read; bases at one position are joined | read |
 | `309.1CC`, `573.1CCC`, `524.1AC` | read | read |
-| `-315.1C`, `-2156.1A` | **gap: refused aloud** | dropped without a word |
-| `315+C`, `309+CC`, `490+T`, `490insT` | **gap: refused aloud** | refuses the file |
+| `-315.1C`, `-2156.1A` | read as `315.1C`, `2156.1A` | dropped without a word |
+| `315+C`, `309+CC`, `490+T`, `490insT` | read as `315.1C`, `309.1C 309.2C`, `490.1T` | refuses the file |
 | `2156.1a`, `315.1c` (with and without the insertion) | the insertion is unknown and not scored, its position observed, with `HSD_LOWER_CASE` | kept as written, never matched |
 | `2156.2A` without `2156.1A` | refused aloud; the note says the insertion is not numbered from 1 | dropped without a word |
 | `2156.1A 2156.1C`, `2156.1A 2156.1AA`, `309.1CC 309.2C` (two insertion tokens for one place) | every insertion token at the position refused aloud, in either order; the note says two insertions at one place | stops on the file with an error and writes nothing |
@@ -214,8 +214,8 @@ reads the whole HSD file by one convention; "EMPOP", below, has the table.
 | `249d`, `249DEL`, `249del` | read | read |
 | `249D`, `8281-8289D` (IUPAC's code for A, G or T) | read as a deletion, with `HSD_CAPITAL_D`; see "d and D" | read as a deletion |
 | `249Del` | read | refuses the file |
-| `249-`, `523- 524-`, `290- 291-`, `8281- 8282- 8283- 8284- 8285- 8286- 8287- 8288- 8289-` | **gap: refused aloud** | refuses the file |
-| `A249-`, `249delA`, `A249del`, `A249DEL` | **gap: refused aloud** | refuses the file |
+| `249-`, `523- 524-`, `290- 291-`, `8281- 8282- 8283- 8284- 8285- 8286- 8287- 8288- 8289-` | read as deletions | refuses the file |
+| `A249-`, `249delA`, `A249del`, `A249DEL` | read as `249d`. Another base than the rCRS's (`C249-`) is refused aloud | refuses the file |
 | `523DEL 524DEL`, `290DEL 291DEL`, `8281DEL 8282DEL 8283DEL 8284DEL 8285DEL 8286DEL 8287DEL 8288DEL 8289DEL` | read | read |
 | `8281-8289d` | read | read |
 | `8281-8289del` | read | refuses the file |
@@ -404,19 +404,18 @@ below, says how to write one.
 
 ## Converting
 
-**An EMPOP profile to an HSD line eveHap reads today:**
+**An EMPOP profile to an HSD line eveHap reads:**
 
 1. Put the range in column 2, ranges joined by `;` (`16024-576` can stay as it is).
-2. Write every deletion as `DEL` or `del`: `249-` becomes `249DEL`, `A249-` and `249delA`
-   become `249DEL`.
-3. Drop a leading `-` from an insertion (`-315.1C` becomes `315.1C`); write `315+C` as
-   `315.1C` and `309+CC` as `309.1C 309.2C`.
-4. Drop tokens that state the rCRS base (`T152`).
-5. Replace a lower-case mixture with `N` at that position (`152c` becomes `152N`; `c299`
-   becomes `299N`) and drop a lower-case insertion (`315.1c`). eveHap leaves these unscored
-   itself, but reads a lower-case transversion (`4763a`) as a firm base, and other tools
-   read every lower-case base as firm. Say that you did.
-6. Replace `D` meant as the IUPAC code (A, G or T) with `N`.
+2. Keep the tokens as they are and run `evehap classify --notation empop`. eveHap reads
+   `249-`, `A249-`, `249delA` and `A249del` as deletions, `-315.1C`, `315+C` and `309+CC` as
+   insertions, `T152` as the rCRS base, a lower-case base as a mixture with a deletion and
+   `D` as A, G or T.
+3. For another tool, or for eveHap without `--notation`: write every deletion as `DEL`,
+   write an insertion as `315.1C`, drop the tokens that state the rCRS base, and replace
+   each mixture with a deletion by `N` at that position (`152c` becomes `152N`; `c299`
+   becomes `299N`; `D` meant as the code becomes `N`), dropping a lower-case insertion
+   (`315.1c`). Say that you did. Other tools read every lower-case base as firm.
 
 **eveHap's output to EMPOP: it is not an EMPOP profile, and cannot be made one from the
 lists.** `found_mutations` and `extra_mutations` leave out the length variants and `16519C`
