@@ -1,0 +1,266 @@
+# EMPOP and ISFG notation for mtDNA haplotypes
+
+How forensic mtDNA haplotypes are written (the ISFG guidelines, as EMPOP applies them), and
+what eveHap and Haplogrep 3 do with each form today. Read it before writing an HSD line from
+an EMPOP profile, or before pasting eveHap's output into EMPOP.
+
+**eveHap's HSD reader follows Haplogrep's notation, not EMPOP's, and the two disagree on
+the letter `d` and on lower case.** The table under "What eveHap and Haplogrep 3 do" says
+which forms are read, refused or misread; "Converting" says what to rewrite.
+
+## Sources
+
+| Key | Source |
+|-----|--------|
+| ISFG | Parson W et al. DNA Commission of the ISFG: revised and extended guidelines for mitochondrial DNA typing. Forensic Sci Int Genet 2014;13:134-142. Section 3.2 and recommendations 7 to 11. Not open access. |
+| EMPOP | The EMPOP manual, <https://empop-use.readthedocs.io/en/latest/using_empop/> (sections "Ranges", "Mitotype", "Match type", "Disregard InDels" and 4.4, "Neighbors") and <https://empop-use.readthedocs.io/en/latest/tools/> (6.2, EMPcheck). Read 2027-01-01, EMPOP v4/R15. |
+| EMP | EMPOP's example file `AUT273_spec.emp` and `EMPOPformatdescription.pdf`, linked from <https://empop.online/downloads>. |
+| SWGDAM | SWGDAM Interpretation Guidelines for Mitochondrial DNA Analysis by Forensic DNA Testing Laboratories, approved September 9, 2024, section 4 (<https://www.swgdam.org/_files/ugd/4344b0_9784320e1188491fbdd0dbf040ca69ae.pdf>), and the numbered nomenclature examples of its Supplemental Information (<https://swgdam.org/_files/ugd/4344b0_746ea923d6f74ea595ae0264e2d8c4a9.pdf>). Read 2027-01-01. |
+| SAM | Röck A et al. 2011, the string search EMPOP used before SAM 2, <https://pmc.ncbi.nlm.nih.gov/articles/PMC3064999/>. |
+| Dür 2021 | Dür A, Huber N, Parson W. Int J Mol Sci 2021;22:5747, doi:10.3390/ijms22115747, its alignment examples and section 3.2. |
+| Dür 2022 | Dür A et al. Comput Struct Biotechnol J 2022;20:3630-3638, section 2.1. |
+| Huber 2025 | Huber N et al. mitoLEAF. NAR Genom Bioinform 2025;7:lqaf079, doi:10.1093/nargab/lqaf079. |
+
+Not read for this file (not open access): Bandelt and Parson 2008, Int J Legal Med
+122:11-21, the paper the phylogenetic alignment rests on; Huber, Parson and Dür 2018,
+Forensic Sci Int Genet 37:204-214 (SAM 2).
+
+## The rules
+
+A haplotype is the list of its differences from the rCRS (NC_012920, 16,569 positions),
+with the range that was sequenced (ISFG recommendation 7). A position inside the range that
+is not listed is the rCRS base (EMPOP Ranges).
+
+### Substitutions
+
+| Rule | Example | Source |
+|------|---------|--------|
+| Position, then the base observed. | `73G` | ISFG 3.2 |
+| The rCRS base may be written before the position. EMPOP requires it to be the rCRS base at that position. | `A73G` | ISFG 3.2 (`A73G G247A`); EMPOP Mitotype |
+| A base written before the position with nothing after is the rCRS base at that position: no difference. | `T152` | ISFG 3.2 |
+
+### Mixtures (point heteroplasmy)
+
+| Rule | Example | Source |
+|------|---------|--------|
+| A mixture of bases is one capital IUPAC code: R (A, G), Y (C, T), S (C, G), W (A, T), K (G, T), M (A, C), B (C, G, T), D (A, G, T), H (A, C, T), V (A, C, G). | `152Y`, `T152Y` | ISFG recommendation 8; SWGDAM supplement |
+| `N` only when all four bases are seen, or no base can be called. | `16519N` | ISFG recommendation 8 |
+| Never two tokens, a slash or a bracket: one code per position. | not `152C 152T`, not `3010A/G` | ISFG recommendation 8 |
+| A lower-case letter is a mixture of that base (or code) and a deletion. | `152c`: 152C and 152del. `249a`: A and a deletion at 249 | ISFG 3.2; EMPOP Mitotype; SWGDAM supplement |
+| The same before the position, for the rCRS base mixed with a deletion. | `c299` | ISFG Fig. 1 |
+| EMPOP's search matches a code to each base it holds (`152Y` matches `T152` and `152C`) unless "literal match" is chosen. | | EMPOP Match type |
+
+Lower case therefore never means "the same base, typed in lower case". PhyloTree uses lower
+case for a transversion (`16318t`) and mitoLEAF stopped doing so for this reason (Huber 2025,
+p. 4). In a motif, `315.1c` is "C or nothing" (Dür 2021, 3.2; Dür 2022, 2.1).
+
+### Insertions
+
+| Rule | Example | Source |
+|------|---------|--------|
+| The position before the insertion, a point, the number of the inserted base, the base. | `315.1C` | ISFG 3.2; SWGDAM 4.5 |
+| One token for each inserted base, numbered from 1; none may be left out. | `309.1C 309.2C`; `573.1C 573.2C 573.3C`; `524.1A 524.2C` | EMPOP Mitotype; EMP |
+| A `-` may stand before it, for the rCRS having nothing there. | `-315.1C` | ISFG 3.2; EMPOP Mitotype |
+| EMPOP's query also takes `+` and the inserted bases. | `315+C`, `309+CC` | EMPOP Mitotype |
+| A lower-case inserted base: molecules with and without the insertion. | `315.1c` | ISFG 3.2 |
+| `.X` (an unknown number of inserted bases, `573.XC`) is PhyloTree's notation for a branch. No source above uses it for a sample. | | |
+| `309.1CC` (all the bases on one token) is Haplogrep's spelling; EMPOP does not list it. | | |
+
+### Deletions
+
+| Rule | Example | Source |
+|------|---------|--------|
+| The position, then `DEL`, `del` or `-`. EMPOP reads `del` in any case. | `249DEL`, `249del`, `249Del`, `249-` | ISFG recommendation 8; EMPOP Mitotype; SWGDAM 4.6 |
+| **Not `d` or `D`:** `D` is the IUPAC code for A, G or T, and `d` is that mixture with a deletion. | not `249d` | ISFG 3.2; EMPOP Mitotype |
+| The rCRS base may be written before the position, or the deleted base after `del`. | `A249DEL`, `A249del`, `A249-`, `249delA` | ISFG 3.2; EMPOP Mitotype |
+| One token for each deleted position. No source above writes a range. | `523DEL 524DEL`; `290DEL 291DEL`; `8281DEL 8282DEL 8283DEL 8284DEL 8285DEL 8286DEL 8287DEL 8288DEL 8289DEL` | EMP; SWGDAM example 36 |
+
+`523- 524-`, `290- 291-` and `8281- 8282- 8283- 8284- 8285- 8286- 8287- 8288- 8289-` are
+the same deletions with `-`. `8281-8289d` and `8281-8289del` are ranges, which only
+Haplogrep (the first) and eveHap (both) read.
+
+### Where an indel is written: 3' and phylogenetic alignment
+
+One sequence can be written several ways. The rules, in the order ISFG 3.2 gives them (SWGDAM
+4.2 and 4.4 agree):
+
+1. **Phylogenetic rule.** Write the differences the phylogeny knows, even when another
+   alignment has fewer. `247d` alone is the same sequence as `247A 249DEL`; the second is
+   right, because 249DEL is the known deletion (ISFG Table 1; SWGDAM example 25).
+2. **C tracts.** The long C tracts are always written with `16189C` and `310C`, never as a
+   deleted T. Length changes of the A tract before 16184 are written as transversions
+   (`16183C`, `16182C 16183C`), not as `16183d` with an insertion.
+3. **Indels go 3'.** In a run or repeat an indel is written at the last position it can
+   take: `309.1C` not `302.1C`; `249DEL` not `248d`; `44.1C` not `42.1C` (SAM).
+
+| Region | rCRS | Written | Not | Source |
+|--------|------|---------|-----|--------|
+| 303-315, HVS-II C tract (7 C, T at 310, 5 C) | `CCCCCCCTCCCCC` | `309.1C`, `309.1C 309.2C` for Cs before the T; `315.1C` for a C after it (in almost every sequence; not length heteroplasmy). 8 C, T, 6 C is `309.1C 315.1C` | `309.1CT 310C`; `310.1C` for `315.1C` | ISFG 3.2; EMPOP Disregard InDels; Dür 2021, alignment examples |
+| the same, T at 310 lost | | `310C`, with `315DEL` or `315.1C` for the length (12 C: `310C 315DEL`) | `310d` | SWGDAM 4.2 (HVII), example 27 |
+| 16184-16193, HVS-I C tract (5 C, T at 16189, 4 C) | `CCCCCTCCCC` | `16189C` when the T is lost; length after it as `16193.1C`, `16193.1C 16193.2C` or `16193DEL` | `16189d` | ISFG 3.2 rule 2; SWGDAM 4.2 (HVI), example 11 |
+| 16180-16183, the A tract before it | `AAAA` | `16183C`, `16182C 16183C` | `16183d 16189C 16193.1C` | ISFG 3.2 rule 2; SWGDAM 4.2 (HVI) |
+| 568-573, C tract | `CCCCCC` | `573.1C`, `573.1C 573.2C`, ... | `567.1C` | ISFG 3.3 (length heteroplasmy); EMPOP Disregard InDels |
+| 515-524, AC repeat | `ACACACACAC` | `523DEL 524DEL`; `524.1A 524.2C` | `515d 516d`; `513d 514d` for `513A 523DEL 524DEL` | ISFG 3.2; SAM; SWGDAM 4.2 (AC repeat) and supplement |
+| 8272-8289, 9-bp repeat, twice | `CCCCCTCTA` | `8281DEL` to `8289DEL`, the 3' copy | `8272-8280d` | SWGDAM example 36 |
+| 249, 290-291 | runs of A | `249DEL`; `290DEL 291DEL` | `248d`; `289d 290d` | ISFG 3.2 |
+| 3107 | `N` | nothing: see below | | SWGDAM 4.2 (3107) |
+
+EMPOP's search leaves length variants out by default at 16193, 309, 455, 463, 524, 573, 960,
+5899, 8276 and 8285 (EMPOP Disregard InDels; 524 since R15). It counts a two-base step of the AC
+repeat, the 6-bp deletion at 105-110 or 106-111, and the 9-bp deletion as one event each
+(EMPOP 4.4).
+
+### Length heteroplasmy
+
+Write the dominant length variant, found from the first base after the tract that reads
+cleanly (ISFG recommendation 11); when two are equal, EMPOP takes the shorter (ISFG 3.3 (length heteroplasmy)).
+A mixture of lengths that must be shown is a lower-case insertion or deletion (`315.1c`).
+
+### The rCRS and 3107
+
+The rCRS keeps the numbering of the first sequence, so position 3107 holds an `N` where that
+sequence had a base that does not exist. A sample has nothing there: **do not report 3107**,
+neither `3107DEL` nor `3107N` nor a base (SWGDAM 4.2 (3107)). Tools that align to the rCRS often
+print `3107d` or `3107N`; it carries no information.
+
+### Ranges and uncovered positions
+
+| Rule | Example | Source |
+|------|---------|--------|
+| First and last position, joined by `-`. | `16024-16365` (HVS-I), `73-340` (HVS-II) | EMPOP Ranges |
+| A range may run through the end of the circle: first position above the last. | `16024-576`, the control region | EMPOP Ranges |
+| The whole genome. | `1-16569` | EMPOP Ranges |
+| Several ranges and single positions: separated by a space in EMPOP's query form, by `;` in an HSD file. | `16024-16365 3010` (EMPOP's own example, as reported from its form; not typed into EMPOP for this file) | EMPOP Ranges; Haplogrep |
+| A position not sequenced is left out of the range. `N` is for a position inside it with no call. | | EMPOP Ranges; ISFG recommendation 8 |
+
+Variants are listed in the order of the range: `16093C ... 16519C 73G 263G 315.1C` for
+`16024-576` (EMP).
+
+## EMPOP's query and its file
+
+- **Query form**: sample id, ranges, and the profile as tokens separated by spaces, or the
+  sequence as a plain string without a FASTA header. Upper and lower case differ (above).
+- **`.emp` file** (EMPOP 6.2; EMP): tab-separated text. A line starting with `#` is a
+  comment. A line starting with `#!` gives the range of the lines below it, until the next
+  `#!` line. Each sample line is: the sample name (letters, digits, `-`, `_`, `/`; no spaces);
+  the haplogroup, or `?`; the frequency (1; 0 leaves the sample out); then one variant in
+  each further column.
+
+The sample line of EMPOP's own template, under a range line:
+
+```text
+#! 16024-576
+your_sample_name_1	H1c	1	16519C	523DEL	524DEL	477C
+```
+
+The differences from an HSD file: the range is on its own `#!` line, not in a column; there is
+a frequency column; deletions are `DEL`.
+
+## What eveHap and Haplogrep 3 do
+
+Each row was run, not recalled: eveHap through `evehap classify` on an HSD line (and the
+sequences as FASTA and VCF), Haplogrep v3.3.2 through `haplogrep3 classify` on the same line
+with the tree `phylotree-fu-rcrs@1.3`, on 2027-01-01. `tests/test_empop_notation.py` holds
+eveHap to the rows below, and carries each row marked **gap** as an expected failure.
+"Refused aloud" means the token is skipped, the row carries `HSD_SKIPPED_POLYS`, stderr names
+the token, and its position is treated as not observed. Haplogrep refuses the whole file
+for one token it cannot read.
+
+### Read in an HSD file
+
+| Form | eveHap | Haplogrep 3 |
+|------|--------|-------------|
+| `73G`, `3010A` | read | read |
+| `G3010A` (the rCRS base first) | read | refuses the file |
+| `A3010G` (a first base that is not the rCRS base) | **gap: read as `3010G`**, and the rCRS base is listed as a private variant | refuses the file |
+| `3010G` (the rCRS base after the position) | read as no difference | listed as a private variant |
+| `G3010`, `T152` (ISFG's reference form) | **gap: refused aloud** | read as `3010G` |
+| `152Y`, `3010R`, every capital code but `D` | a mixed site (`AMBIGUOUS_BASE`), not scored | R and Y can count as the variant (`152Y` gave `H+152`); `B` and `V` refuse the file |
+| `T152Y` | as `152Y` | refuses the file |
+| `152N`, `16519N` | not observed | listed as a private variant |
+| `3107N` | nothing | listed as a private variant |
+| `152D` | **read as a deletion**, as Haplogrep does; ISFG means A, G or T | a deletion |
+| `152C 152T` (two bases, one position) | **gap: the last token wins, silently** | both kept; called `H+152` |
+| `3010A/G` | refused aloud | refuses the file |
+| `152c`, `3010a` (base and deletion) | **gap: read as a firm `152C`, `3010A`**; the call moves (`H` to `H+152`, `H` to `H1`) | the same misreading |
+| `249a` (the rCRS base and a deletion) | **gap: read as the rCRS base** (`F` became `R9`) | read as `249A` |
+| `c299`, `t152` (the same, base first) | **gap: refused aloud** | read as the base |
+| `315.1C`, `2156.1A`, `309.1C 309.2C`, `573.1C 573.2C 573.3C`, `524.1A 524.2C` | read; bases at one position are joined | read |
+| `309.1CC`, `573.1CCC`, `524.1AC` | read | read |
+| `-315.1C`, `-2156.1A` | **gap: refused aloud** | dropped without a word |
+| `315+C`, `309+CC` | **gap: refused aloud** | refuses the file |
+| `2156.1a`, `315.1c` (with and without the insertion) | **gap: read as a firm insertion** | kept as written, never matched |
+| `2156.2A` without `2156.1A` | **gap: read as `2156.1A`** | dropped without a word |
+| `573.XC` | refused aloud | dropped without a word |
+| `302.1C`, `310.1C`, `567.1C`, `2150.1A`, `42.1C` (not 3') | moved 3': `309.1C`, `315.1C`, `573.1C`, `2156.1A`, `44.1C` | kept where written: a private variant, and the tree's variant is missed |
+| `249d`, `249DEL`, `249del` | read | read |
+| `249Del` | read | refuses the file |
+| `249-`, `523- 524-`, `290- 291-`, `8281- 8282- 8283- 8284- 8285- 8286- 8287- 8288- 8289-` | **gap: refused aloud** | refuses the file |
+| `A249-`, `249delA`, `A249del`, `A249DEL` | **gap: refused aloud** | refuses the file |
+| `523DEL 524DEL`, `290DEL 291DEL`, `8281DEL 8282DEL 8283DEL 8284DEL 8285DEL 8286DEL 8287DEL 8288DEL 8289DEL` | read | read |
+| `8281-8289d` | read | read |
+| `8281-8289del` | read | refuses the file |
+| `248d`, `289d 290d`, `515d 516d`, `8272-8280d` (not 3') | moved 3': `249d`, `290d 291d`, `523d 524d`, `8281d` to `8289d` | kept where written; the tree's deletion is missed (`8272-8280d` gave `R+16189`, not `B4`) |
+| `247d` | read as `247A 249d` | kept; 249d missed |
+| `513d 514d` | **gap: kept as written**, not `513A 523d 524d` | kept |
+| `309.1CT 310C` | **gap: kept as written**, not `309.1C 315.1C` | kept |
+| `16183d 16189C 16193.1C` | **gap: kept as written**, not `16183C 16189C` | kept |
+| `3107d`, `3107DEL` | left out (`HOTSPOT_VARIANT`) | left out (hotspot) |
+| range `16024-576`, `16024-16569;1-576`, `16024-16365;73-340`, `1-16569` | read | read |
+| range `16024-16569 1-576`, `16024-16365 73-340` (EMPOP's space) | read | refuses the file |
+| range with an en dash, or a name (`CR`) | the sample is an error row that says how to write it | refuses the file |
+| no range | only the listed variants are observed (`HSD_NO_RANGE`) | accepted |
+
+No form was dropped by eveHap without a warning. Where eveHap refuses a valid form the
+variant is not counted: `290- 291-` on a C1 sample still gave `C1`, but at `0.899 medium`
+instead of `1.0 high`.
+
+### Written in the output
+
+`found_mutations`, `missing_mutations` and `extra_mutations` (JSON) use Haplogrep's spelling,
+whatever the input format:
+
+| Variant | eveHap writes | EMPOP writes |
+|---------|---------------|--------------|
+| substitution | `3010A` | `3010A` |
+| deletion | `249d`; one token for each position (`8281d` ... `8289d`) | `249DEL` |
+| insertion | `2156.1A`; several bases on one token, `573.1CCC` | `573.1C 573.2C 573.3C` |
+| mixture | not in these lists: in `mixed_site_list`, with `AMBIGUOUS_BASE` | `152Y` |
+| left out of the lists (`HOTSPOT_VARIANT`) | `309.1C`, `309.1CC`, `315.1C`, `523d 524d`, `524.1AC`, `16182C`, `16183C`, `16193.1C`, `16519C`, `3107d` | |
+
+From a FASTA, the C tracts are not always written as the rules above ask (**gap**, TASKS.md
+A38 and A39). Of 11 sequences with a published alignment, 4 came out as published (`16189C
+16193DEL`, `247A 249DEL`, `573.1C 574C`, `8270T` with the 9-bp deletion) and 7 did not:
+
+| Sequence | Published | eveHap from FASTA |
+|----------|-----------|-------------------|
+| 8 C, T, 6 C at 303-315 | `309.1C 315.1C` | `309.1CT 310C` |
+| 11 C at 16184-16193 | `16189C 16193.1C` | `16188.1C 16189C` |
+| SWGDAM example 9 | `16183C 16188T 16189C 16193.1C` | `16187.1T 16189C` |
+| SWGDAM example 14 | `16189C 16190T 16193.1C` | `16188.1C`, and no `16189C` |
+| SWGDAM example 27, 12 C at 303-315 | `310C 315DEL` | `310d` |
+| SWGDAM example 32 | `311T 315.1C 315.2C` | `310.1TC` |
+| SWGDAM example 35 | `573DEL 574C` | `574d` |
+
+The same sequences as a VCF of indel records came out as published where tried
+(`309.1C 315.1C`, `16189C 16193.1C`).
+
+## Converting
+
+**An EMPOP profile to an HSD line eveHap reads today:**
+
+1. Put the range in column 2, ranges joined by `;` (`16024-576` can stay as it is).
+2. Write every deletion as `DEL` or `del`: `249-` becomes `249DEL`, `A249-` and `249delA`
+   become `249DEL`.
+3. Drop a leading `-` from an insertion (`-315.1C` becomes `315.1C`); write `315+C` as
+   `315.1C` and `309+CC` as `309.1C 309.2C`.
+4. Drop tokens that state the rCRS base (`T152`).
+5. Replace a lower-case mixture with `N` at that position (`152c` becomes `152N`; `c299`
+   becomes `299N`) and drop a lower-case insertion (`315.1c`), so that it is not scored as a
+   firm variant. Say that you did.
+6. Replace `D` meant as the IUPAC code (A, G or T) with `N`.
+
+**eveHap's output to EMPOP:** write each `d` as `DEL` (`249d` becomes `249DEL`), split an
+insertion into one token for each base (`573.1CCC` becomes `573.1C 573.2C 573.3C`), add the
+mixed sites as IUPAC codes, and for a FASTA input check the C tracts against the table above.
+EMPOP's own Alignment tab shows the phylogenetic alignment of what was entered.

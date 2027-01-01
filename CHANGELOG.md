@@ -7,6 +7,12 @@ All notable changes to eveHap are written here. The format follows
 
 ### Added
 
+- The agent skill has a reference for EMPOP and ISFG notation, `empop-notation.md`: how
+  substitutions, mixtures, insertions, deletions, length variants and ranges are written,
+  each rule with its source, and which forms eveHap's HSD input reads, refuses or misreads
+  today, beside Haplogrep 3 (TASKS.md B23). `evehap install-skill` installs it. No call
+  changes: the audit's gaps are listed in TASKS.md and held as expected failures in
+  `tests/test_empop_notation.py`.
 - A downloaded tree can be named without its path (TASKS.md H11). `evehap download` without
   `--outdir` writes to the data directory (`$EVEHAP_DATA_DIR`, else `$XDG_DATA_HOME/evehap`,
   else `~/.local/share/evehap`); `evehap classify --tree-type mitoleaf` without `--tree` reads

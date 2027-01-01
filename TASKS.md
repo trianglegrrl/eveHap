@@ -998,6 +998,9 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   Reproduced on 2.0.0rc2 from a FASTA of rCRS with those two insertions: `R 0.515 low`,
   `BACKED_OFF`, extra `309.1CT 310C`; rCRS with `315.1C` alone is `H2a2a1 1.000 high`.
   `310C` is a poly on 6 mitoLeaf branches, so the wrong spelling can also credit a branch.
+  _See B23 (2027-01-01):_ the same fault in six more published sequences (SWGDAM's examples
+  9, 14, 27, 32 and 35, and `16189C 16193.1C` read as `16188.1C 16189C`), each a strict
+  `xfail` in `tests/test_empop_notation.py` under "gap 6"; B23's plan puts the fix here.
   Still measure on the golden set, the 2,534 phase 3 sequences and the simulation, and list
   every call that moves.
 
@@ -1817,6 +1820,10 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   rCRS base, written as a prefix, section 3.2) and the per-position deletion (`8281-` to
   `8289-`, the spelling EMPOP and the mitoLeaf motifs use: a 9-bp deletion written that
   way is dropped whole). Cite Parson et al. 2014 where the HSD notation is documented.
+  _See B23 (2027-01-01):_ its audit adds `A249-`, `249delA`, `A249del`, `315+C`, `309+CC`
+  and `249a` to the forms above, with a strict `xfail` for each in
+  `tests/test_empop_notation.py` (gaps 1 to 4), and recommends that every lower-case base be
+  unclear, transversions included (B23, question 1).
 
 - [x] **B22** FASTA: a letter whose upper case is longer than the letter put every later cut a base off _(lead, 2026-12-31; found by R18's proof)_  
   `str.upper` makes 102 characters longer: the sharp s (U+00DF) becomes `SS`, U+0149 an
@@ -1870,6 +1877,128 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
     existing rule for a letter whose upper case is one letter, and is not changed here.
   - **Left for the R16 end verification:** the generated records with every one of the
     102 characters (six were run); the simulation; the three trees on the 2,534.
+
+- [ ] **B23** EMPOP notation: a reference in the skill, and full support in every case _(owner, 2027-01-01: "the eveHap skill needs a separate file with a reference that shows EMPOP notation, and we need to ensure that eveHap has full and proper support in every case")_  
+  _Stage 1 done (empop-notation, 2027-01-01): the research, the reference, the audit and the
+  plan. No package code under `evehap/adapters/` or `evehap/core/` was changed, so no call
+  moved._
+  - **Reference:** `evehap/skill/empop-notation.md`, linked from `SKILL.md`: every rule with
+    an example and its source, then what eveHap reads and writes and what Haplogrep 3 reads.
+    Sources read: Parson et al. 2014 (ISFG, doi:10.1016/j.fsigen.2014.07.010, section 3.2,
+    recommendations 7 to 11); EMPOP's manual (empop-use.readthedocs.io, "Using EMPOP" and
+    "EMPOP Tools", v4/R15) and its example `.emp` file and format sheet (empop.online/downloads);
+    the SWGDAM interpretation guidelines of 2024-09-09 (section 4) and the 36 numbered
+    nomenclature examples of their Supplemental Information; Röck et al. 2011 (SAM,
+    doi:10.1016/j.fsigen.2010.10.006, through PubMed Central); Dür 2021, Dür 2022, Huber 2025.
+    Not read, not open access: Bandelt and Parson 2008 (doi:10.1007/s00414-006-0151-5), Huber
+    et al. 2018 (SAM 2, doi:10.1016/j.fsigen.2018.09.001), Parson and Dür 2007
+    (doi:10.1016/j.fsigen.2007.01.018). The skill's files may hold no number of the shape
+    `1.2.3` but eveHap's version (`tests/test_skill.py`), so the reference cites sections by
+    name and three of the papers without their DOI; the DOIs are here.
+  - **Audit**, each form on an HSD line through `evehap classify` (2.0.0rc2, `c219d0d`, default
+    tree), added to the motif of a haplogroup of the tree; and 11 sequences with a published
+    alignment as FASTA. Haplogrep 3.3.2 (sha256 `957165143ddd...`, tree
+    `phylotree-fu-rcrs@1.3`) was run on each line for the reference's table. **98 forms: 66
+    right; 14 valid forms refused aloud; 8 misread without a warning; 3 HSD spellings and 7
+    FASTA sequences not written as the published alignment. None dropped silently:** every
+    skipped token carries `HSD_SKIPPED_POLYS` and a note naming it, and its position is
+    unobserved, so the variant is not counted (`290- 291-` on C1 is `C1 0.899 medium`, not
+    `1.0 high`).
+
+    The 62 HSD forms read right: `3010A`, `G3010A`, `3010G`; `249d`, `249DEL`, `249del`,
+    `249Del`, `152d`; `523d 524d`, `523DEL 524DEL`, `290d 291d`, `290DEL 291DEL`, the nine
+    tokens `8281d` to `8289d` and `8281DEL` to `8289DEL`, `8281-8289d`, `8281-8289del`; moved
+    3' as the rules ask: `248d`, `289d 290d`, `515d 516d`, `8272-8280d`, `302.1C`, `310.1C`,
+    `567.1C`, `2150.1A`, `42.1C`; `247d` read as `247A 249d` (and `247A 249d`, `513A 523d
+    524d`); `315.1C`, `309.1C`, `309.1C 309.2C`, `309.1CC`, `309.1C 315.1C`, `2156.1A`,
+    `573.1C`, `573.1C 573.2C 573.3C`, `573.1CCC`, `524.1A 524.2C`, `524.1AC`, `44.1C`, `16183C
+    16189C`; `152Y`, `T152Y`, `152y`, `3010R` (mixed sites, unscored); `152N`, `249N`,
+    `16519N`, `2156.1N`; `3107N`, `3107d`, `3107C` (nothing counted, as SWGDAM asks);
+    `3010A/G` and `573.XC` (refused aloud, and rightly); the ranges `16024-576`,
+    `16024-16569;1-576`, `16024-16569 1-576`, `16024-16365 73-340`, `16024-16365;73-340`, no
+    range (`HSD_NO_RANGE`), and an en dash or `CR` (an error row saying how to write it).
+
+    | Form (on the motif of) | eveHap 2.0.0rc2 | Verdict | Gap |
+    |---|---|---|---|
+    | `249-`, `A249-`, `249delA`, `A249del` on F | skipped, `HSD_SKIPPED_POLYS`; 249 unobserved; `F 1.0 high` on the other markers | refused | 1 |
+    | `523- 524-` on H; `290- 291-` on C1; `8281-` to `8289-` on B4 | skipped; C1 is `0.899 medium` where `290DEL 291DEL` is `1.0 high` | refused | 1 |
+    | `-315.1C`, `315+C`, `309+CC` on H; `-2156.1A` on H3at | skipped, `HSD_SKIPPED_POLYS` | refused | 2 |
+    | `152c` on H | a firm `152C`: `H 1.0 high` becomes `H+152 0.899 medium`, no warning | misread | 3 |
+    | `3010a` on H | a firm `3010A`: `H` becomes `H1`, no warning | misread | 3 |
+    | `2156.1a` on H3at (and `315.1c`) | a firm insertion, no warning | misread | 3 |
+    | `249a` on F | the rCRS base: `F 1.0 high` becomes `R9 0.899 medium` `BACKED_OFF`, no warning (`249N` gives `F`) | misread | 3 |
+    | `a249` on F, `t152` on H | skipped, `HSD_SKIPPED_POLYS` | refused | 3 |
+    | `G3010` on H (ISFG's `T152`) | skipped, `HSD_SKIPPED_POLYS`; the position is unobserved, not the rCRS base | refused | 4 |
+    | `A3010G` on H | read as `3010G`: the rCRS base is listed in `extra_mutations`, no warning | misread | 5 |
+    | `2156.2A` on H3at, without `2156.1A` | read as `2156.1A`, no warning | misread | 5 |
+    | `152C 152T` on H | the last token wins: no variant (`152T 152C` gives `H+152`), no warning | misread | 5 |
+    | `152D` on H | the deletion `152d`, as Haplogrep reads it; ISFG and EMPOP mean A, G or T | misread | question 2 |
+    | FASTA: 8 C, T, 6 C at 303-315 | `309.1CT 310C`; published `309.1C 315.1C` | not the published alignment | 6 |
+    | FASTA: 11 C at 16184-16193 | `16188.1C 16189C`; published `16189C 16193.1C` | not the published alignment | 6 |
+    | FASTA: SWGDAM example 9 | `16187.1T 16189C`; published `16183C 16188T 16189C 16193.1C` | not the published alignment | 6 |
+    | FASTA: SWGDAM example 14 | `16188.1C` and no `16189C` (`H2a2a1`, where the alignment as HSD is `H2a2a1g`); published `16189C 16190T 16193.1C` | not the published alignment | 6 |
+    | FASTA: SWGDAM examples 27, 32, 35 | `310d`; `310.1TC`; `574d`; published `310C 315DEL`; `311T 315.1C 315.2C`; `573DEL 574C` | not the published alignment | 6 |
+    | `309.1CT 310C` on H | kept: both in `extra_mutations`, `0.949`; `309.1C 315.1C` is `1.0` | not re-aligned | 7 |
+    | `513d 514d` on H | kept in `extra_mutations`; published `513A 523DEL 524DEL` | not re-aligned | 7 |
+    | `16183d 16189C 16193.1C` on H | `16183d` in `extra_mutations`; published `16183C 16189C` | not re-aligned | 7 |
+
+    FASTA sequences written as published: SWGDAM examples 11 (`16189C 16193DEL`), 25 (`247A
+    249DEL`), 34 (`573.1C 574C`) and 36 (`8270T` with `8281DEL` to `8289DEL`). The same
+    variants from a VCF of indel records agreed with the HSD line in all 26 cases tried,
+    `309.1C 315.1C` and `16189C 16193.1C` included. Output spelling is Haplogrep's, whatever
+    the input: `249d`, and an insertion's bases on one token (`573.1CCC`), where ISFG and
+    EMPOP write `249DEL` and `573.1C 573.2C 573.3C`.
+  - **Tests:** `tests/test_empop_notation.py`, 140 tests: 111 pass, 29 are strict `xfail`
+    named by the gap below that turns them green. Not looked at: lower case in a VCF or an
+    array file (B21 asks); SWGDAM's other 25 examples; EMPOP's own reading of each form (no
+    sample was typed into EMPOP). A lower-case letter in a FASTA is read as the base (`152c`
+    in the sequence gives `H+152`), the soft-masking convention.
+  - **Plan.** Gaps 1 to 4 are B21's and are worked there, as one change to the HSD reader
+    after `hsd-speed` lands; 6 is A39's; 5 and 7 stay here.
+    1. **Deletions with `-` or with a base** (`249-`, `A249-`, `249delA`, `A249del`, and one
+       token for each position, `8281-`): read as deletions. Merge into B21, which names `249-`
+       and `8281-`; B23 adds the three spellings with a base (the base must be the rCRS
+       base). Moves a call only on a line that uses them, from refused to counted.
+    2. **EMPOP's insertion spellings** (`-315.1C`, `315+C`, `309+CC`): read. Merge into B21
+       (it names `-315.1C`). Moves calls as gap 1 does.
+    3. **Lower case is a base and a deletion** (`152c`, `3010a`, `315.1c`, `249a`, `c299`):
+       unclear, not scored, reported. Merge into B21; it **moves calls** on any HSD file with
+       a lower-case base and needs the owner's rule (question 1). Use one table of symbols
+       with A43, which reads the same letters in a motif; keep the two tasks apart.
+    4. **The reference form** (`T152`): the rCRS base, checked against the rCRS; no
+       difference. Merge into B21 (widened there). The position becomes observed.
+    5. **Refuse what contradicts itself**, aloud, as `3010A/G` is: a base before the
+       position that is not the rCRS base (`A3010G`: a profile against another reference, or
+       written alt-first); an insertion numbered from 2; two firm bases at one position.
+       Stays in B23. Moves a call only on such a line (question 3).
+    6. **The FASTA reader writes the phylogenetic alignment in the C tracts** (303-315,
+       16180-16193, 568-573). Merge into A39, with A38 (`16189d`): one fix, the ISFG rules as
+       the specification and SWGDAM's 36 examples as the acceptance list. **Moves calls** on
+       every tree (example 14 loses `16189C` today); A39 already asks for the golden set,
+       the simulation and the owner's rule.
+    7. **An HSD line written another way is re-aligned** in those tracts and the AC repeat,
+       with the code of gap 6. Stays in B23, after A39. **Moves calls** on HSD files not
+       written phylogenetically; list them on the HSD fixtures and the golden set.
+    8. Say in `docs/inputs.md` and `classify.md` which notation HSD input follows, and link
+       the reference (B21 asks for the first).
+  - **Questions for the owner.**
+    1. Lower case in HSD input (gap 3). B21 proposes: a lower-case transition or insertion is
+       unclear; a lower-case transversion stays firm with a warning, for files in PhyloTree's
+       spelling (`16318t`). **Recommended instead: every lower-case base is unclear, with a
+       warning that names the reading.** ISFG, EMPOP's manual and mitoLEAF (Huber 2025, p. 4:
+       lower case is kept "solely" for this) agree, Haplogrep's own HSD files are upper
+       case, and the error is the safe one: a shallower call with a warning, not a confident
+       call on half a mixture.
+    2. `D` in HSD input. ISFG and EMPOP read `152D` as A, G or T and forbid `d` for a
+       deletion; Haplogrep's HSD, the format eveHap reads, means a deletion by both, and
+       mitoLEAF found submitters use `D` for a deletion. **Recommended: keep the deletion**,
+       and say so in the docs (done in the reference). No call moves.
+    3. Two firm bases at one position (`152C 152T`). **Recommended: refuse both and leave the
+       position unobserved**, rather than guess a mixture.
+    4. Output spelling. eveHap writes `249d` and `573.1CCC`, which EMPOP does not read as
+       meant (`d` is a mixture there). **Recommended: keep Haplogrep's spelling** as the
+       default, since calls are compared with Haplogrep; the reference says how to convert.
+       An `--notation empop` output is a feature to decide separately.
 
 ## C. Validation
 

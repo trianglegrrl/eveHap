@@ -65,6 +65,9 @@ Global options go before the command: `evehap --debug classify sample.bam`.
 - [classify](commands/classify.md): input formats, every output field, warning codes and
   exit codes.
 - [example-data.md](example-data.md): the files the `# runs` examples use.
+- [empop-notation.md](empop-notation.md): how EMPOP and the ISFG guidelines write variants,
+  mixtures, indels and ranges, and which of those forms eveHap's HSD input reads, refuses
+  or misreads today. Read it before turning an EMPOP profile into an HSD line.
 
 ```bash
 # runs
