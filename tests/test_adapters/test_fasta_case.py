@@ -84,7 +84,7 @@ def _reading(
     adapter.engine = engine
     with monkeypatch.context() as patch:
         if spacing is None:
-            patch.setattr(fasta_alignment, "cuts", lambda ref, sample, engine=FAST: [])
+            patch.setattr(fasta_alignment, "cuts", lambda *plan: [])
         else:
             patch.setattr(fasta_alignment, "SPLIT_SPACING", spacing)
         try:

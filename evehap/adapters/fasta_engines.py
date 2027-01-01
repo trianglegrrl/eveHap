@@ -63,15 +63,20 @@ def _is_own(function: Callable[..., Any]) -> bool:
 
 
 #: The fast reader's code, each line of which a proof set has to reach: all of
-#: ``fasta_profile``, the chain's anchors and the test for a rising chain, and the placing
+#: ``fasta_profile``, the strand and the agreeing anchors, the chain's anchors (found, or
+#: taken from the placement's) and the test for a rising chain, the cuts, and the placing
 #: of insertions, which both readers use
 _FAST_CODE: tuple[Callable[..., Any], ...] = (
     *(f for _, f in inspect.getmembers(fasta_profile, inspect.isfunction) if _is_own(f)),
     fasta_alignment._lone_anchors,
+    fasta_alignment._placed_anchors,
     fasta_alignment._without_copies,
     fasta_alignment._chain,
+    fasta_alignment._cuts_by_ends,
     fasta_placement._found_anchors,
-    fasta_placement._with_near_starts,
+    fasta_placement.placed,
+    fasta_placement._strand,
+    fasta_placement._agreeing_by_start,
     fasta_columns._add_insertions,
 )
 

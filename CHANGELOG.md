@@ -260,6 +260,19 @@ All notable changes to eveHap are written here. The format follows
   peak memory 309 MB to 242 MB. The figures on the benchmark machine are still to be taken.
   The reader it replaces is still in the package as the reference and is not used unless
   `EVEHAP_VCF=reference` is set, which is for tests, not an option of the command.
+- A FASTA record is placed and cut with less work (TASKS.md R25). The record is not turned
+  to look for the other strand where half of its 20-base stretches already match the
+  reference as given, the anchors found when it is placed are used again to cut its
+  alignment, and a run of matching stretches is known by its two ends. Each rests on a fact
+  about the rCRS that is tested (every 20-base stretch occurs once on the circle, and none
+  is the reverse complement of one); with a reference for which they do not hold, the
+  record is read as before. No call and no output field changes: the 2,534 1000 Genomes
+  sequences on rcrs and the golden FASTA on rcrs, rsrs and rcrs17, 2,921 calls compared
+  with the version before, 0 differ; and where each record is placed and cut, and every
+  attribute of its profile, is equal to the version before and to the reader kept as the
+  reference on 22,185 records (those, the rCRS written from each of its 16,569 starts, and
+  records made to sit on each rule's edge), 0 differ. On a busy laptop, two runs each, the
+  2,534 sequences take 28.3 to 28.8 s where they took 39.4 to 40.3 s.
 - A FASTA file is gone through twice, not three times (TASKS.md R19): once for its records'
   ids and lengths, now without building any sequence, and once to read them. No call, no
   message and no refusal changes: the command on 42 odd and broken files (damaged gzip,
