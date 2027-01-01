@@ -163,13 +163,21 @@ def _answers(
     pool: Any, input_file: str, adapter_args: tuple, batches: Sequence, ahead: int
 ) -> Iterator[UnitAnswer | None]:
     """The batches' answers in file order, at most ``ahead`` of them handed to ``pool``
-    before the one being given; None, and no more, once a worker has stopped."""
+    before the one being given; None, and no more, once a worker has stopped. A pool whose
+    worker has stopped refuses the next batch as it is handed over: no more are handed
+    over then, and the batches already with it that were finished are still given."""
     waiting: deque[Future] = deque()
     todo = iter(batches)
+    broken = False
     while True:
-        while len(waiting) < ahead and (batch := next(todo, None)) is not None:
-            waiting.append(pool.submit(_vcf_unit, input_file, adapter_args, batch))
+        while not broken and len(waiting) < ahead and (batch := next(todo, None)) is not None:
+            try:
+                waiting.append(pool.submit(_vcf_unit, input_file, adapter_args, batch))
+            except BrokenProcessPool:
+                broken = True
         if not waiting:
+            if broken:
+                yield None
             return
         try:
             yield waiting.popleft().result()

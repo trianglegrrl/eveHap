@@ -397,6 +397,12 @@ All notable changes to eveHap are written here. The format follows
 
 ### Fixed
 
+- `--workers` on a multi-sample VCF: a worker process that stopped (killed for memory, a
+  crash in a library) while the run was handing over the next batch ended the file with
+  "unexpected error BrokenProcessPool ... (a bug in eveHap ...)" and dropped the rows of up
+  to three batches that were already finished. The file now ends as designed: the rows
+  of every finished batch before the break, then a failed row saying that a worker process
+  stopped and how many samples were finished (TASKS.md R3).
 - A FASTA record holding a letter whose upper case is longer than the letter is read as a
   record holding any other letter that is no base (TASKS.md B22). There are 102 such
   characters: the sharp s (U+00DF, upper case `SS`), U+0149, U+01F0, the ligatures U+FB00
