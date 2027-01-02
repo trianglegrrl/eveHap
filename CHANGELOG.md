@@ -807,7 +807,9 @@ All notable changes to eveHap are written here. The format follows
   that is cut short or damaged is one failed row that says which, and exit 1, never a
   call from the part that could be read: 54 cut and damaged copies of a one-sample
   all-sites VCF, both readers, 108 runs, 0 calls. One cut cannot be seen by any tool, a
-  file of several gzip members cut exactly between two (`docs/inputs.md`). A bgzipped
+  file of several gzip members cut exactly between two (`docs/inputs.md`). The file is
+  read whole only if the process that decompresses it exits 0: one that is killed, meets
+  an I/O error or ends with any other status is one failed row too. A bgzipped
   VCF is read as before: 1,100 and 2,534 rows compared with the version before, 0 differ.
 - `--workers` on a multi-sample VCF: a worker process that stopped (killed for memory, a
   crash in a library) while the run was handing over the next batch ended the file with

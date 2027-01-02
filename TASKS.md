@@ -3094,6 +3094,61 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
     ends), with the test that writes a whole VCF and then reports a cut. With `BC`
     anywhere in the extra field taken for BGZF: the three tests of a subfield before
     `BC` fail, the row being "a bug in eveHap".
+  _The decompressing process's exit status (a41-gzip-vcf, 2027-01-02, `b652809`; found by
+  the security review of `d6b43ee`):_ once the text had ended, any exit code but the gzip
+  fault's was taken for a clean end. A process killed for memory or by a signal, one that
+  met an I/O error reading the file, or one that did not start, leaves text that stops
+  early and may be a VCF that reads well: its samples were called as if the file were
+  whole. **Now only exit 0 is a whole file.**
+  - The gzip fault (exit 3 with gzip's error named) keeps its words. An I/O error is
+    exit 4: "could not be read to its end (Input/output error)". Any other status, or a
+    signal, is "could not be decompressed (the decompressing process ended with status 1)"
+    or "(... was ended by SIGKILL)"; exit 3 with no error named is said the same way (it
+    was "a bug in eveHap", a KeyError). Each is one failed row and exit 1, and nothing
+    read from the text is used.
+  - **A reader that leaves early is told apart, and is never a file read whole.** When
+    a pass closes its end before the text ends (the sample list reads the header alone),
+    the run stops the process itself and does not ask its status: what was read is the
+    file's start, and every pass that uses records reads to the end and asks. The process
+    exits 5 if it finds the pipe closed; the run holds the pipe open until it has asked,
+    so 5 at the text's end is an error like any other.
+  - The process now runs in a session of its own. Ctrl-C reaches the run's process
+    group: without this it could kill the process first, and the run would report a
+    fault in the moment before it was interrupted itself. The run stops the process on
+    its way out, as before.
+  - Tests, failed first with the samples called: a process that writes a whole VCF of
+    1,100 samples and is then ended by SIGKILL, by SIGTERM, with status 1, with status 3
+    and nothing said, with status 5, and the real code on a file that gives an I/O error
+    after the VCF; each on both readers and on 1 and 4 workers (24 cases): exit 1, one
+    failed row, its words. Also a process killed from outside by SIGKILL and by SIGTERM
+    while the pipe is full, a reader that leaves after the header (no error), and the
+    process's session. **The tests were wrong at first on 4 workers:** they changed the
+    process's code in the command's own script, which workers do not import, so workers
+    read the real file. They now change it in a `sitecustomize` module that every
+    interpreter of the run imports, and a control case runs on a cut file with a process
+    that exits 0, on 1 and 4 workers: 1,100 calls only if every process read the test's
+    text (`d089631`).
+  - **Run on the VM popmix-fast (44 cores, Python 3.12.3, pysam 0.24.1), not the
+    laptop.** Fast tier at `d089631`, 10 workers, with the
+    interrupt signal given back to the job: 9,487 passed, 32 skipped, 0 failed, 4 min 37 s.
+    `tests/test_vcf_plain_gzip.py` with its slow tests: 172 passed. ruff and black clean;
+    mypy 3 errors in `evehap/workers.py` and `tests/test_core/test_state_answers.py`, the
+    same 3 at `3545be0`. With any status but the gzip fault's taken for a clean end
+    again, 22 of the tests fail.
+  - **The proof again at `270f0ac`, on the VM** (the code of `d089631`; its three
+    files' hashes unchanged during the run): 75 `classify` runs, all exit 0; gzip forms
+    against bgzip 45 comparisons, 0 differ; uncompressed against bgzip 15, 0 differ;
+    `info` 12, 0 differ; phase 3 on the reference reader gives the fast reader's bytes;
+    bgzip at `3545be0` against head, 1,100 and 2,534 rows, 0 differ. The cut sweep on
+    HG02433 (`L0a1a2 0.990 high` whole): 54 spoiled files, both readers, 108 runs, 0
+    calls; cut between two members it reads `ok` as `L0a'b'f'g 0.556 low`, as said above.
+  - **Time (s), the VM at load 3 to 7 on 44 cores, three runs each in turn.** bgzip,
+    1,100 samples: `3545be0` 6.30, 6.33, 6.33; head 6.13, 6.20, 6.17. bgzip, phase 3:
+    `3545be0` 7.98, 7.99, 8.06; head 7.83, 7.79, 7.89. gzip at head: 1,100 samples 6.22,
+    6.23, 6.30; phase 3 7.89, 7.88, 7.79. A bgzipped VCF is no slower, and a gzip one
+    takes the time of its bgzipped copy.
+  - **A41 on the VM:** `kg2534.fasta` on `rcrs`, `3545be0` against `270f0ac`, 2,534 rows,
+    32 fields, 0 differ, none warns; the A41 test file, 57 passed.
 
 ## C. Validation
 
