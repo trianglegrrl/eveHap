@@ -157,7 +157,17 @@ All notable changes to eveHap are written here. The format follows
   J1b1a1's and its coding region reads as the rCRS, J1b1a1 writes `16222Y` and is now
   credited with the record's 16222T, and the call backs off to `R`, an ancestor of both.
   Of the 2,983 calls that stay, 600 scores and 29 quality labels move.
-  On `rcrs`, `rsrs` and `rcrs17`: 0 rows differ, the output the same bytes.
+  A sample that is the rCRS but for a state a top-node code adds is labelled lower: the
+  rCRS with 16181C was `H2a2a1`, 1.000 high, and is `H2a2a1`, 0.833 medium, backed off
+  from a child, because 16181C now has weight in the sample and H2a2a1, which expects
+  nothing, cannot claim it. With one other state of the tree beside 16181C, 543 of 4,968
+  made samples change their call, 510 of them to `H2a2a1`, mostly from an ancestor of it;
+  none is `high` before or after.
+  On `rcrs`, `rsrs` and `rcrs17`: 0 rows differ, the output the same bytes; the `rcrs`
+  tree's own 15 ambiguity codes stay unscored (`DEVIATIONS.md` D7), and `rsrs` and
+  `rcrs17` have none.
+  Time, mitoLeaf only: about 3% more on HSD input (0.6 to 0.7 s for 2,534 samples, one
+  process); no cost separable from noise on `rcrs`.
 
 - **On the `rsrs` tree, eight common back-mutated states no longer weigh as rare changes**
   (TASKS.md A44, owner ruling of 2027-01-01). Haplogrep's `weights-rsrs.txt` weighs a

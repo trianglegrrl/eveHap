@@ -81,8 +81,12 @@ contains), and each was added after the review of the build.
   writes `10398R 11092G 13708A`: a sample with 10398G, 11092G and the rCRS's 13708G is one
   site for the branch and one against, and stays D4h1. F1f has `16172Y` and F1f1 writes
   `16172C` with four firm states: 16172C is no site for F1f1. The branch is supported at
-  the position only by a state the node's fits and the parent's does not: 16093C for
-  `H10+(16093)` (the parent has the rCRS's T), 16114G for L1b1a4's `16114R` after `16114A`.
+  the position only by a state the node's fits, the parent's does not, and that is not
+  the rCRS's base: 16093C for `H10+(16093)` (the parent has the rCRS's T), 16114G for
+  L1b1a4's `16114R` after `16114A`. The rCRS's base is left out because it gets no answer
+  at a symbol that contains it (the table above), and because written beside another
+  token in an HSD line it counts for nothing (B23, R-286): `13485A 13485G` at L1c2a3a's
+  `13485R`, after L1c2a3's 13485G, is read as 13485G is.
   The node scores are as above: both nodes are credited with the state. The pinned tree
   has 33 symbols written after a firm state they contain, on 32 nodes, and 12 firm states
   written after a symbol that contains them (`branch_evidence.branch_outcomes`).
@@ -120,7 +124,8 @@ The top node (`mt-MRCA`) writes `16181M 16182M 16183M 16519Y`, which every node 
 inherits unless its path sets the position (6,396 of 6,409 motifs carry `16181M`).
 `16182C`, `16183C` and `16519C` are hotspot polys, so those three never get an answer. A
 sample's `16181C` is now carried at every node that has `16181M`: found, and no longer
-listed as private. It changes no ranking, since every such node gains the same.
+listed as private. Among the nodes that have `16181M` it changes no ranking, since each
+gains the same. H2a2a1 is the exception, below.
 
 H2a2a1, the rCRS's own haplogroup, is left with those four states and no firm one. Each
 contains the rCRS's base, so the node still expects nothing: it is the reference's
@@ -155,8 +160,10 @@ called one or one of those. This change makes the **tree** say it. They meet in 
 what the sample shows at a position, and compose: an either state is carried if any state
 the sample shows there, its own or one written beside it, is one the symbol adds
 (`either.carried_of`, in `state_answers._read_either` and `scorer._carries_state`). On a
-branch such a line counts for the node if one of its states is one the node's fits and
-the parent's does not.
+branch such a line counts for the node if one of its states is one the node's fits, the
+parent's does not, and that is not the rCRS's base: the rCRS's base beside another token
+counts for nothing (R-286, `docs/outputs.md` under `HSD_TWO_BASES`), so the line is
+called as the other token alone is.
 
 ## Alternatives
 
@@ -178,6 +185,23 @@ the parent's does not.
    that no sample keeps. Left unscored; nine polys.
 
 ## Known limits
+
+- **The rCRS's base alone, where the parent has a firm state and the node's symbol
+  contains that state and the rCRS's base** (30 branches of the pinned tree; D4h1b's
+  `10398R` after `10398G`). Read strictly, the rCRS's base there is against the parent and
+  fits the node. It gets no answer on the branch, as at every symbol that contains it,
+  which errs towards the parent.
+- **The rCRS with a state a top-node symbol adds.** A sample that is the rCRS but for
+  16181C was `H2a2a1`, 1.000 high, and is `H2a2a1`, 0.833 medium, backed off from
+  H2a2a1g, on a mitoLeaf tree. Before A43 no node expected 16181C, so it had no weight in
+  the sample; `16181M` gives it weight. H2a2a1 is scored with an empty table and cannot
+  claim that weight, while every node below it can, so a child outscores it and the call
+  backs off to it. 16093C or 16181G beside the rCRS already did this before A43, on every
+  tree. The label errs low. With one other state of the tree beside 16181C, the review's
+  4,968 made samples (2027-01-02) had 543 calls move, 510 of them to H2a2a1, mostly from
+  an ancestor of it, every one `low` or `medium` before and after. The bundled trees are
+  not changed. Scoring H2a2a1's explained variants would need a third kind of node in
+  both scorers for one node, and was not done.
 
 Left unscored, by R-318, with their counts:
 
@@ -242,3 +266,15 @@ count of differences, and at the root" missing, each with a sample that showed i
 The guard that keeps one damaged read from calling a one-symbol node had no test and has
 one. None of these changed a call, score or quality label of the 2,534 phase 3 sequences
 or the 3,000 GenBank records (`validation/results/a43/`).
+
+## After the review of the fixes (2027-01-02)
+
+A second review, of the three rules, found one line to change. The branch rule counted
+any state the node's fits and the parent's does not, the rCRS's base among them. An HSD
+line that wrote the rCRS's base beside the parent's state (`13485A 13485G` on L1c2a3's
+motif with half of L1c2a3a's branch) was then `L1c2a3a`, 0.990 high, where each token
+alone gave `L1c2a3`, 0.899 medium; at 8 of the 30 such branches a made sample changed its
+call, and at L0k1a1a and L3i1a a right call went from 0.899 medium to 1.000 high. R-286
+says the rCRS's base beside another token counts for nothing, so it is left out of the
+states that decide. No row of the 2,534 phase 3 sequences, the golden set or the 3,000
+GenBank records differs for it: none writes two tokens at such a position.

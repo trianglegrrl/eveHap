@@ -1626,6 +1626,22 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   diff is the same bytes, `f2e2cdc` is now `6b80f9b`), the comparisons not repeated.
   **Not yet run:** the truth simulation, VCF and read input, the fast tier, the whole
   suite, the Mac fast tier, and the time on a quiet machine.
+  _After the review of the fixes (a43-motif-ambiguity, 2027-01-02):_ one line. On a branch
+  the rCRS's base is not a state that decides between a node and its parent: an HSD line
+  with `13485A 13485G` on L1c2a3's motif and half of L1c2a3a's branch was `L1c2a3a` 0.990
+  high, and is `L1c2a3` 0.899 medium as with 13485G alone (B23's R-286: the rCRS's base
+  beside another token counts for nothing). Tests seen failing first: the made tree, that
+  sample, the two branches where a right call was lifted to high, and all 30 such branches
+  with none, half and all of the branch shown; and one for a deletion written beside the
+  rCRS's base outside a symbol, which fails on the old line of `differences_from`.
+  `c7e03d8` against the line on a Linux machine, each scorer: phase 3 HSD, FASTA and the
+  golden set on four trees, GenBank on `rcrs` and `mitoleaf`, a VCF of 300 phase 3 rows
+  and three fixture read files with and without `--damage-filter`: 56 pairs, 0 rows
+  differ, the same bytes. Recorded as known limits: the rCRS's base alone at those 30
+  branches errs towards the parent; the rCRS with 16181C is `H2a2a1` 0.833 medium on
+  mitoLeaf, where it was 1.000 high. Time, from the review: about 3% on mitoLeaf HSD, none
+  separable from noise on `rcrs`. **Not yet run:** the truth simulation, real VCFs and
+  read sets, the fast tier, the whole suite and the Mac fast tier.
 
 ## B. Crashes, silent failures and input handling
 

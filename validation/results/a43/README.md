@@ -142,6 +142,33 @@ and `core/backoff.py`) against the build: 0 rows differ, the same bytes, on ever
 and tree of this page (phase 3 HSD on four trees with each scorer, phase 3 FASTA and
 GenBank on `mitoleaf`).
 
+### After the review of the fixes: the rCRS's base beside the parent's state
+
+One more line, from the review of the three rules: on a branch, the rCRS's base is not a
+state that decides between a node and its parent (`docs/design/motif-ambiguity.md`; B23,
+R-286). It matters only to an HSD line that writes two tokens at one of 30 positions of
+the tree, and no real row here does. `c7e03d8` against that line, on a Linux machine,
+2027-01-02, one process a run, each with the compiled and the Python scorer:
+
+| Input | Trees | Rows | Rows that differ |
+|---|---|---|---|
+| phase 3 HSD | `rcrs`, `rsrs`, `rcrs17`, `mitoleaf` | 2,534 | 0 |
+| phase 3 FASTA | the same four | 2,534 | 0 |
+| golden set | the same four | 129 | 0 |
+| GenBank FASTA | `rcrs`, `mitoleaf` | 3,000 | 0 |
+| a VCF of the substitutions of the first 300 phase 3 rows | `rcrs`, `mitoleaf` | 300 | 0 |
+| three read files of `tests/fixtures/`, with and without `--damage-filter` | `rcrs`, `mitoleaf` | 1 each | 0 |
+
+56 pairs of outputs, TSV and JSON the same bytes in each; the two scorers give the same
+TSV bytes in all 28 runs of each side. The read files are `ERR1341819.chrM.bam`,
+`ERR1341839.chrM.bam` and `circularmapper/realigned.bam`. All 112 runs ended with exit
+code 0.
+
+What the line changes, on samples made from the tree (`tests/test_core/test_either_branches.py`):
+L1c2a3's motif with 385G, 1048T, 7741C and `13485A 13485G` was `L1c2a3a` high and is
+`L1c2a3` medium, as with 13485G alone; L0k1a1a's and L3i1a's whole branch with the rCRS's
+base beside the parent's state was high and is medium, as without it.
+
 ### Rows whose call did not move
 
 - 438 scores rise (by at most 0.087): a state the symbol adds is now found and expected
@@ -169,10 +196,15 @@ about 40, so wall-clock time is not given):
 
 About 0.45 s more for 2,534 samples on either input (4% of the HSD run, under 2% of the
 FASTA run), 0.07 s of it at start-up: every node has one more state (`16181M`) in the
-scorer's loop. To be timed on a quiet machine.
+scorer's loop.
 
 The Linux machine of the second run was shared (load average 9 to 20) and its times vary
 twofold between runs of one command; none is given.
+
+On a quiet Linux machine, in the review of the fixes (base `5118a81` against `c7e03d8`,
+one process, order alternating, the median of 5 pairs): about 3% more on the phase 3 HSD
+on `mitoleaf`, 0.6 to 0.7 s for 2,534 samples; on `rcrs` the pairs run from 0.4% faster
+to 1.4% slower, so no cost separable from noise. This replaces the laptop's figure.
 
 ## Not run here
 

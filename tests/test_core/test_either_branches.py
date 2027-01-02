@@ -175,6 +175,29 @@ def test_the_added_state_of_a_one_symbol_node_is_for_its_branch(branches, tmp_pa
     assert _evidence(branches, tmp_path, "X+(16093)", "X", [*_X, "16093C"]) == (1, 0, 0)
 
 
+# --- the rCRS's base written beside the parent's state counts for nothing (R-286)
+
+
+@pytest.mark.parametrize("two", [["10398A", "10398G"], ["10398G", "10398A"]])
+def test_the_reference_s_base_beside_the_parent_s_state_is_no_answer(branches, tmp_path, two):
+    """``10398A 10398G`` is read as 10398G is (TASKS.md B23, R-286; ``docs/outputs.md``,
+    ``HSD_TWO_BASES``): Pb's branch has 11092G for it and 13708 against, as with 10398G."""
+    tokens = [*_X, "1438G", *two, "11092G"]
+    assert _evidence(branches, tmp_path, "Pb", "P", tokens) == (1, 1, 1)
+
+
+@pytest.mark.parametrize("two", [["10398A", "10398G"], ["10398G", "10398A"]])
+def test_the_reference_s_base_beside_the_parent_s_state_stays_at_the_parent(
+    branches, tmp_path, two
+):
+    assert _call(branches, tmp_path, [*_X, "1438G", *two, "11092G"]).haplogroup == "P"
+
+
+def test_the_whole_branch_with_both_tokens_is_still_the_child(branches, tmp_path):
+    tokens = [*_X, "1438G", "10398A", "10398G", "11092G", "13708A"]
+    assert _call(branches, tmp_path, tokens).haplogroup == "Pb"
+
+
 # --- one damaged read is not a one-symbol node's whole evidence
 
 
@@ -280,6 +303,13 @@ def test_a_state_the_symbol_adds_written_beside_the_reference_s_is_no_difference
     branches, tmp_path
 ):
     assert _differences(branches, tmp_path, "X", [*_X, "16181A", "16181C"]) == 0
+
+
+@pytest.mark.parametrize("two", [["16181A", "16181d"], ["16181d", "16181A"]])
+def test_a_deletion_written_beside_the_reference_s_base_is_one_difference(branches, tmp_path, two):
+    """The line's own state is the rCRS's A and the deletion is beside it: a deletion is
+    outside ``16181M``, so it is the sample's."""
+    assert _differences(branches, tmp_path, "X", [*_X, *two]) == 1
 
 
 # --- the root: a tree whose top node is the RSRS and writes a symbol
@@ -465,3 +495,111 @@ def test_the_bundled_rsrs_sequence_is_a_high_call_on_the_pinned_tree(rsrs_row):
 
 def test_the_bundled_rsrs_sequence_shows_every_site_that_confirms_the_pinned_root(rsrs_row):
     assert ROOT_PARTLY_SHOWN not in rsrs_row.warnings
+
+
+# --- the rCRS's base beside the parent's state, on the pinned tree (R-286)
+
+#: The 30 branches of the pinned tree whose parent has a firm state that is not the
+#: rCRS's and whose node writes a symbol of that state and the rCRS's base there: (parent,
+#: node, position), read from the tree's text
+FIRM_THEN_SYMBOL_WITH_THE_REFERENCE = [
+    ("L0k1a1", "L0k1a1a", 16187),
+    ("L0d1b2a", "L0d1b2a1", 16129),
+    ("L0d1b2b1", "L0d1b2b1a", 152),
+    ("L1c2a3", "L1c2a3a", 13485),
+    ("L1c2b1", "L1c2b1c", 151),
+    ("L1c2b1", "L1c2b1c", 16129),
+    ("L1c1'2'4'5'6", "L1c5", 195),
+    ("L2a1+16189+(16192)", "L2a1g", 195),
+    ("L2a1c1a", "L2a1c1a1", 14566),
+    ("L3e1b", "L3e1b2", 16327),
+    ("L3e1", "L3e1c", 16223),
+    ("L3e3b", "L3e3b3", 195),
+    ("L3i1", "L3i1a", 16223),
+    ("L3h1a", "L3h1a1", 16223),
+    ("C1c+195", "C1c6", 195),
+    ("M27a2", "M27a2b", 189),
+    ("M35a1", "M35a1a", 16093),
+    ("D4h1", "D4h1b", 10398),
+    ("I1a1a", "I1a1a1", 16391),
+    ("W1c", "W1c1", 119),
+    ("N21+195", "N21a", 16223),
+    ("A1a", "A1a1", 235),
+    ("A2a", "A2a2", 16192),
+    ("A5b1c", "A5b1c1", 961),
+    ("V9a", "V9a2", 204),
+    ("H11a2a", "H11a2a1", 16293),
+    ("B4a1a1", "B4a1a1s", 16261),
+    ("B4a1a5", "B4a1a5a", 146),
+    ("B2b", "B2b4", 16189),
+    ("U5b2a", "U5b2a1", 16192),
+]
+
+
+def _with_and_without_the_reference(motifs, parent, node, position, taken):
+    """Two lines of ``parent``'s motif with the first ``taken`` firm states of ``node``'s
+    own branch: the parent's state at ``position`` alone, and the rCRS's base beside it."""
+    own = _motif_tokens(motifs[parent])
+    more = [token for token in _motif_tokens(motifs[node]) if token not in own]
+    reference = f"{position}{rcrs_sequence()[position - 1]}"
+    alone = [*own, *more[:taken]]
+    return alone, [*alone, reference]
+
+
+@pytest.fixture(scope="module")
+def pinned_classifier(pinned) -> Classifier:
+    """One classifier of the pinned tree for the many lines below."""
+    return Classifier(pinned, reference=rcrs_sequence())
+
+
+def _called(classifier: Classifier, tmp_path: Path, tokens: list[str]) -> tuple[str, str]:
+    row = classifier.classify(_profile(tmp_path, tokens))
+    return row.haplogroup, row.quality
+
+
+@pytest.mark.parametrize(("parent", "node", "position"), FIRM_THEN_SYMBOL_WITH_THE_REFERENCE)
+def test_the_parent_s_state_is_in_its_motif_and_is_not_the_reference_s(
+    motifs, parent, node, position
+):
+    """What makes the branch one of the 30, from mitoLEAF's motif table."""
+    states = {t[-1] for t in _motif_tokens(motifs[parent]) if t[:-1] == str(position)}
+    assert states and rcrs_sequence()[position - 1] not in states
+
+
+@pytest.mark.parametrize(("parent", "node", "position"), FIRM_THEN_SYMBOL_WITH_THE_REFERENCE)
+@pytest.mark.parametrize("share", [0.0, 0.5, 1.0])
+def test_the_reference_s_base_beside_the_parent_s_state_changes_no_call(
+    pinned_classifier, motifs, tmp_path, parent, node, position, share
+):
+    """The rCRS's base beside another token counts for nothing: the line is called, and
+    labelled, as the other token alone is, with none, half or all of the branch shown."""
+    own = _motif_tokens(motifs[parent])
+    branch = [token for token in _motif_tokens(motifs[node]) if token not in own]
+    taken = round(share * len(branch))
+    alone, both = _with_and_without_the_reference(motifs, parent, node, position, taken)
+    assert _called(pinned_classifier, tmp_path, both) == _called(pinned_classifier, tmp_path, alone)
+
+
+def test_l1c2a3_with_half_of_l1c2a3a_s_branch_and_both_tokens_stays_l1c2a3(
+    pinned_classifier, motifs, tmp_path
+):
+    """L1c2a3a writes ``13485R`` after L1c2a3's 13485G. With 385G, 1048T and 7741C of its
+    branch and ``13485A 13485G``, the line is called as with 13485G alone: L1c2a3, medium."""
+    tokens = [*_motif_tokens(motifs["L1c2a3"]), "385G", "1048T", "7741C", "13485A"]
+    assert _called(pinned_classifier, tmp_path, tokens) == ("L1c2a3", "medium")
+
+
+@pytest.mark.parametrize(
+    ("parent", "node", "more", "reference"),
+    [
+        ("L0k1a1", "L0k1a1a", ["204C", "8251A"], "16187C"),
+        ("L3i1", "L3i1a", ["15758G"], "16223C"),
+    ],
+)
+def test_the_reference_s_base_beside_the_parent_s_state_lifts_no_label(
+    pinned_classifier, motifs, tmp_path, parent, node, more, reference
+):
+    """The node's whole branch with the parent's state is the node, medium (the branch's
+    firm sites are capped); the rCRS's base written beside that state leaves it so."""
+    tokens = [*_motif_tokens(motifs[parent]), *more, reference]
+    assert _called(pinned_classifier, tmp_path, tokens) == (node, "medium")

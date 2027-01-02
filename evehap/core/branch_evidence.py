@@ -206,13 +206,17 @@ def branch_outcomes(
 def _added_outcome(carries: Carries, pos: int, before: str, key: str) -> bool | None:
     """Whether the sample carries the state ``key`` a branch adds at ``pos``, where the
     parent has ``before``. No answer where one of the two is an either state and the
-    sample shows no state that the node's fits and the parent's does not: a state that
-    fits both costs nothing at either node (Dür et al. 2022, section 3.2) and cannot tell
-    them apart, whichever of them writes the symbol (TASKS.md A43)."""
+    sample shows no state that decides between them: one that the node's fits, that the
+    parent's does not, and that is not the rCRS's base. A state that fits both costs
+    nothing at either node (Dür et al. 2022, section 3.2) and cannot tell them apart,
+    whichever of them writes the symbol (TASKS.md A43); the rCRS's base gets no answer at
+    a symbol that contains it, and written beside another token in an HSD line it counts
+    for nothing (B23, R-286)."""
     outcome = carries(pos, key)
     if not outcome or not (either.is_either(key) or either.is_either(before)):
         return outcome
     apart = either.MEMBERS.get(key, {key}) - either.MEMBERS.get(before, {before})
+    apart = apart - {rcrs_sequence()[pos - 1]}
     return True if any(carries(pos, state) for state in sorted(apart)) else None
 
 
