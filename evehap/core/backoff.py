@@ -412,11 +412,20 @@ def root_is_confirmed(
     return root_support(tree, parents, root, expected, carries, weak, kept) is not None
 
 
+def _unexplained(pos: int, key: str | None, shown: str) -> bool:
+    """Whether a node with the state ``key`` at ``pos`` (None: none) leaves the state
+    ``shown`` there to be counted as the sample's own: it has no state there, or an either
+    state that contains the rCRS's base and not ``shown``, which gives no answer for it
+    (a state outside the symbol costs something at the node, TASKS.md A43)."""
+    return key is None or (either.is_open(pos, key) and shown not in either.MEMBERS[key])
+
+
 def differences_from(profile: AlleleProfile, carries: Carries) -> Differences:
     """The ``differences`` test for a profile: of a node's substitutions (and deletions),
     those the sample is seen not to carry, plus the positions where the sample shows a base
-    other than rCRS's and the node expects rCRS's. A deletion of several bases is one
-    difference, the node's or the sample's (``evehap.core.indel_events``, TASKS.md A34)."""
+    other than rCRS's and the node expects rCRS's, or an either state without that base
+    (``_unexplained``). A deletion of several bases is one difference, the node's or the
+    sample's (``evehap.core.indel_events``, TASKS.md A34)."""
     rcrs = rcrs_sequence()
     # read once, if a count is asked (TASKS.md B23 on A42)
     beside = cache(partial(other_states_apart, profile.observations, rcrs, _SHOWN))
@@ -426,11 +435,13 @@ def differences_from(profile: AlleleProfile, carries: Carries) -> Differences:
         extra = [
             (pos, obs.major_allele)
             for pos, obs in profile.observations.items()
-            if pos not in expects
+            if _unexplained(pos, expects.get(pos), obs.major_allele)
             and obs.major_allele in _SHOWN
             and obs.major_allele != rcrs[pos - 1]
         ]
-        extra += [(pos, state) for pos, state in beside() if pos not in expects]
+        extra += [
+            (pos, state) for pos, state in beside() if _unexplained(pos, expects.get(pos), state)
+        ]
         starts = run_starts(pos for pos, allele in extra if allele == DELETED)
         counted = sum(1 for pos, allele in extra if allele != DELETED or pos in starts)
         return len(missing_positions(expects, carries)) + counted

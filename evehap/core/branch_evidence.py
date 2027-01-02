@@ -190,7 +190,10 @@ def branch_outcomes(
     added, dropped = branch_states(own, parent)
     # (outcome, position, parent's state, node's state); a dropped state supports the node
     # when the sample does not carry it
-    outcomes = [(carries(p, k), p, _base_at(parent, p), k) for p, k in sorted(added)]
+    outcomes = []
+    for p, k in sorted(added):
+        before = _base_at(parent, p)
+        outcomes.append((_added_outcome(carries, p, before, k), p, before, k))
     for p, k in sorted(dropped):
         carried = carries(p, k)
         lost = _is_insertion(p, k)
@@ -198,6 +201,19 @@ def branch_outcomes(
         outcomes.append((None if carried is None else not carried, p, k, after))
 
     return [(o[0], _is_weak(weak, *o), (o[1], o[3])) for o in outcomes]
+
+
+def _added_outcome(carries: Carries, pos: int, before: str, key: str) -> bool | None:
+    """Whether the sample carries the state ``key`` a branch adds at ``pos``, where the
+    parent has ``before``. No answer where one of the two is an either state and the
+    sample shows no state that the node's fits and the parent's does not: a state that
+    fits both costs nothing at either node (Dür et al. 2022, section 3.2) and cannot tell
+    them apart, whichever of them writes the symbol (TASKS.md A43)."""
+    outcome = carries(pos, key)
+    if not outcome or not (either.is_either(key) or either.is_either(before)):
+        return outcome
+    apart = either.MEMBERS.get(key, {key}) - either.MEMBERS.get(before, {before})
+    return True if any(carries(pos, state) for state in sorted(apart)) else None
 
 
 def event_outcomes(

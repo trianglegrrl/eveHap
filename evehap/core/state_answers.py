@@ -239,16 +239,20 @@ def _read_either(
     """Write the answers of the either states (``StateTable.either``) into ``carried``,
     which holds their answers for a position read as the reference, or none: no answer at
     each position of ``unread``, then, at each position of ``read``, which has an
-    observation, ``evehap.core.either.carried`` of the allele called there: carried if it
-    is a state the either state adds, else its answer for any other state. The smaller of
+    observation, ``evehap.core.either.carried_of`` of the states shown there: carried if
+    one is a state the either state adds, else its answer for any other state. The smaller of
     positions and sites is walked."""
     for pos in _present(unread, sites):
         for place, _, _ in sites[pos]:
             carried[place] = None
     for pos in _present(read, sites):
-        called = observations[pos].major_allele
+        found = observations[pos]
+        called = found.major_allele
+        # a state written beside the called one is shown too (``other_states``, B23)
+        beside = found.other_states
         for place, added, otherwise in sites[pos]:
-            carried[place] = True if called in added else otherwise
+            shows = called in added or (bool(beside) and not added.isdisjoint(beside))
+            carried[place] = True if shows else otherwise
 
 
 def _read_apart(

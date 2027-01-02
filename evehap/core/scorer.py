@@ -392,7 +392,9 @@ class KulczynskiScorer:
             return _has(profile, insertion)
         if key in either.MEMBERS:
             shown = profile.called_allele(pos, self.reference if uses_reference else None)
-            return either.carried(shown, pos, key)
+            # a state written beside another at the position is shown too (TASKS.md B23)
+            found = profile.observations.get(pos) if shown is not None else None
+            return either.carried_of((shown, *found.other_states) if found else (shown,), pos, key)
 
         # VCF mode: a position not in the profile is the reference allele, unless the
         # input marked it unobserved (no-call, ambiguous or heteroplasmic site)

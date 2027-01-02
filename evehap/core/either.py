@@ -22,7 +22,7 @@ read against the rCRS, so that is, state by state (``carried``):
 ``N`` contains every base and says nothing: it stays unscored (``evehap.core.polys``).
 """
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 
 from evehap.core.polys import DELETED, state_of
 from evehap.core.roots import rcrs_sequence
@@ -83,6 +83,15 @@ def carried(shown: str | None, position: int, key: str) -> bool | None:
     if shown is None or reference in members:
         return None
     return False
+
+
+def carried_of(shown: Sequence[str | None], position: int, key: str) -> bool | None:
+    """``carried`` for a sample that shows several states at ``position``, the first its
+    own and the others written beside it (an HSD line's two tokens, TASKS.md B23): carried
+    if any of them is, else the answer for its own."""
+    if any(carried(state, position, key) for state in shown[1:]):
+        return True
+    return carried(shown[0], position, key)
 
 
 def is_open(position: int, key: str) -> bool:

@@ -10,6 +10,7 @@ nothing about the root.
 from collections.abc import Mapping
 from types import MappingProxyType
 
+from evehap.core import either
 from evehap.core.ancestry import _below
 from evehap.core.branch_evidence import (
     ExpectedStates,
@@ -51,6 +52,12 @@ def _keeps(states: set[StateKey], state: StateKey, dropped: bool, base: str) -> 
     return _base_at(states, pos) == base
 
 
+def _within(one: str, other: str) -> bool:
+    """Whether one of two states at a position is an either state that contains the
+    other: a change between them shows no sample to be on either side of it."""
+    return other in either.MEMBERS.get(one, ()) or one in either.MEMBERS.get(other, ())
+
+
 def branch_keeping(
     tree: Phylotree,
     parents: Mapping[str, str | None],
@@ -59,9 +66,10 @@ def branch_keeping(
 ) -> Mapping[StateKey, tuple[int, int] | None]:
     """For each state of the branch from ``name``'s parent to ``name`` (as
     ``branch_states`` gives them): (nodes below ``name`` that keep it, nodes below
-    ``name``), or None for a state at a hotspot poly (in the branch's or the parent's
-    state), which can never confirm anything: those polys are left out of every sample
-    (TASKS.md A20)."""
+    ``name``), or None for a state that can never confirm anything: one at a hotspot poly
+    (in the branch's or the parent's state), since those polys are left out of every
+    sample (TASKS.md A20), and a change between an either state and a state it contains
+    (A43)."""
     own, before = branch_of(tree, parents, expected, name)
     added, dropped = branch_states(own, before)
     hotspots = frozenset(tree.hotspot_polys)
@@ -70,7 +78,8 @@ def branch_keeping(
     for state in sorted(added | dropped):
         pos, key = state
         base = _base_at(own, pos)
-        if {_poly(pos, key), _poly(pos, base), _poly(pos, _base_at(before, pos))} & hotspots:
+        was = _base_at(before, pos)
+        if {_poly(pos, key), _poly(pos, base), _poly(pos, was)} & hotspots or _within(base, was):
             counts[state] = None
             continue
         keeping = sum(1 for states in below if _keeps(states, state, state in dropped, base))
