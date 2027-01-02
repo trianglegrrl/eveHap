@@ -133,10 +133,13 @@ All notable changes to eveHap are written here. The format follows
   state fits it, as mitoLEAF defines it (Dür et al. 2022, doi:10.1016/j.csbj.2022.06.053): a
   state of the code that is not rCRS's is expected, found and no longer listed in
   `extra_mutations`; rCRS's base is neither found nor missing (TASKS.md A43,
-  `docs/design/motif-ambiguity.md`; owner's ruling R-318). 460 of the pinned tree's 18,114 polys are read so (457
-  codes of two or three bases and 3 lower-case bases); its 9 lower-case insertions
-  (`315.1c`) stay unscored. The derived weights are not changed.
-  On the 2,534 complete 1000 Genomes phase 3 sequences, FASTA or HSD, base `3545be0`
+  `docs/design/motif-ambiguity.md`; owner's ruling R-318). A state that fits both a
+  haplogroup and its parent is no site for or against the branch between them, and a
+  state outside a code is one of the sample's differences from the haplogroup. 460 of
+  the pinned tree's 18,114 polys are read so (457 codes of two or three bases and 3
+  lower-case bases); its 9 lower-case insertions (`315.1c`) stay unscored. The derived
+  weights are not changed.
+  On the 2,534 complete 1000 Genomes phase 3 sequences, FASTA or HSD, base `0ca4c01`
   against this change, every call listed in `validation/results/a43/moved.tsv`: 27 calls
   move, all to a deeper haplogroup the sample's own states support (12 `A2` to `A2+(64)`,
   11 `M7b1a1` to `M7b1a1+(16192)`, 2 `L1b1a` to `L1b1a4`, 1 `D4j` to `D4j+(16286)`, 1 `HV13`
@@ -145,8 +148,16 @@ All notable changes to eveHap are written here. The format follows
   only on a site the tree changes on 20 branches or more is capped at 0.899. Of the 2,507
   calls that stay, 446 scores move (438 up by at most 0.087, 8 down by at most 0.021) and 13
   quality labels (12 up, 1 down); every row's `expected_mutations` now lists the codes on
-  its path. Golden set, 129 rows: 1 call moves (one of the 27), 22 scores. On `rcrs`,
-  `rsrs` and `rcrs17`: 0 rows differ, the output the same bytes.
+  its path. Golden set, 129 rows: 1 call moves (one of the 27), 22 scores.
+  On 3,000 GenBank records (the sample of A35), 17 calls move, each listed in the same
+  file and each to what the `rcrs` tree already gave: 15 to a one-code haplogroup (9
+  `A2+(64)`, 5 `M7b1a1+(16192)`, 1 `H10+(16093)`), 13 of them from `high` to `medium`
+  under the same cap; JX171088.1 from `H24` to `H11a2`, which explains five variants H24
+  left private; and KU686495.1 from `H2a2a` to `R`, both `low`: its control region is
+  J1b1a1's and its coding region reads as the rCRS, J1b1a1 writes `16222Y` and is now
+  credited with the record's 16222T, and the call backs off to `R`, an ancestor of both.
+  Of the 2,983 calls that stay, 600 scores and 29 quality labels move.
+  On `rcrs`, `rsrs` and `rcrs17`: 0 rows differ, the output the same bytes.
 
 - **On the `rsrs` tree, eight common back-mutated states no longer weigh as rare changes**
   (TASKS.md A44, owner ruling of 2027-01-01). Haplogrep's `weights-rsrs.txt` weighs a

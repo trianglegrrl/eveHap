@@ -69,6 +69,37 @@ adds to neither count, and a branch that is only such a state is unobserved. So:
 - `expected_mutations` lists the poly as the tree writes it (`16093Y`); `found_mutations`
   lists it when carried; a variant the symbol contains is not in `extra_mutations`.
 
+### On a branch, in the count of differences, and at the root
+
+Three places read a state outside the score. Each follows from the same sentence of Dür
+2022 (section 3.2: the cost at a symbol is the least of the costs of the states it
+contains), and each was added after the review of the build.
+
+- **A branch between a symbol and a state it contains.** A state that fits both a node and
+  its parent costs nothing at either, so it cannot tell them apart: it is no answer on the
+  branch between them, whichever of the two writes the symbol. D4h1 has `10398G` and D4h1b
+  writes `10398R 11092G 13708A`: a sample with 10398G, 11092G and the rCRS's 13708G is one
+  site for the branch and one against, and stays D4h1. F1f has `16172Y` and F1f1 writes
+  `16172C` with four firm states: 16172C is no site for F1f1. The branch is supported at
+  the position only by a state the node's fits and the parent's does not: 16093C for
+  `H10+(16093)` (the parent has the rCRS's T), 16114G for L1b1a4's `16114R` after `16114A`.
+  The node scores are as above: both nodes are credited with the state. The pinned tree
+  has 33 symbols written after a firm state they contain, on 32 nodes, and 12 firm states
+  written after a symbol that contains them (`branch_evidence.branch_outcomes`).
+- **A state outside the symbol is a difference from the node.** Where the symbol contains
+  the rCRS's base the state gets no answer, so it is not one of the node's states seen to
+  be missing; it is the sample's own, as at a node with no state there, and is counted so
+  in the differences that say a sample is too far from the root and which of two nodes is
+  nearer the reference (`backoff.differences_from`). `H10` with 16181G differs from H10 at
+  one site; the root with 33 transitions and 16181G is 34 from it and refused
+  (`ROOT_TOO_DISTANT`).
+- **A change between a symbol and a state it contains confirms no root.** The root is
+  confirmed by sites of the branches just below it seen in the root's state. The branch
+  from `mt-MRCA` to the written top node takes the four symbols back to the rCRS's bases,
+  which they contain, so no sample can be seen on either side of it there: those four are
+  left out, as hotspot polys are (`kept_sites.branch_keeping`). The root is confirmed at
+  49 sites, as before A43, and the bundled RSRS sequence is `mt-MRCA`, 1.0, high.
+
 ### The two scorers
 
 An either state is one more informative state, keyed by its symbol: (16093, `Y`). What
@@ -116,17 +147,16 @@ branches that write the symbol plus those that write a state it adds: `H10+(1609
 rests on 16093, a site the tree changes many times, and is capped as a call resting on
 `16093C` would be.
 
-### The HSD two-token and unclear-position work (B23, branch `empop-notation`)
+### A state written beside another in an HSD line (B23)
 
-That branch makes the **sample** say either state: an observation keeps the other
-states its line wrote (`AlleleObservation.other_states`), and a state is carried if it
-is the called one or one of those. This change makes the **tree** say it. They meet in
-one place, what the sample shows at a position, and compose: an either state is carried
-if any state the sample shows there is one the symbol adds. Here that is
-`either.carried(called, ...)`; after the merge it is asked of the called state and each
-of `other_states`. The lines `empop-notation` edits (`_read_observations`, the end of
-`_carries_state`) are not touched here: the either states are read in a pass of their
-own.
+B23 makes the **sample** say either state: an observation keeps the other states its
+line wrote (`AlleleObservation.other_states`), and a firm state is carried if it is the
+called one or one of those. This change makes the **tree** say it. They meet in one place,
+what the sample shows at a position, and compose: an either state is carried if any state
+the sample shows there, its own or one written beside it, is one the symbol adds
+(`either.carried_of`, in `state_answers._read_either` and `scorer._carries_state`). On a
+branch such a line counts for the node if one of its states is one the node's fits and
+the parent's does not.
 
 ## Alternatives
 
@@ -196,3 +226,19 @@ Two things the first draft of this note had wrong, found in the build:
   loop, and 2,534 samples take about 0.45 s more CPU. The three top-node symbols whose added state
   is a hotspot poly (`16182M`, `16183M`, `16519Y`) can never get an answer and are left
   out of the scored tables.
+
+## After the review (2027-01-02)
+
+The review of the build and its challenge found the three rules of "On a branch, in the
+count of differences, and at the root" missing, each with a sample that showed it:
+
+- D4h1's motif with 11092G and without 13708A was `D4h1b`, 0.993 high; it is `D4h1`.
+- The root's sequence with 33 transitions and 16181G was `mt-MRCA`, 0.899; it is refused,
+  as before A43.
+- The bundled RSRS sequence was `mt-MRCA`, 0.899 medium, with `ROOT_PARTLY_SHOWN`: the top
+  node's four symbols had become four of 53 sites that confirm the root, which a sample
+  with the rCRS's base there could not show. It is 1.0 high again.
+
+The guard that keeps one damaged read from calling a one-symbol node had no test and has
+one. None of these changed a call, score or quality label of the 2,534 phase 3 sequences
+or the 3,000 GenBank records (`validation/results/a43/`).

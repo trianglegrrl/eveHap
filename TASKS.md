@@ -1603,6 +1603,27 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   4 the same bytes. About 0.45 s more CPU for 2,534 samples (4% of the HSD run, under 2%
   of the FASTA run). **Not yet run:** the truth simulation, the 3,000 GenBank records,
   VCF and read input, the fast tier and the whole suite (the VM).
+  _After the review (a43-motif-ambiguity, 2027-01-02):_ the build's review and its
+  challenge ("change first"; 2 findings held, 3 corrected, 1 added) asked for six changes,
+  all made, each change of behaviour with a test seen to fail first. (1) A state that fits both a node and its
+  parent is no answer on the branch between them, whichever writes the symbol: D4h1's
+  motif with 11092G and without 13708A was `D4h1b` 0.993 high and is `D4h1` 0.899 medium
+  again; likewise F1f to F1f1, where the parent has the symbol. (2) A state outside a
+  symbol that contains the rCRS's base is a difference from the node: the root with 33
+  transitions and 16181G is `ROOT_TOO_DISTANT` again. (3) A change between a symbol and a
+  state it contains confirms no root: the bundled RSRS is `mt-MRCA` 1.000 high again (the
+  build gave 0.899 medium, `ROOT_PARTLY_SHOWN`). (4) The guard against one damaged read
+  calling a one-symbol node has a test. (5) `core/scorer.py` and `core/backoff.py` are
+  under 800 lines and `state_table` under 50, by a refactor commit of its own, 0 rows
+  differ. (6) The 17 GenBank moves are listed, all better, KU686495.1 explained. An added
+  state written beside another in an HSD line (B23's `other_states`) is carried.
+  Rebased onto `0ca4c01`. On a Linux machine, base `0ca4c01` against `f2e2cdc`: phase 3
+  HSD on `rcrs`, `rsrs`, `rcrs17`, each scorer, 0 rows differ, the same bytes; on
+  `mitoleaf` the same 27 calls, FASTA and HSD, each scorer the same bytes; GenBank 17 of
+  3,000; golden set 1 of 129. The three rules move no call, score or quality in those
+  sets (45 and 41 rows differ, in the observed and supporting counts only).
+  **Not yet run:** the truth simulation, VCF and read input, the fast tier, the whole
+  suite, the Mac fast tier, and the time on a quiet machine.
 
 ## B. Crashes, silent failures and input handling
 

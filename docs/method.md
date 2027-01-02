@@ -62,7 +62,10 @@ state fits it: a state of the code that is not the rCRS's counts as expected and
 rCRS's base counts as neither, and the node scores as the best of the readings would
 (Dür et al. 2022, doi:10.1016/j.csbj.2022.06.053;
 [design/motif-ambiguity.md](design/motif-ambiguity.md)). So `H10+(16093)` is called for an
-H10 sample with 16093C, and `H10` for one with 16093T. Known limits: the pinned mitoLeaf
+H10 sample with 16093C, and `H10` for one with 16093T. A state that fits both a node and its
+parent (10398G where the parent has `10398G` and the node `10398R`) is no site for or against
+the branch between them, and a state outside a code (16181G at `16181M`) is one of the
+sample's differences from the node. Known limits: the pinned mitoLeaf
 tree's 9 lower-case insertions (`315.1c`: a C inserted or not) are not scored, nor is `N`
 (the pinned tree has none), nor the 15 ambiguity codes of the bundled `rcrs` XML tree
 (`rsrs` and `rcrs17` have none; [DEVIATIONS D7](../DEVIATIONS.md)).
