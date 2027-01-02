@@ -277,7 +277,7 @@ FASTA record. "Phylogenetic" is the published alignment; "fewest differences" is
 older rules gave and the paper argues against. eveHap reads 7 of the 17 as published. For
 four of the other ten the call differs between the FASTA record and the published alignment
 as an HSD line (`513A 523d 524d`, `308d 309d 315.1C`, `310C 314d 315d`, `310C 312d 313d
-314d 315d`), and for a fifth the score does. The published spelling is not what lowers the
+314d 315d`), and for five more the score does. The published spelling is not what lowers the
 score there: the bare rCRS carries no marker of its own, so any one variant the tree weighs
 halves it (`310C` alone is `R` at 0.515, and Haplogrep 3 scores it the same). The FASTA
 reader's `310d` or `513d 514d` has no weight in the tree, so its `1.0 high` is confidence the

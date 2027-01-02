@@ -2046,7 +2046,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
     tracts at 16184-16193 and 303-315 and the AC repeat. _Corrected (review and its challenge,
     2027-01-01):_ for four of the ten the call differs between the FASTA record and the
     published alignment as an HSD line (`513A 523d 524d`, `308d 309d 315.1C`, `310C 314d 315d`,
-    `310C 312d 313d 314d 315d`), and for a fifth the score falls. Neither the published spelling
+    `310C 312d 313d 314d 315d`), and for five more the score falls. Neither the published spelling
     nor the HSD reader is at fault for the low scores of those lines: the bare rCRS has no
     marker, so any one variant the tree weighs halves the score (`310C` alone is `R 0.515`;
     `200G` alone `H 0.527`; Haplogrep 3 scores SWGDAM example 27 the same, 0.5154). The FASTA
@@ -2574,8 +2574,13 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   read the observation's own state alone, so `249A 249d` (the reference's base and a
   deletion) was no difference and `150T 150C` was one. It is one for both now, and once a
   position. `tests/test_hsd_two_tokens_depth_rule.py`: on the rCRS with `5459T`, which the
-  depth rule backs off to L3 and one more variant makes H2a2a1, the call is the same in
-  either order of the two tokens.
+  depth rule backs off to L3 (H2a2a1 with `249d` or `150T`, which the tree has), the call
+  is the same in either order of the two tokens.
+  _Corrected (PR 37's review, 2027-01-02):_ the count does not decide the call on that
+  line. The two lines it decides are in the same file: the root's motif with 33 private
+  transitions and a `<ref> <pos>d` pair is no call, ROOT_TOO_DISTANT (the pair's position
+  is the 34th difference; mt-MRCA if it is not counted), and `3010A 4769G 8803G 8860G
+  15326G 249A 249d` is the call of the line with `249d` alone, H1c5 (H1 if not counted).
 - [ ] **B24** An export in EMPOP's notation _(owner, 2027-01-01, R-287: "Keep; export after the fix (Recommended)")_  
   Not worked. Moved to a point release (owner, 2027-01-01, R-298: "Export and wheel move;
   guidance stays"; R-299 leaves the export out of 2.0.0's EMPOP scope). eveHap's output is
