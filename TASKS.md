@@ -3207,6 +3207,37 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   Conflicts in `TASKS.md` and `CHANGELOG.md` alone, where the stack and this branch
   added entries at the same place; both are kept. The runs above that name `3545be0`
   as the base were made before the rebase; those after it name `c7e03d8`.
+  _Run after the third build and the rebase (`793cd50` against `c7e03d8`; the VM popmix-fast,
+  44 cores at load 1 to 3, Python 3.12.3, pysam 0.24.1, every job with the interrupt signal
+  at its default):_
+  - Fast tier, 10 workers: 12,033 passed, 83 skipped, 108 xfailed, 0 failed, 6 min 5 s.
+    `tests/test_vcf_plain_gzip.py` with its slow tests, the A41 file, the error sites, the
+    thresholds and the plain errors: 486 passed. ruff and black clean; mypy clean on 546
+    files (and on `c7e03d8`'s 543).
+  - The proof: 75 `classify` runs, all exit 0; gzip, two-member gzip and gzip beside a
+    stale index against bgzip, stdout and stderr, 45 comparisons, 0 differ; uncompressed
+    against bgzip 15, 0 differ; `info` 12, 0 differ; phase 3 on the reference reader
+    gives the fast reader's bytes; bgzip at `c7e03d8` against head, 1,100 and 2,534 rows,
+    0 differ.
+  - The cut sweep on HG02433 (`L0a1a2 0.990 high` whole, the uncompressed file's row): 54
+    cut and damaged files on each reader, 108 runs, each one failed row that names the
+    gzip data (50 "ends early", 3 "is damaged", 1 "has bytes after the compressed data"),
+    0 calls. Zero bytes after it and the file gzipped twice: one failed row each with the
+    new words. Two members, and a first block with another subfield before or after
+    `BC`: the whole file's row. Cut between two members: `L0a'b'f'g 0.556 low`, as B27
+    says.
+  - Time (s), three runs each in turn. bgzip, 1,100 samples: `c7e03d8` 6.38, 6.41, 6.41;
+    head 6.37, 6.37, 6.39. bgzip, phase 3: `c7e03d8` 7.89, 7.87, 7.87; head 7.88, 7.85,
+    7.93. gzip at head: 6.41, 6.38, 6.37 and 7.81, 7.97, 7.84. 500 files of one sample
+    and 8 records in one run, one process: bgzip 4.28, 4.26, 4.26; gzip 4.29, 4.27, 4.28,
+    with the same rows. A gzip VCF takes the time of its bgzipped copy.
+  - A41: `kg2534.fasta` on `rcrs`, `c7e03d8` against head, 2,534 rows, 32 fields, 0
+    differ, none warns.
+  - macOS (arm64, Python 3.15.2, pysam 0.24.1), `tests/test_vcf_plain_gzip.py` alone in
+    one process, without its slow and 4-worker cases: 152 passed.
+  Not run: the whole suite, the simulation; pysam below 0.24.1 on this code (the
+  challenge ran its patch, which this code follows, on 0.21.0 to 0.23.3); the 4-worker
+  cases on macOS.
 - [ ] **B27** Warn on a VCF whose end cannot be checked _(owner, R-339, 2027-01-02; found building B26)_  
   For a point release after 2.0.0, not 2.0.0. **Owner decision (R-339, 2027-01-02):** "Go
   with your recommendations.", in answer to the lead's question on what B26 left open: this
