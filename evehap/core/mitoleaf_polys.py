@@ -11,13 +11,16 @@ changes on its branch. Every form found in the tree (2026-08-19, 18,114 polys):
 - ``8281-``: deletion of that one position (a run is written one position at a time).
 - ``573.1C``: insertion after the anchor, with the index of the first inserted base.
 - ``-5899.1``: the insertion at that slot, set higher up the path, is lost.
-- ``16519Y``: an IUPAC code; no definite state, never scored.
-- A lower-case base: 12 polys, 9 insertions (``315.1c``, ``573.1c``, ``60.1t``) and 3
-  substitutions (``16193c``, ``965c``, ``16195t``): an extended IUPAC uncertainty, ``c``
-  meaning C or a deletion (Huber et al. 2025, the mitoLEAF paper, PMC12153335: "we reserve
-  lowercase letters solely for expressing extended IUPAC uncertainties"). Unscored, as
-  any IUPAC code is. The PhyloTree XML tree has a deletion at two of them (``16193d``,
-  ``965d``).
+- ``16519Y``: an IUPAC code of two or three bases (457 polys): either state, which
+  replaces the state at the position (``evehap.core.either``, TASKS.md A43). ``N`` says
+  nothing and is never scored.
+- A lower-case base: 12 polys: an extended IUPAC uncertainty, ``c`` meaning C or a
+  deletion (Huber et al. 2025, the mitoLEAF paper, PMC12153335: "we reserve lowercase
+  letters solely for expressing extended IUPAC uncertainties"). The 3 at a position
+  (``16193c``, ``965c``, ``16195t``) are either state too: the base or a deletion; the
+  PhyloTree XML tree has a deletion at two of them (``16193d``, ``965d``). The 9
+  insertions (``315.1c``, ``573.1c``, ``60.1t``) are left unscored: each is a length
+  variant of a run of one base, and ``315.1C`` is a hotspot poly no sample keeps.
 
 Sources: the paper (above) states that variants are written relative to rCRS, writes a
 deletion ``16183-`` and uses the letter-first form (``C16187``) in its Table 2, but defines
@@ -34,9 +37,11 @@ Any other text is read as PhyloTree notation (``evehap.core.polys``: ``522-523d`
 import re
 from dataclasses import replace
 
+from evehap.core.either import SYMBOLS
 from evehap.core.polys import (
     DELETED,
     DELETION,
+    EITHER,
     INSERTION,
     SUBSTITUTION,
     UNKNOWN_BASE,
@@ -50,6 +55,7 @@ from evehap.core.polys import (
 _REVERSION = re.compile(r"(?P<base>[ACGT])(?P<pos>\d+)")
 _DELETION = re.compile(r"(?P<pos>\d+)-")
 _LOST_INSERTION = re.compile(r"-(?P<pos>\d+)\.(?P<index>\d+)")
+_EITHER = re.compile(rf"(?P<pos>\d+)(?P<symbol>[{SYMBOLS}])")
 _LOWER_CASE = re.compile(r"(?P<pos>\d+)(?:\.(?P<index>\d+))?(?P<bases>[acgt]+)")
 
 
@@ -63,7 +69,7 @@ def parse_mitoleaf_poly(text: str) -> Mutation:
         UnrecognisedPolyError: If the text is neither mitoLeaf nor PhyloTree notation
     """
     stripped = text.strip()
-    for read in (_reversion, _deletion, _lost_insertion, _lower_case):
+    for read in (_reversion, _deletion, _lost_insertion, _either, _lower_case):
         mutation = read(stripped)
         if mutation is not None:
             return mutation
@@ -125,8 +131,24 @@ def _lost_insertion(stripped: str) -> Mutation | None:
     )
 
 
+def _either(stripped: str) -> Mutation | None:
+    """``16093Y``, ``965c``: either of the states the symbol contains
+    (``evehap.core.either``); None for other text."""
+    match = _EITHER.fullmatch(stripped)
+    if not match:
+        return None
+    return Mutation(
+        position=int(match.group("pos")),
+        ancestral=UNKNOWN_BASE,
+        derived=match.group("symbol"),
+        kind=EITHER,
+        notation=stripped,
+    )
+
+
 def _lower_case(stripped: str) -> Mutation | None:
-    """A lower-case base or insertion: unscored; None for other text."""
+    """A lower-case insertion, or several lower-case bases at a position: unscored; None
+    for other text."""
     match = _LOWER_CASE.fullmatch(stripped)
     if not match:
         return None

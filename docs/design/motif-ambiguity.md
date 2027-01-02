@@ -179,3 +179,20 @@ Left unscored, by R-318, with their counts:
   contains falls slightly at nodes without the symbol: the variant now counts in the
   sample's informative weight.
 - `rcrs`, `rsrs`, `rcrs17`: 0 rows differ.
+
+## What happened
+
+Base `3545be0` against the build, 2,534 complete 1000 Genomes phase 3 sequences
+(`validation/results/a43/`): 27 calls moved, 24 of them into three of the nine
+one-symbol nodes (`A2+(64)` 12, `M7b1a1+(16192)` 11, `D4j+(16286)` 1), 2 to `L1b1a4`, and
+1 the prediction did not name: `HV13` to `HV13a`, whose branch has `72Y` among six firm
+states and was one site short. `rcrs`, `rsrs`, `rcrs17`: 0 rows.
+
+Two things the first draft of this note had wrong, found in the build:
+
+- It said the top node's symbols were not in the tree's branch polys. They are, which is
+  why every row's `expected_mutations` changed and why H2a2a1 needed the section above.
+- It did not count the time. Every node has one more state (`16181M`) in the scorer's
+  loop, and 2,534 samples take about 0.45 s more CPU. The three top-node symbols whose added state
+  is a hotspot poly (`16182M`, `16183M`, `16519Y`) can never get an answer and are left
+  out of the scored tables.

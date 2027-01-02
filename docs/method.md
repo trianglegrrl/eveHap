@@ -56,6 +56,17 @@ derives itself; nothing is measured for a file it is given, and Haplogrep's own 
 the bundled trees score reads of any depth. `--weights none` scores a run with every mutation weighing
 the same.
 
+A mitoLeaf motif can write an ambiguity code at a position (`16093Y`: C or T; lower-case
+`965c`: C or a deletion). It replaces the state the path had there, and a sample with either
+state fits it: a state of the code that is not the rCRS's counts as expected and found, the
+rCRS's base counts as neither, and the node scores as the best of the readings would
+(Dür et al. 2022, doi:10.1016/j.csbj.2022.06.053;
+[design/motif-ambiguity.md](design/motif-ambiguity.md)). So `H10+(16093)` is called for an
+H10 sample with 16093C, and `H10` for one with 16093T. Known limits: the pinned mitoLeaf
+tree's 9 lower-case insertions (`315.1c`: a C inserted or not) are not scored, nor is `N`
+(the pinned tree has none), nor the 15 ambiguity codes of the bundled `rcrs` XML tree
+(`rsrs` and `rcrs17` have none; [DEVIATIONS D7](../DEVIATIONS.md)).
+
 The best-scoring haplogroup is not always the call. These rules decide what eveHap reports:
 
 - **Own sites.** eveHap reports a haplogroup only when it observed a defining site of the

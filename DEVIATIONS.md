@@ -295,6 +295,11 @@ as expected and not found. That lowers the score of every node below them.
 
 **Why.** No sample can show them as written, so they can only count against a node.
 
+In a mitoLeaf tree an ambiguity code of two or three bases, or a lower-case base, is not such
+a poly: mitoLEAF's notation defines it as either of the states it contains, and eveHap scores
+it so (TASKS.md A43, `docs/design/motif-ambiguity.md`). The bundled XML trees' 15 codes are
+left as above.
+
 **Effect.** Golden set: 1 rcrs row and 1 rcrs17 row (NA19011). Haplogrep 3 calls `M7a+16324`
 because it counts `M7a1`'s `5899.XC` as not found (on rcrs, 0.9283 against 0.9296). eveHap calls
 `M7a1`. Build 17's `M7a1` lists the same `5899.XC`.

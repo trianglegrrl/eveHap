@@ -23,6 +23,7 @@ from evehap.core.mitoleaf_polys import parse_mitoleaf_poly
 from evehap.core.phylotree import Phylotree
 from evehap.core.polys import (
     DELETION,
+    EITHER,
     INSERTION,
     SUBSTITUTION,
     UNSCORED_INSERTION,
@@ -59,9 +60,12 @@ def _tokens(node: dict) -> list[str]:
         ("8281-", DELETION, 8281, "-"),
         ("573.1C", INSERTION, 573, "C"),
         ("-5899.1", INSERTION, 5899, ""),
-        ("16519Y", UNSCORED_IUPAC, 16519, "Y"),
+        # either state since TASKS.md A43 (tests/test_core/test_motif_ambiguity.py)
+        ("16519Y", EITHER, 16519, "Y"),
         ("315.1c", UNSCORED_INSERTION, 315, "C"),
-        ("16193c", UNSCORED_POSITION, 16193, "C"),
+        ("16193c", EITHER, 16193, "c"),
+        ("16519N", UNSCORED_IUPAC, 16519, "N"),
+        ("16193ct", UNSCORED_POSITION, 16193, "CT"),
         ("522-523d", DELETION, 522, "-"),
         ("152C!", SUBSTITUTION, 152, "C"),
     ],
@@ -91,7 +95,9 @@ def test_every_poly_of_the_fragment_is_kept(tree):
 
 
 def test_rcrs_replays_to_no_difference(tree):
-    assert _expected(tree, "H2a2a1") == set()
+    """But the either states of the top node, each of which contains the rCRS's base
+    (TASKS.md A43: they were unscored, and so left out of ``_expected``, before)."""
+    assert _expected(tree, "H2a2a1") == {"16181M", "16182M", "16183M", "16519Y"}
 
 
 def test_a_reversion_returns_to_the_rcrs_base(tree):

@@ -1533,8 +1533,16 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   test files either branch touched, slow tests included: 3,768 passed, 1 skipped, 108
   expected failures (B23's). The fast tier and the whole suite were not run on the Mac.
 
-- [ ] **A43** An ambiguous symbol in a mitoLeaf motif is read as "nothing here", not "either state" _(owner, 2026-12-30, R-162; found reading the papers against the loader; lead's helper reproduced on `depth-rule` 331e8ff)_  
-  Not worked. For 2.0.0 final; design first, and the owner's rule before building, since it
+- [x] **A43** An ambiguous symbol in a mitoLeaf motif is read as "nothing here", not "either state" _(owner, 2026-12-30, R-162; found reading the papers against the loader; lead's helper reproduced on `depth-rule` 331e8ff)_  
+  **Owner's ruling (2027-01-02, R-318): "Dür 2022's rule (Recommended)".** The state a
+  symbol contains that is not the reference's supports the node; a sample showing the
+  reference base the symbol also contains is no answer; a state outside the symbol does
+  not count for the node; the derived weights table is unchanged. Considered and not
+  chosen: counting a symbol with its firm state in the derived weights (`16093Y` as one
+  more branch of `16093C`). Known limits that stand, left unscored: the 9 lower-case
+  insertions of the pinned tree, the 15 IUPAC polys of the bundled `rcrs` XML tree
+  (`rsrs` and `rcrs17` have none), and `N` (none in the pinned tree).
+  As raised: for 2.0.0 final; design first, and the owner's rule before building, since it
   moves calls and changes the derived mitoLeaf weights (A35). In EMPOP's notation, which
   mitoLEAF uses, an ambiguous motif symbol (`16093Y`, `16114R`, `16182M`, lower-case
   `315.1c`) replaces the motif's state at that position, and a sample with any state the
@@ -1566,6 +1574,35 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   and the loader refusing a lower-case IUPAC letter beyond `acgt` (`123d` reads as a
   deletion today; none is in the pinned tree). List every call that moves on the mitoLeaf
   truth sequences (A9), the golden set and the 3,000 GenBank records.
+  _Done (a43-motif-ambiguity, 2027-01-02):_ built to R-318, with the design written first
+  (`docs/design/motif-ambiguity.md`). The rule: a symbol replaces the state at its position, and the
+  node scores as the best of the readings with each state the symbol contains (Dür 2022's
+  minimal LLR). A state of the symbol that is not the rCRS's is carried, found, and not
+  private; the rCRS's base (or a state outside a symbol that contains it) is no answer, so
+  a one-symbol node ties its parent to the bit and the parent is called; where the symbol
+  does not contain the rCRS's base (3 polys) any other state is against it. 460 of the 469
+  polys are read so; the 9 lower-case insertions stay unscored. The compiled scorer is not
+  changed: an either state is one more informative state and only the sample's answer
+  differs. The derived weights table is not changed (same sha256).
+  Settled as built: a non-reference state at an ambiguous position is explained, not
+  private; a one-symbol branch needs the added state observed; an either state recurs as
+  often as its symbol and the state it adds are written together, so the hotspot cap
+  applies to a one-symbol twig. Not chosen (R-318): counting a symbol with its firm state
+  in the derived weights (A35). **Left open:** the lower-case insertions; the 15 IUPAC polys
+  of the bundled XML trees (D7; 0 rows move there); refusing a lower-case letter beyond
+  `acgt`; `N` (unscored). H2a2a1 keeps the top node's four symbols and is still scored as
+  the node that expects nothing.
+  Oracle test: every node's either states are its motif's ambiguous symbols in mitoLEAF's
+  own table, 6,409 of 6,409; each of the nine one-symbol nodes is called from its parent's
+  motif plus the added state, and the parent without it.
+  Moved, base `3545be0`, on a laptop (`validation/results/a43/`): phase 3, 2,534 complete
+  sequences, FASTA and HSD alike: 27 calls, all judged better from the tree (24 to a
+  one-symbol child, 2 to `L1b1a4`, 1 to `HV13a`), 25 of them the `rcrs` tree's call
+  already; 21 go `high` to `medium` under the hotspot cap, as on `rcrs`. Golden set: 1.
+  `rcrs`, `rsrs`, `rcrs17`: 0 rows, same bytes. Both scorers the same bytes; workers 1 and
+  4 the same bytes. About 0.45 s more CPU for 2,534 samples (4% of the HSD run, under 2%
+  of the FASTA run). **Not yet run:** the truth simulation, the 3,000 GenBank records,
+  VCF and read input, the fast tier and the whole suite (the VM).
 
 ## B. Crashes, silent failures and input handling
 

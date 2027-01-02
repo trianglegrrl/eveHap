@@ -18,6 +18,7 @@ call: the summary is computed after it, from a copy.
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 
+from evehap.core import either
 from evehap.core.mixed_sites import MIN_HETEROPLASMY_DEPTH, is_heteroplasmy
 from evehap.core.polys import Insertion, state_of
 from evehap.core.profile import READS_FORMAT, VCF_FORMAT, AlleleObservation, AlleleProfile
@@ -208,7 +209,8 @@ def minor_support(
     for pos, key in expected:
         # An insertion after a position says nothing of the base at it
         if not isinstance(state_of(pos, key), Insertion):
-            states.setdefault(pos, set()).add(key)
+            # an either state carries each state it contains (TASKS.md A43)
+            states.setdefault(pos, set()).update(either.MEMBERS.get(key, (key,)))
     rcrs = rcrs_sequence()
     carried = conflicting = 0
     for site in sites:

@@ -79,6 +79,7 @@ from operator import itemgetter
 from types import MappingProxyType
 
 # A tree's ancestry moved to ancestry (TASKS.md I4, A42); re-exported here, as before
+from evehap.core import either
 from evehap.core.ancestry import (  # noqa: F401
     _below,
     _lineage,
@@ -429,8 +430,13 @@ def reference_haplogroups(tree: Phylotree, expected: ExpectedStates) -> tuple[st
     """The nodes that expect nothing, in the tree's order: the haplogroup of the reference
     every sample is read against (H2a2a1, the rCRS), and the top node of a tree file
     written rooted at it, which holds no sample and is never scored. None in a tree
-    without the reference's haplogroup."""
-    return tuple(name for name, node in tree.nodes.items() if not expected(node))
+    without the reference's haplogroup. An either state that contains the rCRS's base
+    (``evehap.core.either.is_open``, TASKS.md A43) is nothing expected of the reference."""
+    return tuple(
+        name
+        for name, node in tree.nodes.items()
+        if all(either.is_open(pos, key) for pos, key in expected(node))
+    )
 
 
 def _only_at(carries: Carries, states: frozenset[StateKey]) -> Carries:

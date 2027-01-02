@@ -10,7 +10,7 @@ import os
 from collections.abc import Sequence
 from typing import Any
 
-from evehap.core import native_scorer
+from evehap.core import either, native_scorer
 from evehap.core.backoff import tie_groups
 from evehap.core.indel_events import deletion_run_lengths, event_parts, shared
 from evehap.core.phylotree import PhyloNode, Phylotree
@@ -111,6 +111,8 @@ class KulczynskiScorer:
     _evidence_weights: tuple[tuple[float, ...], float] | None = None
     # What the informative states say whatever the sample (R15); built once, on first use
     _state_table: StateTable | None = None
+    # The either states no sample answers for (A43); built once, on first use
+    _unanswered: frozenset[tuple[int, str]] | None = None
 
     def __init__(
         self,
@@ -205,6 +207,15 @@ class KulczynskiScorer:
         Returns:
             Weight for the mutation, or DEFAULT_WEIGHT if not found.
         """
+        # An either state weighs what the state it adds does; with two, their mean
+        # (TASKS.md A43). Asked first: a derived table lists the symbol's own text too
+        if derived in either.MEMBERS:
+            added = [
+                self._get_mutation_weight(position, state)
+                for state in either.added_states(position, derived)
+            ]
+            return weight_sum(added) / len(added) if added else self.DEFAULT_WEIGHT
+
         # Standard format: position + derived allele
         mutation_str = f"{position}{derived}"
         if mutation_str in self.weights:
@@ -259,6 +270,13 @@ class KulczynskiScorer:
         states = self._scored.get(name)
         if states is None:
             keys = sorted(self._get_expected_positions(node))
+            # A node the reference sequence itself fits expects nothing, and is scored as
+            # such on the reference evidence, whatever either states it has (A43)
+            if all(either.is_open(pos, key) for pos, key in keys):
+                keys = []
+            unanswered = self._never_answered()
+            if unanswered:
+                keys = [state for state in keys if state not in unanswered]
             states = tuple(
                 (
                     pos,
@@ -271,6 +289,23 @@ class KulczynskiScorer:
             )
             self._scored[name] = states
         return states
+
+    def _never_answered(self) -> frozenset[tuple[int, str]]:
+        """The either states no sample answers for, which are left out of every node's
+        scored states: each contains the rCRS's base, and every state it adds is a hotspot
+        poly of the tree, left out of every sample before it is classified (``16519Y``:
+        TASKS.md A20, A43). Scored, each would be one more state a node that never counts."""
+        if self._unanswered is None:
+            hotspots = frozenset(self.phylotree.hotspot_polys)
+            self._unanswered = frozenset(
+                (pos, key)
+                for pos, key in self._informative_states()
+                if either.is_open(pos, key)
+                and all(
+                    state_of(pos, state).poly in hotspots for state in either.added_states(pos, key)
+                )
+            )
+        return self._unanswered
 
     def _informative_states(self) -> set[tuple[int, str]]:
         """(position, state) pairs that some haplogroup expects.
@@ -294,7 +329,9 @@ class KulczynskiScorer:
             informative: set[tuple[int, str]] = set()
             for node in self.phylotree.nodes.values():
                 informative |= self._get_expected_positions(node)
-            ordered = tuple((pos, key, _insertion(pos, key)) for pos, key in sorted(informative))
+            # The firm states, then the either states (``StateTable.firm``, TASKS.md A43)
+            in_order = sorted(informative, key=lambda state: (either.is_either(state[1]), state))
+            ordered = tuple((pos, key, _insertion(pos, key)) for pos, key in in_order)
             self._informative = (informative, ordered)
         return self._informative
 
@@ -321,6 +358,8 @@ class KulczynskiScorer:
         weight_sample_all = 0.0
         sample_variants: SampleVariants = {}
         informative = self._informative_states()
+        # and the variants an either state explains (TASKS.md A43)
+        added = self._states().added
         if variants is None:
             variants = profile.get_variants()
         runs = deletion_run_lengths(pos for pos, _, allele in variants if allele == DELETED)
@@ -332,7 +371,7 @@ class KulczynskiScorer:
                 mutation_weight = shared(mutation_weight, 1, runs[pos])
             sample_variants[pos, allele] = mutation_weight
             # Only add to sample_weight if phylogenetically informative
-            if (pos, allele) in informative:
+            if (pos, allele) in informative or (pos, allele) in added:
                 weight_sample_all += mutation_weight
 
         for anchor, carried in sorted(self._sample_insertions(profile).items()):
@@ -395,6 +434,9 @@ class KulczynskiScorer:
         """``_carries`` with the key's insertion read (None for any other key)."""
         if insertion is not None:
             return _has(profile, insertion)
+        if key in either.MEMBERS:
+            shown = profile.called_allele(pos, self.reference if uses_reference else None)
+            return either.carried(shown, pos, key)
 
         # VCF mode: a position not in the profile is the reference allele, unless the
         # input marked it unobserved (no-call, ambiguous or heteroplasmic site)
@@ -457,13 +499,18 @@ class KulczynskiScorer:
         observed is left to the evidence floor, the back-off and the coverage-adjusted
         confidence (TASKS.md A1), as for every node.
         """
+        firm = self._states().firm
         if self._evidence_weights is None:
-            weights = tuple(
-                self._get_mutation_weight(pos, key) for pos, key, _ in self._ordered_informative()
-            )
+            states = self._ordered_informative()[:firm]
+            weights = tuple(self._get_mutation_weight(pos, key) for pos, key, _ in states)
             self._evidence_weights = (weights, weight_sum(weights))
         weights, whole = self._evidence_weights
-        return reference_evidence(weights, whole, answers or self.state_answers(profile))
+        answers = answers or self.state_answers(profile)
+        if firm != len(answers.carried):
+            # The firm states only: an either state is no place where the reference's own
+            # haplogroup could have been contradicted (TASKS.md A43)
+            answers = StateAnswers(answers.carried[:firm], answers.shows_reference[:firm])
+        return reference_evidence(weights, whole, answers)
 
     def _expected_weights(
         self, profile: AlleleProfile, expected: Sequence[ScoredState]
@@ -568,6 +615,8 @@ class KulczynskiScorer:
         weight_found_sample = 0.0
         for pos, derived, _, _, _ in expected:
             in_sample = sample_variants.get((pos, derived))
+            if in_sample is None and derived in either.MEMBERS:
+                in_sample = _explained_weight(sample_variants, pos, derived)
             if in_sample is not None:
                 weight_found_sample += in_sample
         return weight_found_sample
@@ -775,6 +824,16 @@ def rank_scored(scored: list[NodeScore]) -> list[tuple[int, NodeScore]]:
         zip(groups, by_score, strict=True),
         key=lambda item: (item[0], -item[1][1], item[1][2], item[1][3]),
     )
+
+
+def _explained_weight(sample_variants: SampleVariants, pos: int, key: str) -> float | None:
+    """The weight in the sample of the variant the either state ``key`` explains at
+    ``pos``; None if the sample has none (a sample has one state at a position)."""
+    for state in either.added_states(pos, key):
+        in_sample = sample_variants.get((pos, state))
+        if in_sample is not None:
+            return in_sample
+    return None
 
 
 def _insertion(pos: int, key: str) -> Insertion | None:

@@ -11,6 +11,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from types import MappingProxyType
 
+from evehap.core import either
 from evehap.core.indel_events import deletion_run_lengths, event_of, event_outcome
 from evehap.core.phylotree import PhyloNode, Phylotree
 from evehap.core.polys import DELETED, Insertion, state_of
@@ -245,8 +246,13 @@ def _partly_contradicted(seen: list[bool | None]) -> bool:
 
 
 def _is_weak(weak: Weak | None, outcome: bool | None, pos: int, before: str, after: str) -> bool:
-    """Whether a change's observation is weak: only a substitution's can be."""
-    if weak is None or outcome is None or not {before, after} <= _BASES:
+    """Whether a change's observation is weak: only a substitution's can be. A change to
+    an either state that the sample carries is read as a change from the state before."""
+    if weak is None or outcome is None:
+        return False
+    if outcome and before in _BASES and either.is_either(after):
+        return weak(pos, before)
+    if not {before, after} <= _BASES:
         return False
     return weak(pos, before if outcome else after)
 
@@ -261,6 +267,12 @@ def branch_recurrence(
         own, before = branch_of(tree, parents, expected, name)
         for _, _, change in branch_outcomes(own, before, lambda pos, key: None, None):
             counts[change] = counts.get(change, 0) + 1
+    # A change to an either state is one to a state it adds: it recurs as often as its
+    # symbol and those states are written together (TASKS.md A43)
+    for (pos, key), count in list(counts.items()):
+        if either.is_either(key):
+            added = sum(counts.get((pos, state), 0) for state in either.added_states(pos, key))
+            counts[pos, key] = count + added
     return MappingProxyType(counts)
 
 

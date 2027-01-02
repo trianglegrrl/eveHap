@@ -23,6 +23,7 @@ from dataclasses import replace
 from itertools import islice
 from typing import NamedTuple
 
+from evehap.core import either
 from evehap.core.backoff import (
     BranchEvidence,
     Carries,
@@ -404,7 +405,7 @@ def _described_mutations(
     variants = [
         _variant(pos, ref, alt)
         for pos, ref, alt in variants_of(profile, facts)
-        if expected_positions.get(pos) != alt
+        if not _expects(expected_positions.get(pos), alt)
     ]
     return _Described(
         expected=expected,
@@ -413,6 +414,13 @@ def _described_mutations(
         # and the inserted bases no expected insertion found covers (TASKS.md G16)
         extra=with_insertions(variants, private_insertions(profile, found)),
     )
+
+
+def _expects(key: str | None, allele: str) -> bool:
+    """Whether a node whose state at a position is ``key`` (None: none) expects a sample's
+    variant ``allele`` there: its own state, or a state its either state contains
+    (TASKS.md A43)."""
+    return key == allele or (key is not None and allele in either.MEMBERS.get(key, ()))
 
 
 def private_count(
