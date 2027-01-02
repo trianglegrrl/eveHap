@@ -9,7 +9,7 @@ error-free data.
 import warnings
 from collections.abc import Sequence
 from dataclasses import replace
-from functools import partial
+from functools import cached_property, partial
 
 from evehap.core.backoff import (
     ROOT_TOO_DISTANT,
@@ -169,9 +169,6 @@ class Classifier:
         self._rooting: Rooting | None = None
         # Where the tree's indels cluster, and its spellings there; on first use
         self._clusters: tuple[Cluster, ...] | None = None
-        # The tree's rates, by which a FASTA's length-variant windows are spelled; on
-        # first use
-        self._length_variants: LengthVariants | None = None
         self._spellings: TreeSpellings | None = None
         # Each node's states at bases and deletions, for placing a deletion beside an
         # ambiguity code; on first use
@@ -301,16 +298,20 @@ class Classifier:
         caller's."""
         if profile.source_format != FASTA_FORMAT:
             return profile
-        if self._length_variants is None:
-            nodes = list(self.phylotree.nodes.values())
-            states = {id(node): frozenset(self._scorer.expected_states(node)) for node in nodes}
-            branches = [
-                (states[id(node)], states[id(node.parent)] if node.parent else frozenset())
-                for node in nodes
-            ]
-            rcrs = rcrs_sequence()
-            self._length_variants = LengthVariants(tree_rates(branches, len(rcrs)), rcrs)
         return self._length_variants.read(profile)
+
+    @cached_property
+    def _length_variants(self) -> LengthVariants:
+        """The tree's rates, by which a FASTA's length-variant windows are spelled; made
+        on first use."""
+        nodes = list(self.phylotree.nodes.values())
+        states = {id(node): frozenset(self._scorer.expected_states(node)) for node in nodes}
+        branches = [
+            (states[id(node)], states[id(node.parent)] if node.parent else frozenset())
+            for node in nodes
+        ]
+        rcrs = rcrs_sequence()
+        return LengthVariants(tree_rates(branches, len(rcrs)), rcrs)
 
     def read_in_tree_notation(self, profile: AlleleProfile) -> AlleleProfile:
         """``profile`` with a sequence the tree writes another way read in the tree's
