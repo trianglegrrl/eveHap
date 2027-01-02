@@ -804,7 +804,10 @@ All notable changes to eveHap are written here. The format follows
   file of several gzip members cut exactly between two (`docs/inputs.md`). A few gzip
   files that `gzip -dc` reads are refused with one failed row in plain words: zero bytes
   after the data, a VCF gzipped twice, a gzip header of thousands of bytes
-  (`docs/inputs.md`). A bgzipped
+  (`docs/inputs.md`). Refusing a file gzipped twice closes a wrong call that an earlier
+  build of this change made and no release had: a bgzipped VCF cut between two blocks and
+  then gzipped was called from what was left with exit 0 (in the review's case `HV+73
+  0.864 medium` for a sample that is `U5a'b 0.981 high`). A bgzipped
   VCF is read as before: 1,100 and 2,534 rows compared with the version before, 0 differ.
 - `--workers` on a multi-sample VCF: a worker process that stopped (killed for memory, a
   crash in a library) while the run was handing over the next batch ended the file with

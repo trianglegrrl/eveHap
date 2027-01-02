@@ -514,6 +514,44 @@ def _cut_bgzip_then_gzip(tmp_path: Path) -> bytes:
     return gzip.compress(data[: len(data) // 2])
 
 
+def _block_ends(bgzipped: bytes) -> list[int]:
+    """Where each BGZF block of a bgzipped file ends (the SAM specification, 4.1: a
+    block's size less one is the two bytes at its offset 16)."""
+    ends: list[int] = []
+    while (start := ends[-1] if ends else 0) < len(bgzipped):
+        ends.append(start + int.from_bytes(bgzipped[start + 16 : start + 18], "little") + 1)
+    return ends
+
+
+def _bgzip_cut_between_blocks_then_gzip(tmp_path: Path, text: str) -> bytes:
+    """A bgzipped VCF cut where one of its middle blocks ends, so that what is left is
+    whole blocks without bgzip's empty last one, compressed again with gzip. Decompressed
+    once it is sound blocks, and decompressed twice a VCF that stops early."""
+    data = _bgzipped(tmp_path, text).read_bytes()
+    ends = _block_ends(data)
+    assert len(ends) >= 4  # two blocks of data at least, and the empty last one
+    return gzip.compress(data[: ends[len(ends) // 2 - 1]])
+
+
+def _gzip_without_its_last_member_then_gzip(tmp_path: Path) -> bytes:
+    """The first of the all-sites VCF's two gzip members alone (a sound gzip file of
+    half the VCF), compressed again with gzip."""
+    _, first = _members(8000)
+    return gzip.compress(first)
+
+
+@functools.cache
+def _many_in_blocks() -> str:
+    """A VCF of MANY samples long enough for several BGZF blocks."""
+    names = "".join(f"\tS{number}" for number in range(1, MANY + 1))
+    cells = "\t1" * MANY
+    records = "".join(
+        f"chrM\t{position}\t.\tN\t{'ACGT'[position % 4]}\t.\tPASS\t.\tGT{cells}\n"
+        for position in range(1, 201)
+    )
+    return HEADER + names + "\n" + records
+
+
 REFUSED = {
     "zero bytes after": (
         lambda tmp_path: _many_gzip() + bytes(512),
@@ -524,6 +562,18 @@ REFUSED = {
         "the VCF is compressed with gzip twice",
     ),
     "a cut bgzip file gzipped": (_cut_bgzip_then_gzip, "the VCF is compressed with gzip twice"),
+    "a bgzip file cut between blocks, gzipped": (
+        lambda tmp_path: _bgzip_cut_between_blocks_then_gzip(tmp_path, _all_sites()),
+        "the VCF is compressed with gzip twice",
+    ),
+    "a bgzip file of many samples cut between blocks, gzipped": (
+        lambda tmp_path: _bgzip_cut_between_blocks_then_gzip(tmp_path, _many_in_blocks()),
+        "the VCF is compressed with gzip twice",
+    ),
+    "a gzip file without its last member, gzipped": (
+        _gzip_without_its_last_member_then_gzip,
+        "the VCF is compressed with gzip twice",
+    ),
     "a header of 3,000 bytes": (
         lambda tmp_path: _named_member(_text(MANY).encode(), b"n" * 3000),
         "not a VCF or BCF file",
@@ -542,6 +592,19 @@ def test_a_gzip_file_htslib_does_not_read_is_one_failed_row_in_plain_words(
     assert result.stdout.count("\n") == 2  # the header and the one failed row
     assert words in result.stdout
     assert BUG_HINT not in result.output
+
+
+def test_a_file_gzipped_twice_is_told_to_decompress_it_once(tmp_path: Path, reader: str) -> None:
+    path = _written(tmp_path, "twice", gzip.compress(_many_gzip()))
+    assert f"decompress it once (gzip -dc {NAME} > once.vcf.gz)" in _error(path)
+
+
+@pytest.mark.parametrize("kind", ["gzipped twice", "a bgzip file cut between blocks, gzipped"])
+def test_info_gives_no_samples_of_a_file_gzipped_twice(tmp_path: Path, kind: str) -> None:
+    path = _written(tmp_path, "refused", REFUSED[kind][0](tmp_path))
+    result = _run(path, "info", NAME)
+    assert "the VCF is compressed with gzip twice" in result.output
+    assert "Samples:" not in result.output
 
 
 def test_zero_bytes_after_a_large_file_are_said_too(tmp_path: Path, reader: str) -> None:

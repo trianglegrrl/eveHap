@@ -39,7 +39,13 @@ cut exactly where one member ends is a whole gzip file to every tool, `gzip -t` 
 eveHap reads it as the shorter VCF it holds, as it reads an uncompressed VCF cut at the end of a
 line. A file `bgzip` wrote ends with an empty block, so
 eveHap refuses it when its end is missing: compress with `bgzip` where a transfer may be cut,
-and check a download against its checksum.
+and check a download against its checksum. The same cut hides in a file that starts with a plain
+gzip member and goes on in bgzip's blocks (a bgzipped file appended to a gzipped one): it is a
+gzip file of several members, so one cut between two blocks reads as the shorter VCF.
+
+A file compressed twice is not such a case. eveHap refuses it whatever it holds, so a bgzipped
+VCF that lost its end and was then compressed again with gzip, which is sound gzip data, is one
+failed row and not a call from the part that is left.
 
 ## Consumer-array exports
 

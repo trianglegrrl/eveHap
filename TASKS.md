@@ -3182,6 +3182,24 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
     bytes, and on pysam 0.21 only a first member that is empty or a few bytes long ("not
     a VCF or BCF file ..."). Zero padding is known by more than eight zero bytes at the
     file's end, which sound gzip data cannot have.
+  - **A wrong call of the second build that this closes** (the challenge's finding 6,
+    `/tmp/b26-challenge/nested.py`): a bgzipped VCF cut where a block ends and then
+    gzipped is sound gzip data, so the process ended well, and htslib cannot look for
+    bgzip's missing last block in a pipe. The samples were called from what was left,
+    exit 0: the challenge's one-sample all-sites file, `U5a'b 0.981 high` whole, gave
+    `HV+73 0.864 medium`, and `HV+73 0.881 medium` as a gzip file without its second
+    member, gzipped; cut at each of its 17 block ends it was called 17 times of 17. No
+    release had the second build. Through a descriptor htslib reads no file compressed
+    twice, whole or cut, so each is one failed row: "the VCF is compressed with gzip
+    twice; decompress it once (gzip -dc FILE > once.vcf.gz) and classify the file
+    written". The file written is then judged as itself: a cut bgzip file is refused, and
+    a gzip file without its last member is the cut B27 is about. Tests, seen to fail on
+    the second build with a call and exit 0: a bgzip file cut between blocks then
+    gzipped (one sample; 1,100 samples), a gzip file without its last member then
+    gzipped, a sound file gzipped twice; both readers, 1 and 4 workers, and `info`.
+    **Closed by neither design:** a file that starts with a plain gzip member and goes on
+    in bgzip's blocks, cut between two blocks (the challenge: `HV+73 0.864`). It is a
+    gzip file of several members cut between two, B27's case; `docs/inputs.md` says so.
   - **The bomb guard is `vcf_text.LINE_LIMIT`, unchanged**, not the process: the
     challenge measured 2 GiB of zeros refused in 0.6 s at 86 MB through a descriptor.
     Three inputs are bounded by nothing, bgzipped or not, as before: one record of 1 GiB,
