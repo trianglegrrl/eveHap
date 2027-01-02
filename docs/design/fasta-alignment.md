@@ -1,11 +1,18 @@
 # A FASTA record read as the published alignment in the length-variant regions: design
 
-Draft 1, 2027-01-02 UTC, for review; nothing is built. For `TASKS.md` A38, A39 and B23's
-gap 6 (99 expected failures), written on `fasta-alignment` at 2937688 (`empop-notation`).
+Draft 2, 2027-01-02 UTC. Draft 1 (569b881) was reviewed and the review challenged
+(`/tmp/fasta-alignment-review/report.md`, `/tmp/fasta-alignment-challenge/report.md`: 2
+findings held, 4 corrected, 2 added). The verdict: the event model stands, the guard
+changes, and the real-data evidence of draft 1 was the wrong data. This draft makes the
+ten changes of the challenge's list, summed up at the end, and is what is built. For
+`TASKS.md` A38, A39 and B23's gap 6 (99 expected failures), on `fasta-alignment` at eeda120
+(`empop-notation`).
 
-The numbers were measured on a laptop with a prototype kept in scratch
-(`/tmp/fasta-alignment/scratch/respell.py`, about 330 lines, patched into the classifier by
-`run_cli.py`). It is evidence for this note, not the implementation, and is not committed.
+The numbers were measured with prototypes kept in scratch (mine,
+`/tmp/fasta-alignment/scratch/respell.py`; the reviewer's changed guard,
+`/tmp/fasta-alignment-review/s/alt/respell.py`). They are evidence for this note, not the
+implementation, and are not committed. Numbers quoted as the challenge's were measured by
+the challenge on all 73,165 public complete sequences; the build measures them again.
 
 ## What is true today
 
@@ -155,11 +162,13 @@ A pure function in a new `evehap/core/length_variants.py`:
 | 954-967 | C 956-960 | |
 | 5893-5901 | C 5895-5899 | |
 | 8268-8291 | C 8272-8276, C 8281-8285, CCCCCTCTA 8272-8289 | |
-| 16179-16197 | C 16190-16193 | `16181C`, `16182C`, `16183C` (Bandelt rule 2) |
+| 16175-16197 | C 16190-16193 | `16181C`, `16182C`, `16183C` (Bandelt rule 2) |
 | 16257-16264 | C 16259-16262 | |
 
 291 (Huber's, example 26) reads rightly today and is left out; 3107 is not an alignment
-matter (the placeholder N; R26). A window is only spelled when every base of it is read.
+matter (the placeholder N; R26). The last control-region window starts at 16175, not 16179
+as in draft 1: a window whose first base is changed is not spelled, and Bandelt's
+USA.AFR.000458 has `16179T`. A window with an unread base has its own rule, below.
 
 **Events and costs** (in units of SAM 2's log-likelihood ratio):
 
@@ -177,25 +186,58 @@ The cheapest series is found by dynamic programming over the window (at most 24 
 classifier, as the clusters are; the prototype's table takes 0.3 s, and it can be filled
 in the pass that already builds the clusters.
 
-**The guard: least differences.** Run without one, the model also rewrote readings that
-were already the plainest, on the 2,534 records: `456T 460C` to `455.1T 460C 463d`
-(NA18613), `454C 455C 460C` to `454d 455d 460C 463.1CC` (HG01079), `310C 316C` to `310C
-315.1C 316d` (NA21113), and on other trees `309T` to `309d 310.1T`, `568T` to `568d 569T
-573.1C`, `16187A` to `16183d 16188A`. Each trades a substitution for a pair of cheap length
-changes. No source asks for these and EMPOP's own rates, far denser than a tree's, may well
-not make them. So the model's spelling replaces the reader's only if:
+**The guard: least differences.** Run without one, the model rewrites readings that are
+already the plainest: `456T 460C` to `455.1T 460C 463d` (NA18613), `309T` to `309d 310.1T`,
+`568T` to `568d 569T 573.1C`. Each trades a substitution for a pair of cheap length
+changes. No source asks for these, and EMPOP's rates, far denser than a tree's, may well
+not make them. So the model's spelling replaces the reader's only if all of these hold:
 
-1. the reader's has an indel that is neither whole units of a listed run nor an indel the
-   tree writes (a spelling no source publishes), or
-2. it has fewer events, or
-3. it has as many, in one of the two C tracts of Bandelt's rule 2 (302-318, 16179-16197),
-   where the rule fixes the T and scores length at `309`, `315` and `16193` (`309T 310C`
-   becomes `309d 315.1C`; example 12).
+1. **`16189C` is not dropped.** If the reader's spelling has `16189C`, the new one has it.
+   Bandelt's rule 2 scores the tract with it always. Draft 1 had no such check and dropped
+   it from 121 real records on mitoLeaf's tree, moving 3 calls wrongly (the challenge).
+2. **`310C` goes only to `310C` or back to the reference T.** Not "never dropped": the
+   reader invents `310C` in `309.1CT 310C`, which is A39 itself, and a rule that kept it
+   would fail 9 of the 108 examples and A39's own record. What is refused is `310C` turned
+   into a deleted 310 or another base.
+3. **Least differences**, by steps: the reader's spelling has an indel that is neither
+   whole units of a listed run nor an indel the tree writes (a spelling no source
+   publishes); or the new one has fewer steps; or as many, in one of the two C tracts of
+   Bandelt's rule 2 (302-318 and the 16189 window), where the rule fixes the T and scores
+   length at `309`, `315` and `16193`.
 
-Otherwise the reader's spelling stands. This is SWGDAM 4.4's order: least differences,
-unless a named convention says otherwise. The guard changes none of the 108 examples and
-leaves 3 or 4 windows alone on each tree. **The examples do not test it**: its tests are
-the six readings above, as sequences, each held to the spelling of least differences.
+**A step** is a substitution, an indel, or *each unit* of a length change of a listed run:
+nine inserted C are nine steps. Draft 1 counted a run of units as one event, so `8277C
+8279C 8280C` (three steps) became `8276.1CCCCCCCCC 8281-8289d` (two events) on EF660935.1
+and lost HV1a2. Counting units is **eveHap's choice for this guard, not Huber's**: Huber
+counts a length change as one difference (section 3) and makes its *cost* grow with each
+unit (2.4).
+
+**No "no more steps than the reader's" rule.** The review proposed one; 69 of the 108
+examples fail under it, `310C 315d` for `310d` being two steps for one. So where the
+reader wrote an unpublished indel the model's spelling is taken whatever its length, and
+one inserted base can become three tokens: `16188.1C` becomes `16189C 16190T 16193.1C`,
+which is SWGDAM's example 14 to the letter, and `454.1A` becomes `452.1TT 453A 455d`,
+which no source asks for. The second kind is listed as a known limit; on real data 43
+records go from one inserted base to three tokens and 33 of them are example 14.
+
+**Named conventions do not beat the tree's rates.** The review proposed that too. `310.1T`
+is J2a1a1a's own mutation on `rsrs`; forcing Huber's `311T 315.1C` there moves KF162800.1
+from J2a1a1a, right by mitoLeaf, to J2a1a1 (the challenge). So the listing depends on the
+tree in use, and `docs/notation.md` says so.
+
+**A limit on inserted length.** A window that is longer than the rCRS by more than a set
+number of bases is left as the reader wrote it: the model broke one 80-base insertion at
+72 into scattered pieces (76 records with an insertion of four bases or more were so
+broken, the challenge). The number is set in the build from the full set and must keep
+example 31 (eight bases) and the tree's own longest insertion in a window.
+
+**Placed 3'.** A deletion the model writes is moved 3' as the reader's are: `310C 315d
+316d 317d` came out `314d 315d 316d` (Bandelt's USA.HIS.000204), the model having made
+it of two units and one base.
+
+The examples do not test the guard. Its tests are real readings, each held or moved as
+above: the three of the first paragraph, EF660935.1's, CHN.ASN.000303's tract (`16182C
+16183T 16188T 16189C`, right today, kept), `309T 310C` (moved to `309d 315.1C`).
 
 **Where the tree's own spelling decides.** `read_in_tree_notation` runs after, unchanged,
 so where the window's bases are exactly a combination of tree states the tree's spelling
@@ -218,71 +260,83 @@ in 2.0.0).
   59d 60d`); the nearest reading in B2*1's terms is `55.1T 56T 59d 60d`, the model writes
   `56T 60d`. SAM 2 aligns to the nearest neighbours in its database; that is a larger
   design and not proposed.
-- A window with an unread base (N, an ambiguity code) is left as the reader wrote it. That
-  is A38's record, JQ044839.1 (`CCCCCCCNC`). Proposed as its own step and not prototyped:
-  spell the window once for each base the N may be (at most two unread bases, 16 readings)
-  and keep the tokens all readings share, so that an uninterrupted tract carries `16189C`.
+- A window with an unread base (N, an ambiguity code) is A38's case, JQ044839.1
+  (`CCCCCCCNC`), and not one record: 523 windows of a 2,522-record sample were skipped for
+  it, fragments included (the review). It is built, as its own step: a window that is read
+  but for one or two bases is spelled once for each base they may be (4 or 16 readings);
+  a position whose state is the same in every reading gets that state, any other position
+  is left unread, and if the readings disagree about an insertion the window is left as
+  the reader wrote it. So an uninterrupted tract carries `16189C` and claims nothing of the
+  bases the N may sit on. A window with more unread bases, or not covered, is left alone.
 - `H5'36` with `455.1T` is the right bases today; what differs is the name, `456.1T`
   beside `456T`, because an insertion is stored at its 3'-most anchor and the tree itself
   writes R8b2 as `456T 456.1T`. Huber 3.1 names it at the rCRS junction, `455.1T 456T`.
   That is a change to what `extra_mutations` prints for every format (B23 gap 10's ground)
   and no mutation is lost, so it is its own step, last.
 
-## What moves on the 2,534 records
+## What moves on real data
 
-Base against the prototype with the guard, by the CLI, row by row on every field but
-provenance (`/tmp/fasta-alignment/runs/`):
+**The 2,534 phase 3 records carry no insertion** (longest 16,569 bases; the file's own
+README says so), so they cannot show what this change does, and draft 1's "20 rows, 1 to
+2 calls" is not its size. They stay as the check on sequences without insertions: base
+against draft 1's prototype, 20, 18, 18 and 20 rows differ on `rcrs`, `rsrs`, `rcrs17` and
+mitoLeaf, and 1, 2, 2 and 1 calls move (NA19654 from B2 to B2*1, and to B2z on mitoLeaf,
+which is where mitoLeaf's own list has it; HG03787 and HG03963 from M39'70 to M39b).
 
-| Tree | Rows | Rows that differ | Calls that move | Score up / down | Quality |
-|---|---|---|---|---|---|
-| `rcrs` | 2,534 | 20 | 1 | 5 / 15 | 1 medium to high |
-| `rsrs` | 2,534 | 18 | 2 | 5 / 13 | 1 high to medium |
-| `rcrs17` | 2,534 | 18 | 2 | 4 / 14 | 1 high to medium |
-| mitoLeaf | 2,534 | 20 | 1 | 5 / 9 | none |
+**The size is the 73,165 public complete sequences**, measured by the challenge with the
+changed guard, each moved call judged against mitoLeaf's published haplogroup for the
+accession (71,050 have one), "better" meaning nearer it in mitoLeaf's tree. mitoLeaf is a
+strong referee, not a neutral one: it follows the same notation family (SAM 2).
 
-Every call that moves, with Haplogrep 3's stored call
-(`validation/results/1kg-phase3/haplogrep3.fasta.rcrs.txt`, `haplogrep3.fasta.rsrs.txt`;
-none is stored for the other two trees):
+| 73,165 records, changed guard | `rcrs` | mitoLeaf |
+|---|---|---|
+| Records re-spelled | 26,140 (36%) | 26,066 |
+| Calls moved | 214 | 192 |
+| Better | 151 | 148 |
+| Same distance | 2 | 3 |
+| Worse: near-reference back-off (below) | 27 | 27 |
+| Worse or disputed: `16188.1C` read as SWGDAM example 14 | 8 | 7 |
+| Worse: a real loss (EU482386.1) | 1 | 0 |
+| Not judged | 25 | 7 |
 
-| Tree | Sample | Before | After | Haplogrep 3 | Verdict |
-|---|---|---|---|---|---|
-| `rcrs` | NA19654 | B2, 0.923 | B2*1, 0.914 | B2 | toss-up, deeper |
-| mitoLeaf | NA19654 | B2, 0.923 | B2z, 0.914 | | toss-up, deeper |
-| `rsrs` | HG03787 | M39'70, 0.882 | M39b, 0.871 | M39'70 | better |
-| `rsrs` | HG03963 | M39'70, 0.874 | M39b, 0.863 | M39'70 | better |
-| `rcrs17` | HG03787 | M39'70, 0.900 | M39b, 0.890 | | better |
-| `rcrs17` | HG03963 | M39'70, 0.894 | M39b, 0.883 | | better |
+- **About a third of complete sequences list differently**, and scores mostly rise (682
+  up, 67 down on a sample of 2,522 on `rcrs`): `309.1CT 310C` becomes `309.1C 315.1C`, two
+  hotspots, on every such record.
+- **The 27 near-reference losses are an older fault that this uncovers.** They go from
+  H2a2a1 or H2a2a to R, N, L3 and the like at scores of 0.5 to 0.65. For 26 of the 27 the
+  same sequence with 302-318 set to the reference gets that call today: the misread `310C`
+  was hiding it. Of the 2,182 sequences mitoLeaf calls H2a2a1, 634 already get another call
+  on `rcrs`. It is a task of its own (`TASKS.md`), not fixed here, and named in the notes.
+- **The 8 disputed** are `16188.1C` records that move to a "+16189" node against mitoLeaf.
+  SWGDAM's example 14 requires the spelling, so they are listed, not blocked.
+- **EU482386.1** is D4e4a1 by mitoLeaf and today (0.995) and becomes D4e4a (0.899):
+  `309.1CCCTC 310C` is read as `309.1CCC 315.1CC`, which loses D4e4a1's `310C`. Refusing
+  any re-spelling that loses a mutation the current call explains saves it and costs three
+  better calls (the challenge). The build looks at it again: fixed if the guard is at
+  fault, else named as a known loss.
+- **Not judged** (25 on `rcrs`): 16 have a mitoLeaf haplogroup the `rcrs` tree names
+  otherwise, 9 are not in mitoLeaf's list. The build names each.
 
-- **NA19654** (`56d` read as `56T 60d`): B2*1's `60d` is now found, with its `143A`, `152C`
-  and `9221T`, which the sample carried before as unexplained extras; `55.1T` and `59d` are
-  missing and `56T` is extra. Three substitutions support the deeper call and the 50-60
-  pattern is carried in part under any spelling. Not obviously wrong, not proven right.
-- **HG03787, HG03963** (`56d 57d` beside `58d` read as `56T 58d 59d 60d`): M39's `59d 60d`
-  is found, and `153G`, `485C`, `1811G`, `15938T` stop being extras. The call now agrees
-  with eveHap's and Haplogrep 3's call for the same records on `rcrs` (M39b*) and with
-  mitoLeaf's (M39b3). Haplogrep 3 on `rsrs` stays at M39'70.
-
-Rows that change without the call moving: the seven `309T 310C` records lose about 0.005
-(two gain `HOTSPOT_VARIANT`: `315.1C` is a hotspot, `309d` is not); HG00513, the three
-`5894d` records, NA11894 and the M39 records gain a found mutation of their own haplogroup
-(`8277C`, `5894C`, `16189C`, `59d 60d`); HG01842 (`513d 514d` to `513A 523d 524d`) loses
-0.009, since `513A` is not F1a1a's; HG04209 (M39'70) gains `BACKED_OFF` on three trees;
-HG03838 goes from medium to high on `rcrs`. The row that looks worse: NA19654 on `rsrs`
-and `rcrs17`, where no node has B2*1's pattern, stays B2 and loses 0.04 (0.933 high to
-0.892 medium on `rsrs`), `56T 60d` being two private events where `56d` was one. The build
-lists every row, by tree.
-
-Haplogrep 3.3.2's own FASTA reader could not be run on the laptop to read these records
-again (its bwa library is x86-64 only); the stored calls are from the validation run.
+The build runs the 73,165 on `rcrs` and `rsrs` and lists every moved call beside
+mitoLeaf's haplogroup (accession and calls only; no sequence enters the repository), then
+the 2,534 on four trees and the golden set.
 
 ## FASTA and HSD agree
 
 A published HSD line is already in the target spelling, so a window of it is "already as
-spelled" and is not touched: agreement needs only the FASTA side to change. The test is
-`tests/test_empop_notation_examples.py::test_the_sequence_and_the_line_get_one_call`, 11 of
-whose cases fail today and pass in the prototype, widened from the call to the whole row
-but provenance and the input's name. On real data: the 2,534 records as FASTA against the
-same samples' HSD file, rows compared before and after, with the count that differ.
+spelled" and is not touched: agreement needs only the FASTA side to change. The review
+measured it: 1,864 complete records against an HSD line in the new spelling, 0 calls
+differ and 0 lists differ in content; 96 rows list `extra_mutations` in another order (36
+do today), so the test compares the row with that list as a set, and says so.
+
+The test is `tests/test_empop_notation_examples.py::test_the_sequence_and_the_line_get_one_call`,
+11 of whose cases fail today, and on real data the 2,534 records as FASTA against the same
+samples' HSD file.
+
+This does **not** cover an HSD file written by an aligner, which has the reader's
+spelling and not the published one: `kg2534.hsd` against its FASTA goes from 0 rows
+differing to about 20 (1 or 2 calls), because the FASTA side is now re-spelled and the HSD
+side is not until B25. `HSD_UNALIGNED_INDEL` is what tells the user so meanwhile.
 
 ## The warning and the guidance sentence
 
@@ -308,8 +362,10 @@ of them the same few (`315.1C`, `16183C 16189C`, `523d 524d`). The prototype cos
 of 28.11 s user time on `rcrs` (3 percent; 1.03 s, 0.84 s and 0.92 s on the other trees;
 one run each, two at a time, on a laptop in use, so a rough figure), by its shape nearly
 all of it reading each window out of the profile for all eleven windows of every
-record. The build reads a window only if the profile differs from the rCRS inside it, which
-the differs-only profile (R20) knows without a scan. Target: under 0.3 s on the 2,534, so
+record. The build reads a window only if the profile differs from the rCRS inside it. R20
+keeps nothing on the profile that says so (draft 1 was wrong there; the review), but the
+positions of a window can be compared by identity with the reference's shared
+observations, 0.012 ms a record in the review's rough measure. Target: under 0.3 s on the 2,534, so
 that the 51.7 s against Haplogrep 3's 73.95 s does not move by 1 percent; measured as that
 run is, one core, seven runs in turn, base against branch, median user time, on the VM.
 
@@ -317,20 +373,26 @@ run is, one core, seven runs in turn, base against branch, median user time, on 
 
 Each step: the failing test first, seen failing for its reason; then the row comparison.
 
-1. **`spell` and the windows**, a pure function. New `tests/test_core/test_length_variants.py`:
-   the 36 examples as bases in and tokens out (the published alignment is the independent
-   source), each window's empty case, and the tree's counts against a hand count of five
-   states. Nothing is wired; 0 calls differ.
-2. **The guard.** The six readings above, each held; `309T 310C` (rule 2, hand-worked) and
-   example 12 moved. These discriminate where the examples cannot.
-3. **Wired for FASTA.** 97 of the 99 go green (68, 11, and 18 of the 20 records) and their
-   markers go. Row comparison on four trees; the moved calls listed as above; the FASTA and
-   HSD rows compared. CHANGELOG under `### Results change` with the counts.
-4. **A window with an unread base** (A38): JQ044839.1's tract, expected from mitoLeaf's own
-   placement; its own row comparison on the AADR and GenBank sets, which have such records.
-5. **The name of an insertion beside a substitution** (`455.1T 456T`): the last 2 of the 99.
+1. **`spell`, the windows, the guard, the length limit**, a pure function. New tests: the
+   36 examples as bases in and tokens out, on three backgrounds; the guard's real readings;
+   the three acceptance sets below. Nothing is wired; 0 calls differ.
+2. **A window with an unread base** (A38), in the same function.
+3. **Wired for a FASTA profile.** 97 of the 99 go green and their markers go. The moved
+   calls on the 73,165, the 2,534 on four trees and the golden set; FASTA against HSD; both
+   scorers; one worker against four; the speed. CHANGELOG under `### Results change`.
 
-The 6 of gap 7 stay expected failures, naming B25.
+The last 2 of the 99 (`455.1T` named at the rCRS junction) stay expected failures with
+B25, as do the 6 of gap 7: they change what is printed for every format and lose nothing.
+
+**Three acceptance sets, as tests, each miss named with its reason:**
+
+| Set | Source | Pass mark | Known misses |
+|---|---|---|---|
+| Huber 3.1's realignments, 17 | the paper | 14 on `rcrs`, 10 on `rsrs` | `56.1A` and `56.1A 57G` (no branch has `57A`); `456T 456.1T` (the name, B25); on `rsrs` four more where that tree's own states win (`310.1T`, J2a1a1a's) |
+| Bandelt 2008 Table 1, 30 profiles | the paper | 27 on `rcrs` and `rsrs`, 26 on mitoLeaf; none right today may break | USA.AFR.000831 (contradicts SWGDAM example 10) |
+| `evehap/data/phylotree/rules.csv`, the 42 base-preserving rules inside the windows | Haplogrep's alignment rules | 41 on `rcrs` | one, named in the test |
+
+And on the 73,165: 0 records lose `16189C`.
 
 **Discriminating tests on the real tree**, each reading with its own result:
 
@@ -343,34 +405,41 @@ The 6 of gap 7 stay expected failures, naming B25.
 | no A-tract convention | examples 3, 6, 7, 9, 15 | as published | another spelling (seen to fail) |
 | a transversion as cheap as a transition | examples 8, 14, 24, 28, 30, 31, 33 | as published | another spelling (seen to fail) |
 | no guard | NA18613's tract (`456T 460C`) | kept | `455.1T 460C 463d` (seen) |
+| units counted as one event | EF660935.1's `8277C 8279C 8280C` | kept | `8276.1CCCCCCCCC 8281-8289d` (seen, review) |
+| `16189C` may be dropped | CHN.ASN.000303's tract | kept | `16182C 16183d 16184T 16193.1C` (seen, review) |
+| `310C` may become anything | a reading with `310C` the model deletes | kept | `310d` kin |
+| `310C` may never change | A39's `309.1CT 310C` | `309.1C 315.1C` | kept (9 examples fail, challenge) |
 | rule 2 not special | example 12; `309T 310C` | `309d 315.1C` | kept (example 12 seen to fail) |
-| indels 5' | M30a with `523d 524d` | M30a | to be seen failing in the build |
+| no length limit | an 80-base insertion at 72 | kept whole | scattered pieces (seen, review) |
+| deletions not moved 3' | USA.HIS.000204 | `315d 316d 317d` | `314d 315d 316d` (seen) |
+| window from 16179 | USA.AFR.000458 | as published | left as read (seen) |
+| an unread base stops the window | a tract `CCCCCCCNC` | `16189C` | `16189d` (today) |
+| an unread base read as the cheapest base | the same | 16191-16193 unread | `16193d` claimed |
 | wired for every format | HSD line `513d 514d` | unchanged row (until B25) | re-spelled (seen) |
-| the reference engine not covered | `EVEHAP_FASTA=reference` on example 27 | as fast | to be seen failing in the build |
-
-"Seen" is the prototype with that reading planted (`/tmp/fasta-alignment/scratch/faults.py`).
+| the reference engine not covered | `EVEHAP_FASTA=reference` on example 27 | as fast | `310d` |
 
 **Planted faults** for `tests/planted_faults.json` (run by `scripts/planted_faults.py`):
-each row of the table above as one edit (the unit cost set to the indel cap; the tree's
-substitution counts emptied; its indel counts emptied; the rate replaced by 1.0; the
-convention set emptied; the transversion cap set to 2.0; the guard returning true; the
-rule 2 windows emptied; the traceback preferring 5'; the FASTA condition dropped), and two
-more: a window one base narrower at its 3' end (8268-8290), and the step run after
-`read_in_tree_notation` rather than before.
+each row of the table as one edit. Of the review's six, four are planted as named (units
+as one event; the `16189C` and `310C` checks removed; insertions 5'; no length limit). Two
+are not rules of this design after the challenge, so their opposite is planted: "clause 1
+accepting any spelling" is the design, and the plant is clause 1 removed; "a tree rate
+overriding a named convention" is the design, and the plant is the rates removed.
 
-## For the owner
+## What the review changed
 
-1. **May the two deeper calls stand?** NA19654 goes from B2 to B2*1 (B2z on mitoLeaf) on a
-   partly carried indel pattern and three carried substitutions, where Haplogrep 3 says B2.
-   Recommended: yes. It is the owner's rule (deeper unless very obviously wrong), and the
-   row shows `55.1T 59d` as missing.
-2. **Rates from the tree in use, so a spelling may differ between trees?** Recommended:
-   yes, as scoring already differs by tree; the alternative, one fixed table from PhyloTree
-   17, keeps spellings the same on every tree but scores mitoLeaf's records by another
-   tree's counts.
-3. **FASTA only now, HSD at B25?** Recommended: yes, as R-306 ruled for HSD. The cost is
-   that a FASTA and a non-phylogenetic HSD line of one sample differ until B25, and the HSD
-   row says so by its warning.
-4. **Steps 4 and 5 (A38's N, the `455.1T` name) in 2.0.0 or after?** Recommended: step 4 in,
-   since A38 is a wrong call; step 5 after, with B25, since it changes printed names on
-   every format and loses nothing today.
+1. The guard: steps count each repeat unit (eveHap's choice); `16189C` is never dropped;
+   `310C` goes only to `310C` or the reference T.
+2. Not added: "never drop `310C`", "no more steps than the reader's", "conventions beat
+   rates", each with the evidence against it above.
+3. A limit on inserted length.
+4. The last control-region window starts at 16175; deletions are moved 3'.
+5. Huber 3.1, Bandelt Table 1 and `rules.csv` as tests, each miss named.
+6. The real-data section is the 73,165; the 2,534 are the check without insertions.
+7. Owner question 1 of draft 1 is answered: NA19654 is B2z in mitoLeaf's list.
+8. `docs/notation.md` and the 2.0.0 notes say that about 36% of complete sequences list
+   differently, that the listing depends on the tree, and which calls get worse.
+9. The planted faults above.
+10. A task of its own for the near-reference back-off.
+
+Also decided by the lead after the review: FASTA only, HSD at B25; the unread-base step is
+in; the `455.1T` name stays with B25. No question is left for the owner in this design.
