@@ -2881,6 +2881,43 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   reverses a rule the design chose. A reach of 14 for 12 catches 10 more of the 57 and
   none of the 4. `568.1T` on V27 (for `569T 573.1C`) is called V with no code: the tree
   writes 573's insertion with no stated length, which is not offered as a spelling.
+- [x] **B26** A VCF compressed with plain gzip is called a bug of eveHap's _(lead, 2027-01-02; found by R17's build on 2026-12-31, present on its base)_  
+  A `.vcf.gz` written by `gzip` rather than `bgzip` got one failed row and exit 1 with
+  "unexpected error NotImplementedError: seek not implemented in files compressed by method
+  1 (a bug in eveHap; please report it with what evehap --debug prints)". Those are pysam's
+  words (0.24.1: `VariantFile` asks the file its offset on opening, which htslib gives only
+  for an uncompressed file or BGZF blocks), raised in `vcf_records._open_vcf` at the first
+  open, so before any record is read. No call was wrong and no row was missing: what was
+  wrong is the message, which sends a user to report a bug and does not say what to do.
+  `docs/inputs.md` lists `.vcf.gz` without saying which compression.
+  Reproduced at `3545be0` from the CLI, each with `EVEHAP_VCF=fast` and `reference` and
+  `--workers` 1 and 4, 20 runs: a hand-made VCF of 1 sample, of 2 and of 1,100 (three
+  units of 512), each compressed with `gzip`; and the first two beside the tabix index of
+  their bgzipped copy (tabix will not index a gzip file, so an index can only be left
+  over). Every run: the row and the text above, exit 1, and for each file the same bytes
+  on stdout and stderr whatever the reader and the worker count. `evehap info` printed
+  the same error and exited 1.
+  _Done (a41-gzip-vcf, 2027-01-02):_ refused in plain words, not read. `_open_vcf` turns
+  pysam's refusal of a file that `vcf_text.is_plain_gzip` finds to be gzip without a BGZF
+  block (no `BC` subfield in the first member's extra field) into an `InputError`:
+  "FILE: the VCF is compressed with gzip, not bgzip, and cannot be read: a compressed VCF
+  is read from bgzip's blocks. Compress it again (gzip -dc FILE | bgzip > bgzipped.vcf.gz)
+  or decompress it (gzip -dc FILE > plain.vcf), and classify the file written". It is one
+  failed row and exit 1, as any VCF that cannot be opened, from `classify` and `info`. A
+  pysam that opens such a file is held to the same refusal after the open (tested with
+  pysam's opener replaced), so the result does not turn on the pysam installed. A fault in
+  the header is still reported first (a file that is no VCF, a sample named twice): it
+  would be there once recompressed. Why refused and not read: every pass over a VCF opens
+  it by path through htslib (the sample list, each unit of 512 samples, each worker), so
+  reading one would mean a decompressed copy on disk for each run; `--reference` already
+  refuses plain gzip and names bgzip (the `--reference` task's progress note of
+  2026-12-09). Reading it is a feature the owner can ask for. No call moves: a bgzipped
+  VCF of 1,100 samples, base `3545be0` against head, 1,100 rows, same bytes, on both
+  readers and 1 and 4 workers. After the fix the 20 runs above give the new row and exit
+  1, for each file the same bytes across readers and worker counts.
+  `tests/test_vcf_plain_gzip.py` (51 tests; the cases failed first with
+  pysam's words in the row); `docs/inputs.md` and the skill's VCF row say bgzip.
+  Not run: another pysam than 0.24.1; Linux; a `.bcf` or BAM compressed again with gzip.
 
 ## C. Validation
 

@@ -18,6 +18,17 @@ from typing import Any
 # The first bytes of a gzip (and so a bgzip) file
 GZIP_MAGIC = b"\x1f\x8b"
 
+# A gzip member's header: its flag byte, the flag that says an extra field follows the
+# ten fixed bytes, and the length of those bytes (RFC 1952)
+GZIP_FLAGS_AT = 3
+GZIP_EXTRA_FLAG = 4
+GZIP_FIXED_BYTES = 10
+# The subfield of the extra field that makes a gzip member a BGZF block, with its two
+# length bytes (the SAM specification, section 4.1)
+BGZF_SUBFIELD = b"BC\x02\x00"
+# More of a file's start than a BGZF block's header needs
+GZIP_HEAD_BYTES = 64
+
 # Columns of a VCF's #CHROM line before the first sample: CHROM to FORMAT
 VCF_FIXED_COLUMNS = 9
 
@@ -39,6 +50,35 @@ GT_ALLELE_WRAP = 2**32
 # The Description of the header line htslib adds for a field the header does not
 # declare, with Type=String (seen with pysam 0.24.1, htslib 1.24)
 HTSLIB_PLACEHOLDER = "Dummy"
+
+
+def is_plain_gzip(file_path: str) -> bool:
+    """Whether the file is compressed with gzip and does not start with a BGZF block, as
+    ``bgzip`` writes: a gzip member whose extra field holds the subfield ``BC``. htslib
+    reads a compressed VCF only from such blocks (TASKS.md B26). False for a file that
+    cannot be read."""
+    try:
+        with open(file_path, "rb") as handle:
+            head = handle.read(GZIP_HEAD_BYTES)
+    except OSError:
+        return False
+    if not head.startswith(GZIP_MAGIC) or len(head) <= GZIP_FLAGS_AT:
+        return False
+    if not head[GZIP_FLAGS_AT] & GZIP_EXTRA_FLAG:
+        return True
+    length = int.from_bytes(head[GZIP_FIXED_BYTES : GZIP_FIXED_BYTES + 2], "little")
+    extra = head[GZIP_FIXED_BYTES + 2 : GZIP_FIXED_BYTES + 2 + length]
+    return not _has_bgzf_subfield(extra)
+
+
+def _has_bgzf_subfield(extra: bytes) -> bool:
+    """Whether a gzip extra field holds BGZF's subfield, among any others."""
+    at = 0
+    while at + len(BGZF_SUBFIELD) <= len(extra):
+        if extra[at : at + len(BGZF_SUBFIELD)] == BGZF_SUBFIELD:
+            return True
+        at += len(BGZF_SUBFIELD) + int.from_bytes(extra[at + 2 : at + 4], "little")
+    return False
 
 
 def text_lines(file_path: str) -> Iterator[str]:

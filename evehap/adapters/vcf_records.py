@@ -25,6 +25,7 @@ from evehap.adapters.vcf_calls import (
 )
 from evehap.adapters.vcf_text import (
     VCF_FIXED_COLUMNS,
+    is_plain_gzip,
     record_fault,
     text_lines,
 )
@@ -81,7 +82,8 @@ def _open_vcf(file_path: str) -> Iterator[pysam.VariantFile]:
     bgzipped VCF or a BCF without one (none is needed: ``_mtdna_records`` reads the whole
     file), and a line for each record it cannot parse. A file that cannot be opened, or a
     record that cannot be read in the block, raises ValueError naming the file in plain
-    words instead of pysam's message.
+    words instead of pysam's message. So does a VCF compressed with plain gzip, once its
+    header is found sound (TASKS.md B26).
     """
     try:
         with htslib_silenced():  # a failure still raises in Python
@@ -89,7 +91,13 @@ def _open_vcf(file_path: str) -> Iterator[pysam.VariantFile]:
                 vcf = pysam.VariantFile(file_path)
             except (OSError, ValueError) as e:
                 raise InputError(_unopenable(file_path, e)) from e
+            except NotImplementedError as e:  # pysam 0.24: "seek not implemented in ..."
+                if not is_plain_gzip(file_path):
+                    raise
+                raise InputError(_plain_gzip(file_path)) from e
             with vcf:
+                if is_plain_gzip(file_path):  # a pysam that opens one: refused alike
+                    raise InputError(_plain_gzip(file_path))
                 yield vcf
     except _UnreadableRecord as e:
         raise _record_error(file_path, e.contig) from e
@@ -154,6 +162,18 @@ def _unopenable(file_path: str, error: Exception) -> str:
     return (
         f"{file_path}: not a VCF or BCF file, or its header is malformed or truncated; "
         f"check it with bcftools view -h {shlex.quote(file_path)} > /dev/null"
+    )
+
+
+def _plain_gzip(file_path: str) -> str:
+    """Why a VCF compressed with plain gzip is not read, and the commands that put it
+    right (TASKS.md B26)."""
+    quoted = shlex.quote(file_path)
+    return (
+        f"{file_path}: the VCF is compressed with gzip, not bgzip, and cannot be read: a "
+        "compressed VCF is read from bgzip's blocks. Compress it again (gzip -dc "
+        f"{quoted} | bgzip > bgzipped.vcf.gz) or decompress it (gzip -dc {quoted} > "
+        "plain.vcf), and classify the file written"
     )
 
 

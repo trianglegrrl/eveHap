@@ -788,6 +788,12 @@ All notable changes to eveHap are written here. The format follows
   one line on stderr as it removes the semaphores the parent left ("resource_tracker:
   There appear to be 5 leaked semaphore objects"). Not covered: a stopped parent
   (SIGSTOP) is alive, so its workers wait.
+- A VCF compressed with plain `gzip` rather than `bgzip` was one failed row that said
+  "unexpected error NotImplementedError: seek not implemented in files compressed by method
+  1 (a bug in eveHap ...)". It is still one failed row and exit 1, and now says what is
+  wrong and gives the commands that compress the file again with `bgzip` or decompress it
+  (TASKS.md B26). `evehap info` says the same. A bgzipped VCF is read as before: 1,100
+  rows compared, 0 differ. `docs/inputs.md` now says a compressed VCF must be bgzipped.
 - `--workers` on a multi-sample VCF: a worker process that stopped (killed for memory, a
   crash in a library) while the run was handing over the next batch ended the file with
   "unexpected error BrokenProcessPool ... (a bug in eveHap ...)" and dropped the rows of up

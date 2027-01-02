@@ -18,6 +18,10 @@ eveHap reads a FASTA compressed with gzip or bgzip as it reads the plain file, w
 calls, rows and warnings. It tells the format of a file named `.gz`, or with another extension,
 by its decompressed content.
 
+A compressed VCF must be compressed with `bgzip`, as `bcftools` and `tabix` write it. eveHap
+refuses a VCF compressed with plain `gzip`: the file gets one failed row, which gives the
+commands that compress it again or decompress it, and the run exits 1.
+
 ## Consumer-array exports
 
 A consumer-array export may be tab- or comma-separated. Its mtDNA chromosome may be named `MT`,
