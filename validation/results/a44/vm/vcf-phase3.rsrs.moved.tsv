@@ -1,0 +1,21 @@
+sample	base_call	base_score	base_quality	base_call_status	head_call	head_score	head_quality	head_call_status	depth	columns_differing
+HG01171	A2+(64T) +16189T!	0.899	medium	called	A2	0.919	high	called		haplogroup,score,quality,branch_sites,branch_observed,branch_supporting
+HG01747	H1+16311T!	0.865	medium	called	H	0.888	medium	called		haplogroup,score,branch_sites,branch_observed,branch_supporting
+HG01840	M7b1a1a	0.899	medium	called	M7b1a1f	0.956	high	called		haplogroup,score,quality,path_sites,path_observed,path_supporting,path_conflicting
+HG02031	M7b1a1a	0.899	medium	called	M7b1a1f	0.988	high	called		haplogroup,score,quality,path_sites,path_observed,path_supporting,path_conflicting
+HG02079	M7b1a1a	0.899	medium	called	M7b1a1f	0.976	high	called		haplogroup,score,quality,path_sites,path_observed,path_supporting,path_conflicting
+HG02355	M7b1a1a	0.899	medium	called	M7b1a1f	0.983	high	called		haplogroup,score,quality,path_sites,path_observed,path_supporting,path_conflicting
+HG02419	L2a1+143A +16189T! (16192T) +16309A!	0.947	high	called	L2a1+143A +16309A!	0.947	high	called		haplogroup
+HG02574	L3d2b	0.899	medium	called	L3d2	0.899	medium	resolved_to_ancestor		haplogroup,warnings,call_status,path_sites,path_observed,path_supporting,branch_sites,branch_observed,branch_supporting
+HG02728	M4''67	0.818	medium	called	M45	0.832	medium	called		haplogroup,score,path_sites,path_observed,path_conflicting,branch_sites,branch_observed,branch_supporting,branch_conflicting
+HG03129	L3d2b	0.899	medium	called	L3d2	0.899	medium	resolved_to_ancestor		haplogroup,warnings,call_status,path_sites,path_observed,path_supporting,branch_sites,branch_observed,branch_supporting
+HG03247	L3d2b	0.899	medium	called	L3d2	0.899	medium	resolved_to_ancestor		haplogroup,warnings,call_status,path_sites,path_observed,path_supporting,branch_sites,branch_observed,branch_supporting
+HG03485	L2a1l	0.963	high	called	L2a1+143A +16309A!	0.962	high	called		haplogroup,score,path_sites,path_observed,path_supporting,path_conflicting
+HG03640	M4''67	0.827	medium	called	M45	0.842	medium	called		haplogroup,score,path_sites,path_observed,path_conflicting,branch_sites,branch_observed,branch_supporting,branch_conflicting
+NA07051	H2+152C! 16311T!	0.742	medium	called	H+152C!	0.740	medium	called		haplogroup,score,branch_sites,branch_observed,branch_supporting
+NA12286	H1+16278!	0.895	medium	called	H	0.906	high	called		haplogroup,score,quality,branch_sites,branch_observed,branch_supporting
+NA19313	L2a1+143A +16189T! (16192T) +16309A!	0.918	high	called	L2a1+143A +16309A!	0.920	high	called		haplogroup,score
+NA19403	L2a1+143A +16189T! (16192T) +16309A!	0.918	high	called	L2a1+143A +16309A!	0.920	high	called		haplogroup,score
+NA19735	B2+16278C!	0.899	medium	called	B2y	0.899	medium	called		haplogroup,path_sites,path_observed,path_supporting,path_conflicting
+NA20538	H	0.834	medium	resolved_to_ancestor	H82	0.869	medium	called		haplogroup,score,warnings,call_status,path_sites,path_observed,path_supporting,branch_sites,branch_observed,branch_supporting,tied_nodes
+NA20808	H55b	0.895	medium	called	H55	0.911	high	called		haplogroup,score,quality

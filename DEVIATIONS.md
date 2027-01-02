@@ -608,7 +608,10 @@ to exact and made none worse.
 reach it, so exact agreement with it goes from 2,394 to 2,383; none leaves Haplogrep 3's call
 on its `rcrs` tree, whose weights follow the counts, and 11 reach it. By hand, 16 of the 20 new
 calls are better supported by the sample's own variants, 3 lose a level to the parent of two
-rival nodes (L3d2b to L3d2) and 1 is a toss-up. In the golden set two `rsrs` calls move: HG03640
+rival nodes (L3d2b to L3d2) and 1 is a toss-up. Of read sets, 2 of 828 HGDP and 3 of 500 NYGC
+calls move and 0 of 100 AADR, 27 of which are below 5x; on the 40,000-sample truth simulation
+12 VCF calls move, all to the exact node, and no other (`validation/results/a44/README.md`, on
+the VM, 2027-01-02). In the golden set two `rsrs` calls move: HG03640
 now agrees with Haplogrep 3 (M45), and HG02419 moves from a descendant of Haplogrep 3's call to
 its sister `L2a1+143A +16309A!`. Three rows of `explained.tsv` name this entry: HG02419, and
 HG01515 and HG00844, whose calls (H, an ancestor of Haplogrep 3's `H1+16189!`, and C7a, an

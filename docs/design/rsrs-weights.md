@@ -99,12 +99,16 @@ always "every mutation weighing the same". Three things are new:
 
 ## What moves
 
-Measured before the build, every input scored with the new file
-(`validation/results/a44/README.md`): 20 of 2,534 phase 3 calls from FASTA, HSD and VCF
-alike, 2 of 828 HGDP and 3 of 500 NYGC read sets, 1 of 100 AADR; on the 40,000-sample `rsrs`
-simulation 12 VCF calls (10 wrong and 2 ancestor calls to exact) and 17 read calls, all in
-cells of nominal depth 0.1x to 2x, where wrong calls went from 73 to 75. The floor keeps
-those 17 as they were.
+With the floor in place, base `3545be0` against `940b52f` on the VM (2027-01-02,
+`validation/results/a44/README.md`): 20 of 2,534 phase 3 calls from FASTA, HSD and VCF
+alike, 2 of 828 HGDP and 3 of 500 NYGC read sets, 0 of 100 AADR (27 of them below 5x); on
+the 40,000-sample `rsrs` simulation 12 VCF calls, all to the exact node (10 from wrong, 2
+from an ancestor), and no read, HSD or FASTA call. Wrong calls 84 to 74, exact 27,243 to
+27,255.
+
+What the floor keeps as it was, from the measurement before the build with the new file
+scoring every input: 17 read calls of the simulation, all in cells of nominal depth 0.1x
+to 2x, where wrong calls went from 73 to 75, and 1 AADR call (I1723, mean depth 2.7).
 
 `rcrs`, `rcrs17` and a mitoLeaf tree are untouched: none has a stand-in.
 

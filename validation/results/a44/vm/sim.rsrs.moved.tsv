@@ -1,0 +1,13 @@
+cell	format	true_node	base_call	base_quality	base_outcome	head_call	head_quality	head_outcome
+b1_hot	VCF	A	A+16189!	medium	wrong	A	high	exact
+b2_mix	VCF	H1bq	H1	medium	ancestor	H1bq	high	exact
+b3_hot	VCF	A	A+16189!	medium	wrong	A	high	exact
+b3_hot	VCF	A2an	A2+(64T) +16189T!	medium	wrong	A2an	high	exact
+b3_hot	VCF	H1+16239T	H1+16311T!	medium	wrong	H1+16239T	high	exact
+b3_hot	VCF	H1bm	H1+16189!	medium	wrong	H1bm	high	exact
+b3_hot	VCF	H3au	H3+16311T!	medium	wrong	H3au	high	exact
+b3_mix	VCF	A2ap	A2+16129!	medium	wrong	A2ap	high	exact
+b3_mix	VCF	H3ao	H3+16189T!	medium	wrong	H3ao	medium	exact
+b3_mix	VCF	H5e	H5+16311T!	medium	wrong	H5e	medium	exact
+b3_mix	VCF	H5u	H5+16311T!	medium	wrong	H5u	high	exact
+b3_mix	VCF	H88	H	medium	ancestor	H88	medium	exact

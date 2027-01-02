@@ -122,11 +122,14 @@ All notable changes to eveHap are written here. The format follows
   `validation/results/a44/`: 20 of the 2,534 sequences of 1000 Genomes phase 3 from FASTA,
   the same 20 from HSD, 2 of the 129 golden records, 1 of the 4 of the HSD fixture and 0
   of the 5 fixture read files (all below 5x); on `rcrs` and `rcrs17`, 0 rows differ.
-  Measured before the floor was built, with the new file scoring every input: the same 20
-  of 2,534 from the phase 3 VCF, 2 of 828 HGDP and 3 of 500 NYGC read sets, 1 of 100 AADR
-  read sets, and on the 40,000-sample `rsrs` simulation 12 VCF calls (10 wrong and 2
-  ancestor calls to exact) and 17 read calls, all at a nominal 0.1x to 2x, where wrong
-  calls went from 73 to 75; the floor keeps those 17 as they were. The reads and the
+  On the VM, base `3545be0` against `940b52f` (2027-01-02): the same 20 of 2,534 from the
+  phase 3 VCF, 2 of 828 HGDP and 3 of 500 NYGC read sets, and 0 of 100 AADR read sets,
+  of which 27 are below 5x; on the 40,000-sample `rsrs` simulation 12 VCF calls, all to
+  the exact node (10 from wrong, 2 from an ancestor), and no read, HSD or FASTA call:
+  wrong calls 84 to 74, exact 27,243 to 27,255. Scored with the new file at every depth,
+  17 read calls of the simulation moved, all at a nominal 0.1x to 2x, where wrong calls
+  went from 73 to 75, and 1 AADR call (I1723, 2.7x); the floor keeps those as they were.
+  Of the 20, 14 leave
   simulation are still to be run again with the floor in place. Of the 20, 14 leave
   Haplogrep 3's `rsrs` call and 3 reach it (exact agreement 2,394 to 2,383), and 11 reach
   its call on the `rcrs` tree; 7 move to an ancestor of the old call and 3 to a

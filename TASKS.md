@@ -1496,13 +1496,24 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   In the measurement, with the new weights the exception of A42 (`EHCAW`) acted on 8 of
   5,432 made sequences in place of 32 and on none of the 2,534 real calls (HG04182 is D4
   outright); it is nearly idle on complete input and was left as it is.
-  Left for the VM, with the floor in place (`validation/results/a44/README.md`, "Still to
-  run"): the phase 3 VCF (predicted: the measured 20), HGDP (HGDP00601, HGDP00688), NYGC
-  (HG02031, HG02419, NA07051), AADR with and without the filter (I1723; rows below 5x
-  keep their score and gain the warning), the 40,000-sample `rsrs` simulation (predicted:
-  the 12 VCF rows and none of the 17 read rows; wrong 74, exact 27,255), and the stored
-  `rsrs` results made again. Not run: Haplogrep 3 itself with the new file, CRAM input
-  beyond the fixture, Linux.
+  _On the VM, with the floor (rsrs-weights, 2027-01-02):_ base `3545be0` against
+  `940b52f`, two builds, `rsrs`, 48 minutes on 44 cores
+  (`validation/results/a44/README.md`, lists in `validation/results/a44/vm/`). Moved: 20
+  of 2,534 from the phase 3 VCF and the same 20 from FASTA, 2 of 828 HGDP (HGDP00601,
+  HGDP00688), 3 of 500 NYGC (HG02031, HG02419, NA07051), 0 of 100 AADR with or without
+  the damage filter, and 12 of the 40,000 simulated samples, all VCF and all to the exact
+  node (exact 27,243 to 27,255, ancestor 11,295 to 11,293, NA 1,378, wrong 84 to 74,
+  wrong and high 7). Rows gaining `LOW_DEPTH_WEIGHTS`: AADR 27 of 100, 28 of 74 and 1 of
+  26; each is below 5x and differs from the base in the warning alone. All as predicted
+  but two. I1723 (AADR) was predicted to move and does not: the prediction took AADR's
+  listed 21x, and the BAM read has a mean depth of 2.74, so the floor holds it; the
+  prediction was wrong, not the code. And one simulated read row differs in its label
+  alone (`d_e2_5x_50`, X2d2, depth 5.08, scored with the new file: 0.901 to 0.892, high
+  to medium, the same exact call). Concordance with Haplogrep 3's stored calls: VCF 1,430
+  to 1,434 on `rsrs`; FASTA 2,394 to 2,383; HGDP 761 to 761; NYGC 467 to 465; AADR
+  unchanged. Not done: the stored `rsrs` results of `validation/results/` and
+  `tests/truth/simulation/results/` made again; Haplogrep 3 itself with the new file;
+  CRAM input beyond the fixture.
 
 - [ ] **A43** An ambiguous symbol in a mitoLeaf motif is read as "nothing here", not "either state" _(owner, 2026-12-30, R-162; found reading the papers against the loader; lead's helper reproduced on `depth-rule` 331e8ff)_  
   Not worked. For 2.0.0 final; design first, and the owner's rule before building, since it

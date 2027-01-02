@@ -1,0 +1,3 @@
+sample	base_call	base_score	base_quality	base_call_status	head_call	head_score	head_quality	head_call_status	depth	columns_differing
+HGDP00601	H4b	0.881	medium	called	H4b1	0.913	high	called	14527.90	haplogroup,score,quality,path_sites,path_observed,path_supporting,branch_sites,branch_observed,branch_supporting,branch_conflicting
+HGDP00688	D4+195T!	0.899	medium	called	D4i	0.899	medium	called	14320.08	haplogroup,path_sites,path_observed,path_supporting,path_conflicting
