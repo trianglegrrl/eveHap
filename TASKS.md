@@ -3216,6 +3216,12 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
     called in the same run; no descriptor left open after 5 runs. The error-site
     inventory has `_close` (no trigger: it needs a read that fails once) and a
     zero-padded trigger.
+  _Run at `23a87c0`, after the tests of a file compressed twice and the second rebase
+  (the VM, load 0 to 15, signals at their default):_ fast tier, 10 workers, 12,049
+  passed, 83 skipped, 108 xfailed, 0 failed, 6 min 31 s; `tests/test_vcf_plain_gzip.py`
+  with its slow tests, the error sites and the thresholds, 413 passed; ruff and black
+  clean; mypy clean on 546 files. The code under `evehap/` is that of `c707ccb`, whose
+  proof and timings stand.
   _Rebased (a41-gzip-vcf, 2027-01-02):_ onto `c7e03d8` (A43's head on the stack), from
   `3545be0`, and then onto `515b789` (two commits of documents more on the stack). The
   commits named in this task and in A41 are named as they are now. Before the first and
