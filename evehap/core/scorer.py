@@ -30,7 +30,11 @@ from evehap.core.state_answers import (
     state_table,
     weight_sum,
 )
-from evehap.core.weights import load_mutation_weights, low_depth_weights_path
+from evehap.core.weights import (
+    chosen_weights,
+    load_mutation_weights,
+    low_depth_weights_path,
+)
 
 #: A node's expected state as scored: position, state key, the insertion the key names
 #: (None for any other key), the state's weight, and whether it is the first state of its
@@ -113,6 +117,7 @@ class KulczynskiScorer:
         phylotree: Phylotree,
         reference: str | None = None,
         weights_path: str | None = None,
+        weights: dict[str, float] | None = None,
     ) -> None:
         """Initialize scorer with phylotree.
 
@@ -125,6 +130,8 @@ class KulczynskiScorer:
                 derives from its own branch counts (``Phylotree.derived_weights``,
                 TASKS.md A35); with none of the three every mutation weighs the same
                 (A17).
+            weights: A ready table of weights, as of a file already read and checked
+                (TASKS.md H12): no file is read and no other weights score, at any depth.
 
         Raises:
             FileNotFoundError: If the weights file does not exist
@@ -148,16 +155,11 @@ class KulczynskiScorer:
         self._node_tables: tuple[NodeTable, ...] | None = None
         #: Which engine scores every node and ranks them
         self.engine = default_engine()
-        #: The weights file read; None for the tree's derived weights and for none
-        self.weights_path = phylotree.weights_path if weights_path is None else weights_path
-        weights_path = self.weights_path
-        if weights_path is not None:
-            self.weights = load_mutation_weights(weights_path)
-        else:
-            self.weights = dict(phylotree.derived_weights or {})
-        #: Whether the weights are the tree's derived ones, which apply only above a
-        #: read-depth floor (``Classifier``, TASKS.md A35)
-        self.weights_derived = weights_path is None and phylotree.derived_weights is not None
+        #: The weights; their file (None for a table given, which so has no low-depth
+        #: stand-in, for derived weights and for none); whether they are the tree's derived
+        #: ones, which apply only above a read-depth floor (``Classifier``, TASKS.md A35)
+        chosen = chosen_weights(phylotree, weights_path, weights)
+        self.weights, self.weights_path, self.weights_derived = chosen
 
     def unweighted(self) -> "KulczynskiScorer":
         """A scorer of the same tree in which every mutation weighs ``DEFAULT_WEIGHT``. It

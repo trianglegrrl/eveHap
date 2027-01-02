@@ -6,8 +6,12 @@ with, or with none, every mutation then weighing the same.
 """
 
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from evehap.resources import BUNDLED_TREE_WEIGHTS, LOW_DEPTH_WEIGHTS, PHYLOTREE_DIR
+
+if TYPE_CHECKING:
+    from evehap.core.phylotree import Phylotree
 
 #: Marks a back mutation in a weights file's mutation column
 BACK_MUTATION_MARK = "!"
@@ -36,6 +40,28 @@ def low_depth_weights_path(weights_path: str) -> str | None:
     if stand_in is None or weights.parent != BUNDLED_PHYLOTREE_DIR:
         return None
     return str(BUNDLED_PHYLOTREE_DIR / stand_in)
+
+
+def chosen_weights(
+    phylotree: "Phylotree", weights_path: str | None, weights: dict[str, float] | None
+) -> tuple[dict[str, float], str | None, bool]:
+    """The weights a scorer of ``phylotree`` scores with, the file they were read from,
+    and whether they are the tree's derived ones: a copy of the table ``weights`` if
+    given, and then no file is read (TASKS.md H12); else the weights of the file at
+    ``weights_path``, or of the tree's own file; else the tree's derived ones (A35), or
+    none (A17).
+
+    Raises:
+        FileNotFoundError: If the weights file does not exist
+    """
+    if weights is not None:
+        return dict(weights), None, False
+    if weights_path is None:
+        weights_path = phylotree.weights_path
+    if weights_path is not None:
+        return load_mutation_weights(weights_path), weights_path, False
+    derived = phylotree.derived_weights
+    return dict(derived or {}), None, derived is not None
 
 
 def load_mutation_weights(weights_path: str) -> dict[str, float]:

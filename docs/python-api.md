@@ -71,7 +71,10 @@ Weights:
   the command does. `Phylotree.load(tree, weights_path)` and `Classifier(...,
   weights_path=...)` do not check a file: they read it as they read the bundled ones,
   skipping a line they cannot read. `evehap.tree_weights.checked_weights(path)` is the
-  check, and raises `WeightsRefused` (a `ValueError`) naming the line.
+  check, and raises `WeightsRefused` (a `ValueError`) naming the line; its `.weights` is
+  the table, and `Classifier(phylotree, reference=..., weights=table)` scores with it
+  without reading a file, which is what the command does. Weights given so, or as a file,
+  score reads of any depth: the 5x floor is for the weights eveHap derives.
 - A mitoLeaf JSON tree has no weights file: loaded without one, it is scored with weights
   derived from its own branch counts (`Phylotree.derived_weights`,
   [method.md](method.md#scoring-and-back-off)), but for BAM or CRAM reads below 5x mean

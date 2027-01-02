@@ -149,7 +149,7 @@ TREE_TRIGGERS = [
         None,
         "no such file",
         WEIGHTS_FIX,
-        sites=("tree_weights.py:_text", "tree_weights.py:_checked_file"),
+        sites=("tree_weights.py:_content", "tree_weights.py:_read_once"),
     ),
     Trigger(
         "weights-not-text",
@@ -159,7 +159,7 @@ TREE_TRIGGERS = [
         None,
         "not UTF-8 text",
         WEIGHTS_FIX,
-        sites=("tree_weights.py:checked_text", "tree_weights.py:_checked_file"),
+        sites=("tree_weights.py:checked_text", "tree_weights.py:_read_once"),
     ),
     Trigger(
         "weights-bad-line",
@@ -169,7 +169,7 @@ TREE_TRIGGERS = [
         "line 2",
         "a weight is a number from 1 to 10",
         WEIGHTS_FIX,
-        sites=("tree_weights.py:_line_weight", "tree_weights.py:_checked_file"),
+        sites=("tree_weights.py:_line_weight", "tree_weights.py:_read_once"),
     ),
     Trigger(
         "weights-twice",
@@ -179,7 +179,7 @@ TREE_TRIGGERS = [
         "line 2",
         "73G has another weight on line 1",
         WEIGHTS_FIX,
-        sites=("tree_weights.py:weights_of_text", "tree_weights.py:_checked_file"),
+        sites=("tree_weights.py:weights_of_text", "tree_weights.py:_read_once"),
     ),
     Trigger(
         "weights-of-another-tree",
@@ -199,7 +199,7 @@ TREE_TRIGGERS = [
         None,
         "is not the weights file downloaded with",
         "run the evehap download command again with --force",
-        sites=("tree_weights.py:recorded_weights", "cli.py:_exit_reference_data"),
+        sites=("tree_weights.py:_read_once", "tree_weights.py:recorded_weights"),
     ),
     Trigger(
         "tree-unreadable",

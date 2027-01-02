@@ -273,7 +273,9 @@ hand-built VCF profile without it has `minor_verdict` `not_measured`.
 
 ### `Classifier`
 
-`Classifier(phylotree, method="auto", reference=None, weights_path=None, top_n=4)`. `method`
+`Classifier(phylotree, method="auto", reference=None, weights_path=None, top_n=4,
+weights=None)`. `weights` is a ready table of mutation weights (a `dict`, such as
+`evehap.tree_weights.checked_weights(path).weights`) used in place of any file. `method`
 is `kulczynski` or `auto` (the same); `traversal` raises `ValueError`. Pass the reference
 sequence (a string) and the weights path, as the command line does. `top_n` is how many
 `alternative_haplogroups` a result lists (`classify --top-n`); below 1 raises `ValueError`.

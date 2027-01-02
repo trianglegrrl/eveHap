@@ -359,15 +359,17 @@ def _provenance(
     reads, hashed, the bundled rCRS and the name of its ``sequence``, and ``options``;
     ReferenceDataError (exit 3), as for a file that cannot be loaded, if one cannot be
     read."""
-    weights_path = weights.path
+    # Weights of the tree's own were read once, when they were chosen: their sha256 is
+    # that of the bytes that score, and the file is not opened here (TASKS.md H12)
+    weights_path = None if weights.own else weights.path
     tree_path = _tree_path(tree, tree_type)
     try:
-        return run_provenance(tree_path, weights_path, BUNDLED_REFERENCE_NAME, sequence, options)
+        made = run_provenance(tree_path, weights_path, BUNDLED_REFERENCE_NAME, sequence, options)
+        return replace(made, weights_sha256=weights.sha256) if weights.own else made
     except OSError as e:
         unread = str(e.filename) if e.filename is not None else str(tree_path)
         given = tree is not None and unread == str(tree_path)
         fix = TREE_FIX if given else INCOMPLETE_INSTALLATION
-        fix = "give another --weights" if weights.own and unread == weights.path else fix
         reason = file_error_reason(e)
         raise ReferenceDataError(f"Error reading {as_typed_line(unread)}: {reason}; {fix}") from e
 
@@ -753,12 +755,15 @@ def _load_classifier(
     by_type = bool(tree) and weights.how == BY_TYPE
     said = by_type and _warn_if_build17_under_another_type(tree_path, tree_type)
     tree_line = _tree_line(tree, tree_type, weights)
-    # --weights none is asked for: the tree's warning that it has no weights is not news
-    ignore = (UnweightedTreeWarning,) if weights.how == NONE else ()
+    # Weights of the tree's own are a table already read and checked, or none: the tree
+    # is loaded without a weights file, its warning of that is not news, and a bundled
+    # tree's file given as --tree, which loads with its bundled weights, is cleared of them
+    type_path = None if weights.own else weights.path
+    ignore = (UnweightedTreeWarning,) if weights.own else ()
     phylotree = _load_phylotree(
-        tree_path, weights.path, reference_path, tree_line, quiet, root, ignore
+        tree_path, type_path, reference_path, tree_line, quiet, root, ignore
     )
-    if weights.how == NONE:  # a bundled tree's file given as --tree loads with its weights
+    if weights.own:
         phylotree.weights_path = None
     check_fit(weights, tree_path, phylotree, KulczynskiScorer.DEFAULT_WEIGHT)
     if by_type and not said:  # once the tree has loaded: one that cannot gets its error alone
@@ -767,7 +772,8 @@ def _load_classifier(
         phylotree,
         method=method,
         reference=rcrs_sequence(),
-        weights_path=weights.path,
+        weights_path=type_path,
+        weights=weights.checked.weights if weights.checked else None,
         top_n=top_n,
     )
 

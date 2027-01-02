@@ -60,7 +60,10 @@ All notable changes to eveHap are written here. The format follows
   and a warning counts the tree's mutations without a line and the lines that name no
   mutation of the tree. The rows record the file's `weights_sha256` and `weights=` in
   `options`. `evehap.classify(path, tree=..., weights=...)` is the same option. The file
-  scores every row, reads below 5x mean depth included. Not read: a tree package's
+  is read once, so the check, the sha256 recorded and the scores come from the same bytes,
+  and `Classifier` and `KulczynskiScorer` take `weights=`, a ready table. The file scores
+  every row, reads below 5x mean depth included: the 5x floor is for the weights eveHap
+  makes itself. Not read: a tree package's
   `rules.csv` and the hotspot list of its yaml. **No call moves on a bundled tree, on a
   mitoLeaf tree, or on a tree file given without `--weights` that was not downloaded with
   weights**: the same bytes are written as before (129 golden FASTA records, four HSD

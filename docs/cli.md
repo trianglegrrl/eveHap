@@ -186,8 +186,11 @@ row written:
 
 A mutation of the tree without a line weighs 5.0. eveHap counts those, and the lines that
 name no mutation of the tree, in one warning on stderr, under `-q` too: a tree's own file has
-none of the first. The file scores every row, reads below 5x mean depth included; eveHap has
-not measured any weights but those of the bundled trees and the mitoLeaf tree. The row's
+none of the first. The file scores every row, reads below 5x mean depth included: the 5x
+floor of the mitoLeaf and rsrs weights does not apply, because it was measured for weights
+eveHap makes itself and nothing is measured for a file it is given (Haplogrep's own files
+for the bundled trees score reads of any depth too). The file is read once: the check, the
+row's `weights_sha256` and the scores all come from the same bytes. The row's
 `weights_sha256` is the file's and its `options` holds `weights=` and the path (`none` for
 none). `--weights` without `--tree`, or with a mitoLeaf tree, is a usage error (exit 2).
 

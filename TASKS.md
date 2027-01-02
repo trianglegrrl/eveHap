@@ -3594,7 +3594,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   `tests/test_tree_weights_warning.py`). The Build 17 warning (E6) stands alone where it
   applies. No weights option was added.
 
-- [x] **H12** A tree file is scored with its own weights _(lead, 2027-01-02 UTC, owner's R-300: it stays in 2.0.0)_
+- [x] **H12** A tree file is scored with its own weights _(lead, 2027-01-02 UTC, owner's R-300: it stays in 2.0.0; R-325: no depth floor)_
   Left open by H11: an XML `--tree` was scored with the weights of its `--tree-type`, made for
   another tree, never with the `weights.txt` that Haplogrep 3 tree packages (and Mitotree's
   archives) ship beside `tree.xml`. Design: `docs/design/tree-own-weights.md`.
@@ -3618,11 +3618,25 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   Output: `weights_sha256` is the file's (empty for `none`); `options` gains `weights=` only
   on such a run. Scorers, workers and the R29 hand-over: nothing new, the weights are in
   the classifier's table before it is handed on.
-  **For the owner to rule: no depth floor.** A file given scores every row, reads below 5x
-  included, as `Phylotree.load(tree, weights_path)` always did: the 5x floor was measured
-  for weights eveHap derives (R-39, R-312), and nothing is measured for a file it is given.
-  The other reading of R-39 (any weights but a bundled tree's are kept from low-depth
-  reads) is one condition in `Classifier.__init__`; not built.
+  **Decided (owner, R-300):** the tree's own weights stay in 2.0.0.
+  **Decided (owner, R-325, 2027-01-02; her words: "Score every row (Recommended)"):** a
+  weights file the user supplies, or that a downloaded tree package brings, scores all
+  input, low-depth reads included; no 5x floor. The floor was measured for weights eveHap
+  derives (R-39, R-312), nothing is measured for a file it is given, and Haplogrep's own
+  files for the bundled trees score reads of any depth. Follow-up from the review, not
+  done: rcrs17 with its own weights against none on the low-depth cells of the simulation.
+  _After the review (tree-own-weights, 2027-01-02; change first, 2 hold, 1 corrected):_ a
+  given or recorded file is read once, at most 16 MiB and one byte; the pin, the check, the
+  row's `weights_sha256` and the scorer's table all come from those bytes
+  (`tree_weights._read_once`; `Classifier` and `KulczynskiScorer` take `weights=`, a ready
+  table, and then read no file). Before, the check and the scorer each read the file: one
+  whose lines ended in a form feed, a vertical tab, U+0085 or U+2028 passed the check with
+  27 weights and was scored with none (`between` P2, exit 0, nothing said), and a file
+  replaced while the run started was scored under the other file's sha256, a recorded one
+  past its pin. `tests/test_own_weights_once.py`. Bundled and `--tree-type` weights are
+  read as before. The three constants of `tree_weights` are in `NOT_THRESHOLDS`. Not done
+  (the review's 4, cut by the challenge): naming `<tree>.weights.txt` in the warning when a
+  manifest is lost; download saying that it left a second `weights.txt` out.
   Not done: `rules.csv`; the hotspot list of a tree's yaml (every XML tree leaves out
   Haplogrep's list for PhyloTree 17; a separate task, and for Mitotree its list should be
   compared with that one first); `--weights NAME` looked up in the data directory; a
@@ -3644,13 +3658,25 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   1 of 129 calls differs (NA11893: V23, with its own weights V+@72), and unweighted 4 of
   129. Both engines (`EVEHAP_SCORER=python`) and 1 against 4 workers: the same bytes, on the
   5 and on the 129.
-  Will conflict with `rsrs-weights` (A44, 940b52f): `evehap/run.py` (`load_run`,
-  `_tree_line`, `_provenance`'s weights, the imports), `evehap/core/weights.py` (one line
-  each, apart), `docs/outputs.md` (`weights_sha256`), `docs/python-api.md` (Weights),
-  `docs/method.md`, `evehap/skill/commands/classify.md`, `CHANGELOG.md`, `TASKS.md`. At the
-  merge `_low_depth_weights_sha256` and `_tree_line`'s "reads below 5x" note must follow the
-  weights chosen (`Weights.path`, `Weights.own`), not `TREE_TYPES[tree_type]["weights"]`: a
-  custom tree with its own weights under `--tree-type rsrs` has no stand-in.
+  _Rebased onto `rsrs-weights` (A44), at 940b52f and then at 4244168 (on `empop-notation`,
+  B21 and B23), 2027-01-02:_ a tree scored with weights of
+  its own, or none, has no stand-in for reads below 5x and no "reads below 5x" note on its
+  `Tree:` line: `_low_depth_weights_sha256` follows the weights chosen, and a scorer given
+  a table has no `weights_path`, so `KulczynskiScorer.low_depth` gives it none
+  (`tests/test_own_weights_once.py`: the 1.2x BAM on a copy of the rsrs tree carries
+  `LOW_DEPTH_WEIGHTS` by its tree type and not with `--weights`). A tree file scored by its
+  `--tree-type rsrs` keeps that type's stand-in, as on 940b52f.
+  Proof after the review and the rebase, laptop: 940b52f against the branch, TSV, JSON and
+  stderr byte for byte, the runs above and the 2,534 FASTA records on rsrs too: 13 runs,
+  5,482 rows, 0 bytes differ. The hand-written tree (1 of 5 moved, P2 0.881 to P1 0.968),
+  the Build 17 package (0 of 129 differ from `--tree-type rcrs17`; 1 of 129 against the
+  rcrs weights, 4 of 129 against none), both engines and 1 against 4 workers: as before.
+  Again at 4244168, on a Linux box (12 cores, Python 3.12, each commit with its own build
+  of the Rust module): 4244168 against the branch, the same 13 runs and the 2,534 records
+  of the 1000 Genomes HSD file on rcrs and on rsrs: 15 runs, 10,550 rows, TSV, JSON and
+  stderr, 0 bytes differ. The hand-written tree, the Build 17 package and both engines: the
+  same counts and the same bytes; 1 against 2 workers there, the same bytes. `options`
+  lists `weights=` after `notation=`.
 
 ## I. Structure
 

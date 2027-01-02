@@ -3,10 +3,14 @@ someone gives (TASKS.md H12, ``docs/design/tree-own-weights.md``).
 
 The bundled weights files are read as they always were (``evehap.core.weights``). A file
 given with ``--weights``, or saved by ``evehap download`` from a tree's archive, is
-untrusted input: it is read whole and checked line by line here before it scores
-anything, and then checked against the tree. Nothing here uses click or exits.
+untrusted input: it is read once, whole, and checked line by line here before it scores
+anything, and then checked against the tree. The pin of a downloaded file, the check, the
+row's ``weights_sha256`` and the table the scorer is given all come from those bytes: the
+file is not opened again, so what was checked is what scores. Nothing here uses click or
+exits.
 """
 
+import hashlib
 import math
 import re
 from pathlib import Path
@@ -14,7 +18,6 @@ from typing import TYPE_CHECKING, NamedTuple
 
 from evehap.core.derived_weights import branch_counts, weight_keys
 from evehap.core.weights import BACK_MUTATION_MARK
-from evehap.download_pins import file_sha256
 from evehap.errors import InputError, ReferenceDataError
 from evehap.messages import say
 from evehap.output.result import as_typed_line
@@ -76,6 +79,10 @@ class WeightsRefused(InputError):
     """A weights file cannot be used: the message says what is wrong with it."""
 
 
+class _NotPinned(Exception):
+    """A downloaded weights file is not the one its manifest records: the sha256 found."""
+
+
 class Checked(NamedTuple):
     """A weights file that passed the check: each mutation's weight as the scorer looks it
     up, and the mutations as the file writes them, in its order."""
@@ -100,11 +107,13 @@ def weights_name(tree_name: str) -> str:
     return str(Path(tree_name).with_suffix("")) + WEIGHTS_SUFFIX
 
 
-def _text(path: str) -> str:
-    """The file's text.
+def _content(path: str) -> bytes:
+    """The file's bytes, read once: at most ``MAX_WEIGHTS_BYTES``, and one more of a file
+    that is too large.
 
     Raises:
-        WeightsRefused: If it is not a regular file, is too large, or is not UTF-8 text
+        WeightsRefused: If it is not a regular file
+        OSError: If it cannot be read
     """
     file = Path(path)
     if not file.exists():
@@ -112,8 +121,7 @@ def _text(path: str) -> str:
     if not file.is_file():
         raise WeightsRefused("not a file")
     with open(file, "rb") as handle:
-        content = handle.read(MAX_WEIGHTS_BYTES + 1)
-    return checked_text(content)
+        return handle.read(MAX_WEIGHTS_BYTES + 1)
 
 
 def checked_text(content: bytes) -> str:
@@ -201,7 +209,7 @@ def checked_weights(path: str) -> Checked:
         WeightsRefused: If the file cannot be used; the message does not name the file
         OSError: If it cannot be read
     """
-    return weights_of_text(_text(path))
+    return weights_of_text(checked_text(_content(path)))
 
 
 def fit_to_tree(checked: Checked, phylotree: "Phylotree") -> Fit:
@@ -248,12 +256,15 @@ def fit_warning(fit: Fit, default_weight: float) -> str | None:
 
 
 class Weights(NamedTuple):
-    """The weights a run scores its tree with: the file read (None: no file), how it was
-    chosen, and the file's checked content when someone gave it (``GIVEN``, ``RECORDED``)."""
+    """The weights a run scores its tree with: the file (None: no file) and how it was
+    chosen; for a file someone gave (``GIVEN``, ``RECORDED``), which was read once, its
+    checked content and the sha256 of the bytes read. The run reads such a file no more:
+    it scores with ``checked.weights`` and records ``sha256``."""
 
     path: str | None
     how: str = BY_TYPE
     checked: Checked | None = None
+    sha256: str | None = None
 
     @property
     def own(self) -> bool:
@@ -262,11 +273,17 @@ class Weights(NamedTuple):
         return self.how != BY_TYPE
 
 
-def _checked_file(path: str, fix: str) -> Checked:
-    """The weights file at ``path``, checked; ReferenceDataError (exit 3) naming it and
-    ``fix`` if it cannot be used."""
+def _read_once(path: str, how: str, fix: str, pin: str | None = None) -> Weights:
+    """The weights file at ``path``, read once: checked, with the sha256 of the bytes
+    read. ``pin`` is the sha256 those bytes must have (a download's record); a file with
+    another raises ``_NotPinned``. ReferenceDataError (exit 3) naming the file and ``fix``
+    if it cannot be read or used."""
     try:
-        return checked_weights(path)
+        content = _content(path)
+        sha256 = hashlib.sha256(content).hexdigest()
+        if pin is not None and sha256 != pin and len(content) <= MAX_WEIGHTS_BYTES:
+            raise _NotPinned(sha256)
+        return Weights(path, how, weights_of_text(checked_text(content)), sha256)
     except (WeightsRefused, OSError) as e:
         reason = e.strerror if isinstance(e, OSError) and e.strerror else str(e)
         raise ReferenceDataError(
@@ -280,8 +297,9 @@ def recorded_weights(tree: str) -> Weights | None:
     gives. None without a manifest or without weights in it.
 
     Raises:
-        ReferenceDataError: If the file is gone, is not the one downloaded, or fails the
-            check (exit 3): the run is not scored with other weights instead
+        ReferenceDataError: If the file is gone, is not the one downloaded (the bytes read
+            once do not have the manifest's sha256), or fails the check (exit 3): the run
+            is not scored with other weights instead
     """
     manifest = read_manifest(Path(tree)) or {}
     recorded = manifest.get(MANIFEST_SHA256)
@@ -294,18 +312,12 @@ def recorded_weights(tree: str) -> Weights | None:
         "or run the evehap download command again with --force"
     )
     try:
-        found = file_sha256(path)
-    except OSError as e:
-        raise ReferenceDataError(
-            f"Error: the weights file downloaded with {shown_tree}, {shown}, cannot be read "
-            f"({e.strerror or e}); {fix}"
-        ) from e
-    if found != recorded:
+        return _read_once(str(path), RECORDED, fix, pin=recorded)
+    except _NotPinned as e:
         raise ReferenceDataError(
             f"Error: {shown} is not the weights file downloaded with {shown_tree} (sha256 "
-            f"{found}; its manifest records {recorded}); {fix}"
-        )
-    return Weights(str(path), RECORDED, _checked_file(str(path), fix))
+            f"{e}; its manifest records {recorded}); {fix}"
+        ) from e
 
 
 def given_weights(given: str) -> Weights:
@@ -313,7 +325,7 @@ def given_weights(given: str) -> Weights:
     ReferenceDataError (exit 3) if it cannot be used."""
     if given == NO_WEIGHTS:
         return Weights(None, NONE)
-    return Weights(given, GIVEN, _checked_file(given, WEIGHTS_FIX))
+    return _read_once(given, GIVEN, WEIGHTS_FIX)
 
 
 def check_fit(weights: Weights, tree_path: str, phylotree: "Phylotree", default: float) -> None:

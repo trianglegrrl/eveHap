@@ -46,14 +46,15 @@ without one, 70 moved and wrong calls went from 597 to 607
 ([design/rsrs-weights.md](design/rsrs-weights.md#known-limit-a-sparse-low-depth-vcf)). For a VCF
 called from shallow reads, give `--callable-bed`: the missing coverage costs far more than
 either weights file.
+
 A tree file given with `--tree` can be scored with its own weights file (`--weights`, or the
 `weights.txt` that `evehap download` saved from the tree's archive; [cli.md](cli.md)). A
 mutation the file does not list weighs 5.0, the middle of Haplogrep's scale, which is why a
 weight outside 1 to 10 is refused. Such a file scores every sample, low-depth reads included:
-the 5x floor above was measured for the weights eveHap derives itself, and nothing is
-measured for a file it is given. `--weights none` scores a run with every mutation weighing
+the 5x floor above does not apply to it. The floor was measured for the weights eveHap
+derives itself; nothing is measured for a file it is given, and Haplogrep's own files for
+the bundled trees score reads of any depth. `--weights none` scores a run with every mutation weighing
 the same.
-
 
 The best-scoring haplogroup is not always the call. These rules decide what eveHap reports:
 
