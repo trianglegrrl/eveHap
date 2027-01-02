@@ -26,6 +26,7 @@ import pytest
 from evehap import worker_handover, workers
 from evehap.worker_handover import Filed, handed_bytes, handed_over
 from tests.test_workers import RUN, _InProcess
+from tests.workers_held import PIPE_HOLDS, ROW_SAID, write_held_hsd
 from tests.workers_inputs import Pools, classified, plain_records, run_command, write_fasta
 
 FROZEN = pickle.dumps({"a classifier": list(range(5000))})
@@ -259,8 +260,8 @@ def test_nothing_is_left_when_a_unit_raises_in_the_parent(
 # --- the command, a real pool ---------------------------------------------------------------------
 
 
-def _command(fasta: str, out: Path, count: str) -> list[str]:
-    return [sys.executable, "-c", RUN, "classify", "--workers", count, "-o", str(out), fasta]
+def _command(source: str, out: Path, count: str) -> list[str]:
+    return [sys.executable, "-c", RUN, "classify", "--workers", count, "-o", str(out), source]
 
 
 def test_the_command_leaves_no_file(fasta: str, tmp_path: Path) -> None:
@@ -277,29 +278,41 @@ def _children(pid: int) -> list[int]:
 
 
 @pytest.fixture(scope="module")
-def long(tmp_path_factory: pytest.TempPathFactory) -> str:
-    """400 records: seconds of work, so that a signal arrives while units are out."""
-    records = [record for n in range(10) for record in plain_records(f"l{n}")]
-    return write_fasta(tmp_path_factory.mktemp("start") / "long.fasta", records)
+def held(tmp_path_factory: pytest.TempPathFactory) -> str:
+    """A file whose run is held until the test reads its stderr (``tests.workers_held``),
+    so that a signal arrives while units are out however late it is sent."""
+    return write_held_hsd(tmp_path_factory.mktemp("start") / "held.hsd")
 
 
-def _running_with_its_file(fasta: str, tmp_path: Path) -> tuple[subprocess.Popen, Path]:
-    """The command started on 2 workers, once its file is there and a row is said."""
+def _running_with_its_file(source: str, tmp_path: Path) -> tuple[subprocess.Popen, Path]:
+    """The command started on 2 workers, once its file is there and a row is said. Its
+    stderr is not read past that row: run on ``held``, it cannot end until it is."""
     temp = tmp_path / "tmp"
     temp.mkdir()
     env = {**os.environ, "TMPDIR": str(temp)}
-    command = _command(fasta, tmp_path / "o.tsv", "2")
+    command = _command(source, tmp_path / "o.tsv", "2")
     running = subprocess.Popen(command, env=env, stderr=subprocess.PIPE, text=True)
     assert running.stderr is not None
     for line in running.stderr:
-        if "→" in line:
+        if ROW_SAID in line:
             break
     return running, temp
 
 
+def test_the_held_run_says_more_than_a_pipe_holds(held: str, tmp_path: Path) -> None:
+    """What holds the run: read whole, its stderr is several pipes full."""
+    done = subprocess.run(_command(held, tmp_path / "o.tsv", "2"), capture_output=True)
+    assert len(done.stderr) > 4 * PIPE_HOLDS
+
+
+def test_the_held_run_ends_well_when_it_is_read(held: str, tmp_path: Path) -> None:
+    done = subprocess.run(_command(held, tmp_path / "o.tsv", "2"), capture_output=True)
+    assert done.returncode == 0
+
+
 @pytest.mark.skipif(sys.platform == "win32", reason="signals")
-def test_a_killed_worker_leaves_no_file(long: str, tmp_path: Path) -> None:
-    running, temp = _running_with_its_file(long, tmp_path)
+def test_a_killed_worker_leaves_no_file(held: str, tmp_path: Path) -> None:
+    running, temp = _running_with_its_file(held, tmp_path)
     during = len(list(temp.iterdir()))
     os.kill(_children(running.pid)[-1], signal.SIGKILL)
     running.communicate(timeout=120)
@@ -307,8 +320,9 @@ def test_a_killed_worker_leaves_no_file(long: str, tmp_path: Path) -> None:
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="signals")
-def test_ctrl_c_leaves_no_file(long: str, tmp_path: Path) -> None:
-    running, temp = _running_with_its_file(long, tmp_path)
+def test_ctrl_c_leaves_no_file(held: str, tmp_path: Path) -> None:
+    """Exit 130 says the signal found the run going: one that had ended gives 0."""
+    running, temp = _running_with_its_file(held, tmp_path)
     running.send_signal(signal.SIGINT)
     running.communicate(timeout=120)
     assert (running.returncode, list(temp.iterdir())) == (130, [])
