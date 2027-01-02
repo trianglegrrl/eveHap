@@ -3057,9 +3057,19 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
     inverted half way decompress to the data's end on Linux's zlib ("ends early") and not
     on the Mac's ("is damaged"). The row was right and the test's data was not: it is now
     a second member that starts with a block type no zlib has. The third,
-    `tests/test_workers_start.py::test_ctrl_c_leaves_no_file`, passed when run again
-    alone, at head and at `3545be0`; the box was at load 20. The fast tier was not run
-    again after the test's data changed: the files that changed were.
+    `tests/test_workers_start.py::test_ctrl_c_leaves_no_file` (a FASTA on 2 workers),
+    fails in any job started in the background, as this run was: such a job ignores the
+    interrupt the test sends. Run in the foreground it passes, at head and at `3545be0`.
+    The fast tier was not run again after the test's data changed. Run at the commit
+    after: the 7 test files this task touches or that read its triggers, 507 passed, 1
+    skipped; ruff and black clean; mypy 3 errors, in `evehap/workers.py` and
+    `tests/test_core/test_state_answers.py`, neither touched here and not compared with
+    `3545be0`.
+  - **Seen to fail.** With the exit code not asked after a pass that read to its end:
+    the cut at a quarter of the data fails on both readers (it falls where a record
+    ends), with the test that writes a whole VCF and then reports a cut. With `BC`
+    anywhere in the extra field taken for BGZF: the three tests of a subfield before
+    `BC` fail, the row being "a bug in eveHap".
 
 ## C. Validation
 
