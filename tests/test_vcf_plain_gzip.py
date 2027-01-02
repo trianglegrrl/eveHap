@@ -614,22 +614,27 @@ def _words(ending: str) -> str:
 
 
 def _run_with_process(
-    tmp_path: Path, script: str, reader: str = ENGINES[0], workers: int = 1
+    tmp_path: Path, script: str, reader: str = ENGINES[0], workers: int = 1, cut: bool = False
 ) -> subprocess.CompletedProcess[str]:
     """``evehap classify`` on a gzip VCF in a process of its own, where every
-    decompressing process (the workers' too: they run the file again) runs ``script``."""
+    decompressing process runs ``script``: the workers' too, which import nothing of the
+    command's own, so the change is made by a ``sitecustomize`` module that each
+    interpreter imports as it starts (the decompressing process, run with ``-I``, does
+    not). With ``cut`` the file itself is cut gzip data, so that a process that read it
+    and not ``script``'s text would fail."""
     path = _gzipped(tmp_path, _text(MANY))
-    runner = tmp_path / "run.py"
-    runner.write_text(
-        "import sys\nfrom evehap.adapters import vcf_gunzip\nfrom evehap.cli import main\n"
-        f"vcf_gunzip._DECOMPRESS = {script!r}\n"
-        "if __name__ == '__main__':\n    sys.exit(main())\n"
+    if cut:
+        path.write_bytes(path.read_bytes()[:-20])
+    site = _directory(tmp_path, "site")
+    (site / "sitecustomize.py").write_text(
+        f"from evehap.adapters import vcf_gunzip\nvcf_gunzip._DECOMPRESS = {script!r}\n"
     )
-    command = [sys.executable, str(runner), "classify", NAME, "--tree-type", "rcrs", "-q"]
+    command = [sys.executable, "-m", "evehap.cli", "classify", NAME, "--tree-type", "rcrs", "-q"]
+    paths = os.pathsep.join([str(site), str(Path(__file__).parent.parent)])
     return subprocess.run(
         [*command, "--workers", str(workers)],
         cwd=path.parent,
-        env={**os.environ, ENGINE_ENV: reader, "PYTHONPATH": str(Path(__file__).parent.parent)},
+        env={**os.environ, ENGINE_ENV: reader, "PYTHONPATH": paths},
         capture_output=True,
         text=True,
         timeout=300,
@@ -652,11 +657,14 @@ def test_a_process_that_ends_badly_after_a_whole_vcf_gives_no_call(
     assert _words(ending) in result.stdout
 
 
+@ON_WORKERS
 def test_the_whole_vcf_those_processes_write_is_called_when_one_ends_well(
-    tmp_path: Path,
+    tmp_path: Path, workers: int
 ) -> None:
-    """The control: the same text from a process that exits 0 is MANY calls."""
-    result = _run_with_process(tmp_path, _WRITES.format(text=_text(MANY)))
+    """The control: the same text from a process that exits 0 is MANY calls, and it is
+    that text every process of the run reads, since the file itself is cut."""
+    script = _WRITES.format(text=_text(MANY))
+    result = _run_with_process(tmp_path, script, workers=workers, cut=True)
     assert result.returncode == 0
     assert result.stdout.count("\n") == MANY + 1
 
