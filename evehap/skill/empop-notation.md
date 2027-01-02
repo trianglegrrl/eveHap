@@ -421,20 +421,21 @@ of the tree is unmatched and the sentence ends another way (H1+16189's motif wit
 
   | Lines | Warned | Silent, same call | Silent, another call |
   |---|---|---|---|
-  | Placements with no more differences than the tree's spelling | 0 | 1,183 | 4 |
-  | Placements with up to 2 more differences (the row above included) | 299 | 2,450 | 57 |
-  | Motifs with a hotspot length variant added | 377 | 2,066 | 45 |
+  | Placements with no more differences than the tree's spelling | 0 | 1,187 | 0 |
+  | Placements with up to 2 more differences (the row above included) | 299 | 2,475 | 32 |
+  | Motifs with a hotspot length variant added | 377 | 2,083 | 28 |
 
-  So most silent lines keep their call, and 4, 57 and 45 lose it with no
-  `HSD_UNALIGNED_INDEL`. Read a shallow call on an HSD line with an insertion or deletion
-  against the tree's spelling yourself.
-- A line can lose a call in silence. B4d3's motif with `16185d 16186T` for its `16185T
-  16193d` is `B4d1'2'3`, with `BACKED_OFF` and no `HSD_UNALIGNED_INDEL`: the tree's spelling
-  gives up `16186T`. V27's motif with `568.1T` for `569T 573.1C` is `V`, with no code: the
-  tree writes the insertion after 573 without saying how long it is, and such an insertion
-  is not offered as a spelling. A spelling of the tree that reaches past the 12 positions,
-  and a line whose own insertion or deletion the tree has elsewhere (`309.1C` with `300C
-  303A` for U5a1a2b*'s `299.1C`), are not found either.
+  So most silent lines keep their call, and 32 and 28 lose it with no
+  `HSD_UNALIGNED_INDEL`. Of the warned lines, 73 and 37 lose theirs. Read a shallow call on
+  an HSD line with an insertion or deletion against the tree's spelling yourself.
+- A line can lose a call in silence. V27's motif with `568.1T` for `569T 573.1C` is `V`,
+  with no code: the tree writes the insertion after 573 without saying how long it is, and
+  such an insertion is not offered as a spelling. U5a1a2b*'s motif with `300C 303A 308.1C`
+  for its `299.1C` is `U5a1a2b`: the tree has an insertion of a C there itself, so the line
+  is not looked at. A spelling of the tree that reaches past the 12 positions is not found
+  either. A spelling that gives up a mutation the line has is not named: B4d3's motif with
+  `16185d 16186T` for its `16185T 16193d` carries no code, and is B4d3 only because the
+  line is a complete sequence.
 - An insertion and a deletion that cancel (`312.1C 313d` is the rCRS) are kept as written in
   silence: the tree writes nothing there. A window of more than 200 positions, which takes
   an insertion or deletion the tree does not have every few positions, is not judged.

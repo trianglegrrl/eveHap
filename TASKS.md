@@ -2565,6 +2565,17 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   trees, the 130-row set differs in the same 2 rows' `warnings`, the random lines, the
   workers and the two scorers as above; 68 planted faults on the changed lines, a test
   fails under each.
+  _Progress (empop-notation-stack, 2027-01-02):_ B23 is put on the depth rule (A42) and
+  R29, at 3545be0. One thing decided where they meet: a position an HSD line writes with
+  two tokens is one variant of the sample if either token is not the rCRS's base,
+  whichever is written first, as the row lists it (R-286, R-293). `get_variants` and the
+  profile's facts already read it so; `differences_from` (`evehap/core/backoff.py`), which
+  the depth rule's "nearer the reference" test and the root's distance limit count by,
+  read the observation's own state alone, so `249A 249d` (the reference's base and a
+  deletion) was no difference and `150T 150C` was one. It is one for both now, and once a
+  position. `tests/test_hsd_two_tokens_depth_rule.py`: on the rCRS with `5459T`, which the
+  depth rule backs off to L3 and one more variant makes H2a2a1, the call is the same in
+  either order of the two tokens.
 - [ ] **B24** An export in EMPOP's notation _(owner, 2027-01-01, R-287: "Keep; export after the fix (Recommended)")_  
   Not worked. Moved to a point release (owner, 2027-01-01, R-298: "Export and wheel move;
   guidance stays"; R-299 leaves the export out of 2.0.0's EMPOP scope). eveHap's output is
@@ -2592,13 +2603,18 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   `extra_mutations` where the tree writes `456T 456.1T` (R8b2) and Huber 2018 `455.1T 456T`.
   The acceptance list is the gap 7 rows of `tests/empop_notation_forms.py`: eight strict
   xfails that name this task, the six B23 counts and two the warning adds (M37+152+151
-  and H1+16189 carry `HSD_UNALIGNED_INDEL` until they are re-aligned, so 107 stay red); the warning's tests (`tests/test_hsd_unaligned.py`) then assert no
+  and H1+16189 carry `HSD_UNALIGNED_INDEL` until they are re-aligned, so 107 stay red, and
+  108 on the depth rule, where example 16 on H is one more of gap 6); the warning's tests (`tests/test_hsd_unaligned.py`) then assert no
   code on those lines. On the 1000 Genomes HSD file one row of 2,534 is such a line
   (HG01842, `513d 514d`, F1a1a either way); that file has no insertion token.
   _From the combined review (2027-01-02):_ the warning is silent on lines that lose their
   call. Of the tree's own indels moved to another placement of the same bases: 4 of 1,187
   with no more differences than the tree's spelling, 57 of 2,806 with up to 2 more, 45 of
-  2,488 motifs with a hotspot length variant. Two widenings measured, neither made in
+  2,488 motifs with a hotspot length variant. Those were counted before B23 was put on the
+  depth rule (A42); on it, with the review's scripts run again at the stack's head, they
+  are 0, 32 and 28 (B4d3 and R24 keep their call as complete sequences), and the warned
+  lines stay 0, 299 and 377. The two widenings were not measured again; their numbers
+  below are from before the depth rule. Two widenings measured, neither made in
   2.0.0: allowing a spelling that gives up a state the line has (the 4 are B4d3 and R24
   with `16185d 16186T` for `16185T 16193d`, which gives up `16186T`) cuts the silent
   losses from 57 to 26 and from 45 to 6 and catches the 4, and adds 159 warnings, 70 of

@@ -23,7 +23,8 @@
   "tests/test_adapters/test_hsd_split_range.py",
   "tests/test_adapters/test_hsd_two_tokens.py",
   "tests/test_hsd_unaligned.py",
-  "tests/test_core/test_unaligned.py"
+  "tests/test_core/test_unaligned.py",
+  "tests/test_hsd_two_tokens_depth_rule.py"
  ],
  "faults": [
   {
@@ -2678,6 +2679,17 @@
      "file": "evehap/skill/empop-notation.md",
      "old": "> re-align an HSD line to the tree's spelling, so nothing matches the tree's 513A; if the\n> sample's haplogroup has a mutation in these bases, the call may be shallower.",
      "new": "> re-align an HSD line to the tree's spelling, so nothing matches the tree's 513A and the\n> call may be shallower."
+    }
+   ]
+  },
+  {
+   "id": "U13",
+   "what": "the rCRS's base written beside a deletion is no difference of the sample from the reference (the depth rule counts the position by its first state alone)",
+   "edits": [
+    {
+     "file": "evehap/core/backoff.py",
+     "old": "        extra += [(pos, state) for pos, state in beside() if pos not in expects]\n",
+     "new": ""
     }
    ]
   }

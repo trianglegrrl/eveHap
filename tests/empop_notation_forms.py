@@ -218,15 +218,11 @@ FORMS = [
     Form("H", "15940d", "", "ISFG 3.2 rule 3", plus="15944d", extra=("15944d",)),
     Form("H", "456d", "", "ISFG 3.2 rule 3: C run 456-459", plus="459d", extra=("459d",)),
     Form("H", "289d 290d", "", "ISFG 3.2 rule 3", plus="290d 291d", extra=("290d", "291d")),
-    Form(
-        "H",
-        "5746.1A",
-        "",
-        "ISFG 3.2 rule 3",
-        plus="5752.1A",
-        extra=("5752.1A",),
-        warnings=None,
-    ),
+    # H with `5752.1A` is H40a on a complete sequence: the depth rule (TASKS.md A42) gives
+    # the haplogroup whose own branch the sample supports, and H40a's is `5752.1A` alone,
+    # below H40's `7621C`. So the insertion, read at 5752, is the call's and not left over;
+    # read at 5746 it would be listed
+    Form("H", "5746.1A", "", "ISFG 3.2 rule 3", plus="5752.1A", extra=(), warnings=None),
     Form("H", "451.1T", "", "ISFG 3.2 rule 3", plus="455.1T", extra=("455.1T",)),
     # --- the C tract of HVS-I, on H1+16189 = H1 + 16189C (the branch is 16189C alone)
     Form(
@@ -410,7 +406,8 @@ RECORDS = [
     Record("H", "15944d", "ISFG 3.2 rule 3: T run 15940-15944", extra=("15944d",)),
     Record("H", "459d", "ISFG 3.2 rule 3: C run 456-459", extra=("459d",)),
     Record("H", "290d 291d", "ISFG 3.2: A290DEL A291DEL", extra=("290d", "291d")),
-    Record("H", "5752.1A", "ISFG 3.2 rule 3: A run 5747-5752", extra=("5752.1A",)),
+    # H40a's own branch, so the call's on a complete sequence (TASKS.md A42): none left over
+    Record("H", "5752.1A", "ISFG 3.2 rule 3: A run 5747-5752", extra=()),
     Record("H", "455.1T", "ISFG 3.2 rule 3; Huber 2018 Table 2", extra=("455.1T",)),
     Record("H", "44.1C", "SAM: 44.1C, not 42.1C", extra=("44.1C",)),
     # with a length variant beside the node's variant (Bandelt 2008, Tables 1 and 3)

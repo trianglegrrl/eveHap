@@ -31,8 +31,9 @@ All notable changes to eveHap are written here. The format follows
   haplogroup of the tree carries there. On the 2,534 rows of the 1000 Genomes HSD file, 1
   row gains the code on each of the four trees (HG01842, `513d 514d`) and no other field
   of any row differs; that file has no insertions. A line with no code can still lose its
-  call: of 1,187 placements of the tree's own insertions and deletions that are as short
-  as the tree's spelling, 4 are called another haplogroup in silence.
+  call: of 2,806 placements of the tree's own insertions and deletions with up to two
+  more differences than the tree's spelling, 32 are called another haplogroup in silence
+  (none of the 1,187 that are as short as the tree's).
   `docs/notation.md#unaligned-indels` says how it is decided and which lines it leaves in
   silence.
 - The agent skill has a reference for EMPOP and ISFG notation, `empop-notation.md`: how

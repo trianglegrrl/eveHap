@@ -6,7 +6,7 @@ from any input source (BAM, VCF, FASTA, etc.).
 
 import copy
 import math
-from collections.abc import Iterable, Mapping
+from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass
 from functools import cached_property
 from types import MappingProxyType
@@ -135,6 +135,23 @@ class AlleleObservation:
 #: One placement of a deletion beside ambiguity codes: the observation at each position
 #: it may cover, None for one with none
 DeletionReading = dict[int, AlleleObservation | None]
+
+
+def other_states_apart(
+    observations: Mapping[int, "AlleleObservation"], reference: str, shown: Collection[str]
+) -> list[tuple[int, str]]:
+    """(position, state) where an HSD line wrote two states and the observation's own is
+    the ``reference`` base there, or is not one of ``shown``, and another of its states
+    (``AlleleObservation.other_states``) is shown and is not that base: the first such.
+    The position is then a variant of the sample though its own state is not one, as its
+    row lists it, whichever token was written first (TASKS.md B23, R-286 and R-293)."""
+    found = []
+    for position, obs in observations.items():
+        base = reference[position - 1]
+        if obs.other_states and (obs.major_allele == base or obs.major_allele not in shown):
+            apart = [state for state in obs.other_states if state in shown and state != base]
+            found += [(position, apart[0])] if apart else []
+    return found
 
 
 def other_variants(observations: Iterable[AlleleObservation]) -> list[tuple[int, str, str]]:

@@ -339,6 +339,12 @@ def _pairs(count: int) -> str:
     return " ".join([*kept, *pairs])
 
 
+def nothing_u5() -> str:
+    """U5a1a2b*'s `299.1C` written as an insertion at the other end of the C run, with the
+    two substitutions that make the same bases."""
+    return f"{motif('U5a1a2b*', '299.1C')} 300C 303A 308.1C"
+
+
 @pytest.fixture(scope="module")
 def nothing(tmp_path_factory: pytest.TempPathFactory) -> Ran:
     lines = {tokens: f"{motif('H')} {tokens}" for tokens in CANCELLING}
@@ -349,6 +355,7 @@ def nothing(tmp_path_factory: pytest.TempPathFactory) -> Ran:
     # V27's `569T` with the hotspot `573.1C`, written as one insertion: the tree writes
     # the insertion after 573 without a length, which is not offered as a spelling
     lines["V27"] = f"{motif('V27', '569T')} 568.1T"
+    lines["U5a1a2b*"] = nothing_u5()
     return run_lines(tmp_path_factory.mktemp("nothing"), lines)
 
 
@@ -385,11 +392,23 @@ def test_the_silent_b4d3_line_is_the_same_bases_as_its_motif() -> None:
     assert spelled(written) == spelled(motif("B4d3"))
 
 
-def test_a_line_can_lose_its_call_with_no_code(nothing: Ran) -> None:
+def test_a_spelling_that_gives_up_a_mutation_is_not_named(nothing: Ran) -> None:
     """What ``docs/notation.md`` says of the warning's silence: B4d3 written another way
-    is backed off to B4d1'2'3 and carries no HSD_UNALIGNED_INDEL."""
+    carries no HSD_UNALIGNED_INDEL. It is B4d3 as a complete sequence, by the depth rule
+    (TASKS.md A42); before B23 was put on that rule it was backed off to B4d1'2'3."""
     row = nothing.rows["B4d3"]
-    assert (row["haplogroup"], UNALIGNED in row["warnings"]) == ("B4d1'2'3", False)
+    assert (row["haplogroup"], UNALIGNED in row["warnings"]) == ("B4d3", False)
+
+
+def test_the_silent_u5a1a2b_line_is_the_same_bases_as_its_motif() -> None:
+    assert spelled(nothing_u5()) == spelled(motif("U5a1a2b*"))
+
+
+def test_a_line_can_lose_its_call_with_no_code(nothing: Ran) -> None:
+    """The page's example of a call lost in silence: the tree has an insertion of a C in
+    this run itself (`309.1C`, a hotspot), so the line is not looked at."""
+    row = nothing.rows["U5a1a2b*"]
+    assert (row["haplogroup"], UNALIGNED in row["warnings"]) == ("U5a1a2b", False)
 
 
 def test_the_silent_v27_line_is_the_same_bases_as_its_motif() -> None:

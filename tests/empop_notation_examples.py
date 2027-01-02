@@ -125,7 +125,9 @@ TODAY: dict[str, str] = {
     "H:13": "fasta",
     "H:14": "fasta",
     "H:15": "fasta",
-    "H:16": "fasta",
+    # the line is H15 by the depth rule (two of its three sites, TASKS.md A42); the
+    # sequence, not read as the published alignment, is H
+    "H:16": "fasta call",
     "H:18": "fasta",
     "H:20": "fasta",
     "H:22": "fasta",

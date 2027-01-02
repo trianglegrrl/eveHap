@@ -817,3 +817,7 @@ joins them.
   length variant added: 377, 2,066, 45. The 4 are B4d3 and R24 with `16184d 16186T` or
   `16185d 16186T` for `16185T 16193d`, whose tree spelling gives up `16186T`; `568.1T` on
   V27 is called V with no code. The page says so; the widening is B25's.
+- The same, run again with B23 on the depth rule (A42; empop-notation-stack,
+  2027-01-02): 0, 1,187, 0; then 299, 2,475, 32; then 377, 2,083, 28. B4d3 and R24 keep
+  their call as complete sequences, so none of the 1,187 loses it; the page gives these
+  counts. Of the warned lines, 73 of the 299 and 37 of the 377 lose their call.
