@@ -3,8 +3,8 @@
 Of 74 public records eveHap 2.0.0rc1 placed on the reference's lineage where Haplogrep 3
 placed them outside R0, 54 hold the rCRS coding region (577-16023) verbatim beside real
 control-region variants: a control-region sequence padded with the reference, a consensus
-filled in from it, or the reference itself. The call (H2a2a1) is right for the sequence as
-written and nothing about it moves; the row gains ``CODING_REGION_IS_REFERENCE``.
+filled in from it, or the reference itself. The call is not changed; the row gains
+``CODING_REGION_IS_REFERENCE``.
 
 The records are made by hand from the rCRS (NC_012920.1, the bundled reference): a base
 is changed, cut out, put in or masked at a position named beside the record. They are
@@ -64,6 +64,7 @@ RECORDS = {
     "control-only": PADDED[16023:] + PADDED[:576],
     # a fragment's ends are not read (40 bases), so it starts and ends outside the region
     "coding-alone": RCRS[576 - 60 : 16023 + 60],
+    "coding-exact": RCRS[576:16023],
     "coding-fragment": RCRS[576:9000],
     "unread-5000": _with(PADDED, ((5000, "N"),)),
     "code-5000": _with(PADDED, ((5000, "R"),)),
@@ -149,8 +150,14 @@ def test_a_control_region_only_record_does_not_warn(rows: Rows) -> None:
     assert not _warns(rows, "control-only")
 
 
-def test_a_record_of_the_coding_region_alone_warns(rows: Rows) -> None:
+def test_a_fragment_that_reads_the_whole_coding_region_warns(rows: Rows) -> None:
+    """60 bases past each end: a fragment's own ends are not read."""
     assert _warns(rows, "coding-alone")
+
+
+def test_a_fragment_of_exactly_the_coding_region_does_not_warn(rows: Rows) -> None:
+    """Its ends are not read, so not every coding position was."""
+    assert not _warns(rows, "coding-exact")
 
 
 def test_a_fragment_of_the_coding_region_does_not_warn(rows: Rows) -> None:
@@ -227,6 +234,22 @@ def test_the_meaning_names_the_region_and_what_such_a_record_often_is() -> None:
     text = QC_WARNINGS[CODE]
     assert "577-16023" in text
     assert "copy of the reference" in text
+
+
+def test_the_meaning_does_not_vouch_for_the_call() -> None:
+    assert "is right" not in QC_WARNINGS[CODE]
+
+
+def test_the_meaning_does_not_say_the_coding_region_is_left_out_of_the_call() -> None:
+    assert "control region alone" not in QC_WARNINGS[CODE]
+
+
+def test_the_meaning_names_every_haplogroup_such_a_genome_may_be() -> None:
+    assert "H2a2a, H2a2a1 or one of its branches" in QC_WARNINGS[CODE]
+
+
+def test_the_meaning_says_what_to_do() -> None:
+    assert "written as N" in QC_WARNINGS[CODE]
 
 
 def test_an_hsd_line_with_no_coding_variant_does_not_warn(tmp_path: Path) -> None:

@@ -1,12 +1,13 @@
 """Whether a FASTA record's coding region is the reference's, base for base (TASKS.md A41).
 
-A genome differs from the rCRS in its coding region (577-16023) unless it is of the
-reference's own haplogroup, H2a2a1, and carries no private coding change. Public records
+A genome differs from the rCRS in its coding region (577-16023) unless it is of H2a2a,
+H2a2a1 or one of its branches (d, f, g, h), the haplogroups of the rCRS tree with no
+coding-region difference from the reference, and carries no private coding change. Public records
 that do not differ there are far more often something else: the reference itself, a
 consensus filled in from it, or a control-region sequence padded with it. Of 74 records
 eveHap placed on the reference's lineage where Haplogrep 3 placed them outside R0, 62 were
 such, 54 of them the rCRS coding region verbatim beside real control-region variants
-(TASKS.md A41). The call is right for the sequence as written, so nothing about it moves:
+(TASKS.md A41). The call is not changed, and may be wrong if the record was filled in:
 the row says what was seen, ``CODING_REGION_IS_REFERENCE``.
 
 The rule is exact and is about what the record shows. It holds when every position of

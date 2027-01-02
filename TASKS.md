@@ -1053,7 +1053,9 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
     3. So the 8 "reference with one or two changes written in" are not flagged, and a sound
     H2a2a1 genome with no private coding change is: the text says it may be one.
   - **No control-region variant is needed beside it.** A plain copy of the rCRS warns too
-    (J01415.2 does), and so does a record of the coding region alone.
+    (J01415.2 does), and so does a fragment that runs at least 40 bases past each end of
+    the coding region; one of exactly 577-16023 does not, since a fragment's ends are not
+    read.
   - **A control-region-only record does not warn:** it shows no coding position. A record
     with an unread coding base does not either; what was not read is not known to be the
     reference's. A record written with gaps does not: its insertion columns may be gone.
@@ -1113,6 +1115,28 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   classifies a record alone, since the others no longer show that. Seen to fail as before
   with insertions not looked at and with the region started at 578.
 
+  _After the review and its challenge (a41-gzip-vcf, 2027-01-02; `/tmp/a41-review/report.md`,
+  `/tmp/a41-challenge/report.md`):_ the rule is as built; the text is changed.
+  - **The text no longer vouches for the call.** It said the call "is right for the
+    sequence as written". Of the 449 records, 45 are called off the reference's lineage
+    on `rcrs`, and of the 404 on it, 250 are called outside H, HV, R0 and R from their
+    control region alone (the challenge's counts): the call can be wrong either way. It
+    does not say the call rests on the control region alone either, which is false: the
+    coding region is scored and pulls these calls to H2a2a. It names every haplogroup of
+    the rCRS tree with no coding difference from the reference (H2a2a, H2a2a1 and its
+    branches d, f, g, h), drops "more often" (that rested on two submissions, 391 of the
+    449), and says what to do: classify the record again with every base that was not
+    sequenced written as N. The challenge tried that on ten of the records: each gave its
+    control region's call, `low` with `LOW_COVERAGE`, and no warning.
+  - **Quality.** Of the 449 on `rcrs`, 350 are `low`, 65 `medium` and 34 `high` (the
+    challenge's counts); `CHANGELOG.md` said "often with high quality" and now gives them.
+  - **A fragment of exactly 577-16023 does not warn** (see above); a test now holds it.
+  - **Asked of the owner, not yet answered:** to confirm the rule (exact; FASTA only), and
+    whether a record with a few coding bases written N and every other one the
+    reference's should still warn. Recommended: no. Such records are 8 of 64,581 public
+    ones, none from the two filled-in submissions, and an N is a sign that what was not
+    read was marked. If wanted: up to 10 unread bases and no differing one.
+  No call, score, quality or warning code moves: only the warning's words.
 - [x] **A42** On complete input a branch is supported when more sites are for it than against, and the contradicted-ancestor rule is not applied _(owner, 2026-12-30; measured)_  
   The owner's goal for 2.0, 2026-12-30: "The end goal for 2.0 should be that we meet or
   exceed what is set by haplogrep 3: at least as deep, perhaps deeper, unless the deeper

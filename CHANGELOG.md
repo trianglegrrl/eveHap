@@ -89,9 +89,11 @@ All notable changes to eveHap are written here. The format follows
 
 - A FASTA record whose coding region is the reference's, base for base, now carries the
   warning `CODING_REGION_IS_REFERENCE` (TASKS.md A41). Such a record is called the
-  reference's own haplogroup or near it (H2a2a1, H2a2a), often with high quality, and is
-  more often a copy of the reference, a consensus filled in from it, or a control-region
-  sequence padded with it, than a genome of that haplogroup. The rule is exact: every
+  reference's own haplogroup or near it (H2a2a1, H2a2a), sometimes with high quality (34
+  of the 449 below; 65 medium, 350 low), and may be a copy of the reference, a consensus
+  filled in from it, or a control-region sequence padded with it. The warning says to
+  check how the sequence was made and, if any part was filled in, to classify it again
+  with every base that was not sequenced written as N. The rule is exact: every
   position of 577-16023 read as the rCRS's base, with no base inserted or deleted; one
   coding difference and the warning is not given. It is the same on every tree, and is
   not given for HSD or VCF input, which list differences and do not show each base. No
