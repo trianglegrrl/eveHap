@@ -39,8 +39,6 @@ H2A2A1 = haplotype("rcrs", "H2a2a1").sequence()
 #: Seconds to judge both strands of a genome masked base by base, twice (0.2-0.4 s with
 #: parasail on the VM; Biopython's aligner took 11 s)
 JUDGING_SECONDS = 3
-#: Seconds to align a genome one base short of rCRS (about 0.1 s; whole, 1.7-5.7 s)
-ALIGNING_SECONDS = 1
 #: Seconds to refuse a record whose alignment is over the cap, with parasail (judging its
 #: strand, about 0.4 s; without parasail Biopython's aligner judges it in 6 s on an M-series
 #: Mac and 15 s on a GitHub macOS runner, so the bound is not checked there)
@@ -165,26 +163,29 @@ def _profile(sequence: str) -> dict[str, Any]:
     return vars(FASTAAdapter(reference_path=REFERENCE)._profile("s", sequence))
 
 
-def _largest_table(monkeypatch: pytest.MonkeyPatch) -> list[int]:
-    """Records the largest table (product of the two lengths) the aligner fills."""
-    largest = [0]
+def _tables(monkeypatch: pytest.MonkeyPatch) -> list[int]:
+    """Records the cells of each table the aligner fills from now on: the product of the
+    two lengths, which its time and memory follow. A cost is bounded by these counts and
+    not by the clock: on a shared CI runner a read of 0.1 s took 2.8 s, over its 2 s."""
+    tables: list[int] = []
     real = fasta_alignment._align_piece
 
     def recording(aligner: object, ref: str, sample: str) -> tuple[str, str]:
-        largest[0] = max(largest[0], len(ref) * len(sample))
+        tables.append(len(ref) * len(sample))
         return real(aligner, ref, sample)
 
     monkeypatch.setattr(fasta_alignment, "_align_piece", recording)
-    return largest
+    return tables
 
 
 def test_a_genome_one_base_short_is_aligned_in_pieces(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Whole, its table is 16,569 by 16,568: 275 million cells. In pieces, only the one
+    that lacks the base is aligned (568 by 567), so every table together is smaller than
+    one of three cut spacings a side."""
     record = REF[:5000] + REF[5001:]
-    largest = _largest_table(monkeypatch)
-    start = time.perf_counter()
+    tables = _tables(monkeypatch)
     profile = _profile(record)
-    assert time.perf_counter() - start < ALIGNING_SECONDS
-    assert largest[0] < (3 * SPLIT_SPACING) ** 2
+    assert sum(tables) < (3 * SPLIT_SPACING) ** 2
     assert profile["observations"][5001].alleles == {"-": 1.0}
     _whole(monkeypatch)
     assert _profile(record) == profile
@@ -489,15 +490,16 @@ def test_a_genome_given_more_than_once_is_cut_and_read(copies: int) -> None:
     """An anchor's 20-mer must not recur in the record near it (a tandem duplication);
     a copy a genome away does not stop a cut. Counted over the whole record, every
     20-mer of a genome written twice recurred: it had no cut and was refused at the cap
-    (1.1-work read it whole, 1.5 GB for two copies)."""
+    (1.1-work read it whole, 1.5 GB for two copies). Cut, the last copy is read against
+    the reference and each copy before it lies beside the reference bases before the
+    first cut (70 here), fewer than a cut spacing: 1.2 million cells for two copies and
+    2.3 million for three, where the whole takes 16,569 squared for each copy."""
     record = H2A2A1[:300] + "T" + H2A2A1[301:]
     with pytest.MonkeyPatch.context() as monkeypatch:
-        largest = _largest_table(monkeypatch)
-        start = time.perf_counter()
+        tables = _tables(monkeypatch)
         profile = _profile(record * copies)
-        seconds = time.perf_counter() - start
-    assert seconds < ALIGNING_SECONDS * copies
-    assert largest[0] < MAX_ALIGNED_CELLS // 10
+    assert sum(tables) < SPLIT_SPACING * len(record) * (copies - 1)
+    assert max(tables) < MAX_ALIGNED_CELLS // 10
     assert profile["observations"][301].alleles == {"T": 1.0}
 
 
