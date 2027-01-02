@@ -16,10 +16,14 @@ The file is unpickled by the workers, so it must be the parent's and no one else
 - the directory is removed when the pool ends: its units done, a worker killed, the
   pool broken, Ctrl-C, an exception in the parent.
 
-A parent ended by a signal other than Ctrl-C (SIGTERM, SIGHUP, SIGKILL) removes nothing:
-the directory and its file stay in the temporary directory, about 1.4 MB, mode 0600, the
-tree's data and no sample's. No signal handler is set to prevent it: one would stop a run
-under ``nohup``, and would change the process of a caller of the Python API.
+A parent ended by a signal other than Ctrl-C (SIGTERM, SIGHUP, SIGKILL) removes nothing
+itself, and no signal handler is set to make it: one would stop a run under ``nohup``,
+and would change the process of a caller of the Python API. Its workers remove the file
+when they find the parent gone (``remove_as_a_worker``, ``evehap.worker_parent``, TASKS.md
+R30). Where no worker is left to do it (the parent and its workers killed at once, by a
+signal to the process group or the machine going down; a parent killed before its first
+worker started) the directory and its file stay in the temporary directory, about 1.4 MB,
+mode 0600, the tree's data and no sample's.
 
 The temporary directory is Python's (``tempfile.gettempdir``): TMPDIR, then the system's,
 and the current directory when none of those can be written to, so the file can be made
@@ -34,6 +38,7 @@ import contextlib
 import hashlib
 import os
 import shutil
+import stat
 import tempfile
 from collections.abc import Iterator
 from typing import NamedTuple
@@ -104,3 +109,40 @@ def handed_bytes(handed: Filed | bytes) -> bytes:
             f"{handed.path} is not the one this run wrote for its workers: not loaded"
         )
     return frozen
+
+
+def _is_the_run_s(folder: str) -> bool:
+    """Whether ``folder`` is a directory as ``handed_over`` makes one: a directory and
+    not a link to one, the user's own, entered by no one else, named as ours are."""
+    try:
+        found = os.lstat(folder)
+    except OSError:
+        return False
+    return (
+        stat.S_ISDIR(found.st_mode)
+        and found.st_uid == os.getuid()
+        and stat.S_IMODE(found.st_mode) == 0o700
+        and os.path.basename(folder).startswith(PREFIX)
+    )
+
+
+def remove_as_a_worker(handed: Filed | bytes) -> None:
+    """In a worker whose parent is dead (TASKS.md R30): remove the hand-over file and its
+    directory, since the parent no longer can. Only what is checked is removed: the
+    directory must be one of ours (``_is_the_run_s``), the file must hold the bytes of
+    the digest this worker was sent, and the directory goes only if it is then empty.
+    A file already gone was another worker's to remove. Nothing is raised."""
+    if isinstance(handed, bytes):
+        return
+    folder = os.path.dirname(handed.path)
+    if not _is_the_run_s(folder):
+        return
+    try:
+        handed_bytes(handed)
+        os.unlink(handed.path)
+    except FileNotFoundError:
+        pass
+    except (OSError, RuntimeError):
+        return
+    with contextlib.suppress(OSError):
+        os.rmdir(folder)

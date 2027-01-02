@@ -35,6 +35,7 @@ from evehap.inputs import _classify_sample, _file_rows, file_error_reason, get_a
 from evehap.messages import say
 from evehap.output.result import HaplogroupResult
 from evehap.worker_handover import Filed, handed_bytes, handed_over
+from evehap.worker_parent import end_with_the_parent
 
 #: Units handed to the pool ahead of the one being written, for each worker: enough to keep
 #: every worker busy, few enough that the parent holds little that is not yet written
@@ -70,9 +71,12 @@ def frozen_classifier(classifier: Any) -> bytes:
 
 def _start(handed: Filed | bytes, debug: bool, quiet: bool) -> None:
     """Set a worker up: Ctrl-C is the parent's to act on (the terminal sends it to every
-    process), ``--debug`` is passed on, and the classifier is the parent's, read from the
-    file it was handed over in (``evehap.worker_handover``)."""
+    process), the worker ends if the parent is killed (``evehap.worker_parent``; watched
+    from before the file is read, which a worker of a dead parent may no longer find),
+    ``--debug`` is passed on, and the classifier is the parent's, read from the file it
+    was handed over in (``evehap.worker_handover``)."""
     signal.signal(signal.SIGINT, signal.SIG_IGN)
+    end_with_the_parent(handed)
     force_debug(debug)
     frozen = handed_bytes(handed)
     _STATE["classifier"] = pickle.loads(frozen)  # noqa: S301 - the parent's own bytes

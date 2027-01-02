@@ -10,7 +10,16 @@ in its write, with rows still to give, until the test reads the rest
 
 from __future__ import annotations
 
+import contextlib
+import os
+import signal
+import subprocess
+import sys
+import threading
+import time
+from collections.abc import Callable, Sequence
 from pathlib import Path
+from typing import IO, NamedTuple
 
 #: The most a pipe holds before a write to it waits: 64 KiB on Linux and on macOS
 PIPE_HOLDS = 65536
@@ -34,3 +43,113 @@ def write_held_hsd(path: Path) -> str:
     ]
     path.write_text("\n".join(rows) + "\n")
     return str(path)
+
+
+def children(pid: int) -> list[int]:
+    """The processes whose parent is ``pid``: a run's workers and its pool's tracker."""
+    listed = subprocess.run(["pgrep", "-P", str(pid)], capture_output=True, text=True).stdout
+    return [int(child) for child in listed.split()]
+
+
+def alive(pid: int) -> bool:
+    """Whether ``pid`` is a process that has not ended; one ended and not yet reaped by
+    its parent has."""
+    state = subprocess.run(["ps", "-o", "stat=", "-p", str(pid)], capture_output=True, text=True)
+    return bool(state.stdout.strip()) and not state.stdout.strip().startswith("Z")
+
+
+def until(condition: Callable[[], bool], seconds: float) -> bool:
+    """Whether ``condition`` came true within ``seconds``, looked at every 50 ms."""
+    deadline = time.monotonic() + seconds
+    while not condition():
+        if time.monotonic() > deadline:
+            return False
+        time.sleep(0.05)
+    return True
+
+
+#: Starts its arguments as a command that outlives it and says the command's process id:
+#: under ``nohup``, in a session of its own, stdin closed. This process then ends, so the
+#: command's parent is process 1 (or the machine's reaper of orphans)
+DETACH = (
+    "import subprocess, sys\n"
+    "print(subprocess.Popen(['nohup', *sys.argv[1:]], stdin=subprocess.DEVNULL,"
+    " stdout=subprocess.DEVNULL, start_new_session=True).pid, flush=True)\n"
+)
+
+
+class Held(NamedTuple):
+    """A run on ``workers`` workers, held where its first row is said."""
+
+    pid: int
+    #: The run's workers and the tracker, as they were when it was held
+    children: list[int]
+    stderr: IO[str]
+    temp: Path
+    out: Path
+    #: The run itself, or what started it detached and has ended
+    started: subprocess.Popen
+    #: The thread that reads the rest of stderr, once there is one (``read_on``)
+    readers: list[threading.Thread]
+
+    def left(self) -> Left:
+        return Left(
+            [pid for pid in self.children if alive(pid)],
+            sorted(str(path.relative_to(self.temp)) for path in self.temp.rglob("*")),
+        )
+
+    def read_on(self) -> threading.Thread:
+        """Let go of the hold: read the rest of stderr, in a thread, to its end. For a
+        run whose parent has been sent its signal. Without it a child that has something
+        to say waits on the full pipe for as long as the test does not read: Python's
+        resource tracker, which warns of the semaphores a killed parent left as it
+        removes them."""
+        if not self.readers:
+            self.readers.append(threading.Thread(target=self.stderr.read, daemon=True))
+            self.readers[0].start()
+        return self.readers[0]
+
+    def end(self) -> None:
+        """Stop whatever of the run is left, so that no test leaves a process."""
+        for pid in [self.pid, *self.children]:
+            if alive(pid):
+                with contextlib.suppress(ProcessLookupError):
+                    os.kill(pid, signal.SIGKILL)
+        self.started.wait()
+        if not self.stderr.closed:
+            self.read_on().join(60)
+            self.stderr.close()
+
+
+class Left(NamedTuple):
+    """What of a run is still there: its children alive, and the files in its temporary
+    directory."""
+
+    alive: list[int]
+    files: list[str]
+
+
+def hold(command: Sequence[str], work: Path, workers: int, detached: bool = False) -> Held:
+    """Start ``command`` (which must write to ``work / "o.tsv"``) with a temporary
+    directory of its own and hold it: its first row said, its workers and its tracker
+    started."""
+    temp = work / "tmp"
+    temp.mkdir()
+    env = {**os.environ, "TMPDIR": str(temp)}
+    if detached:
+        launch = [sys.executable, "-c", DETACH, *command]
+        started = subprocess.Popen(
+            launch, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True
+        )
+        assert started.stdout is not None
+        pid = int(started.stdout.readline())
+        started.stdout.close()
+    else:
+        started = subprocess.Popen(command, env=env, stderr=subprocess.PIPE, text=True)
+        pid = started.pid
+    assert started.stderr is not None
+    for line in started.stderr:
+        if ROW_SAID in line:
+            break
+    until(lambda: len(children(pid)) > workers, 120)
+    return Held(pid, children(pid), started.stderr, temp, work / "o.tsv", started, [])
