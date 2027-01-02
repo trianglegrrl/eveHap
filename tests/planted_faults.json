@@ -1,0 +1,2546 @@
+{
+ "tests": [
+  "tests/test_empop_notation.py",
+  "tests/test_empop_notation_option.py",
+  "tests/test_empop_notation_examples.py",
+  "tests/test_notation_guidance.py",
+  "tests/test_notation_page.py",
+  "tests/test_core/test_differing_paths.py",
+  "tests/test_skill.py",
+  "tests/test_adapters/test_hsd.py",
+  "tests/test_adapters/test_hsd_ambiguity.py",
+  "tests/test_adapters/test_hsd_code_deletion_placement.py",
+  "tests/test_adapters/test_hsd_inserted_case.py",
+  "tests/test_adapters/test_hsd_insertion_beside.py",
+  "tests/test_adapters/test_hsd_insertion_runs.py",
+  "tests/test_adapters/test_hsd_lower_case.py",
+  "tests/test_adapters/test_hsd_notation_modes.py",
+  "tests/test_adapters/test_hsd_note_as_written.py",
+  "tests/test_adapters/test_hsd_other_spellings.py",
+  "tests/test_adapters/test_hsd_refused_tokens.py",
+  "tests/test_adapters/test_hsd_shared_reference.py",
+  "tests/test_adapters/test_hsd_skipped_note.py",
+  "tests/test_adapters/test_hsd_split_range.py",
+  "tests/test_adapters/test_hsd_two_tokens.py"
+ ],
+ "faults": [
+  {
+   "id": "H1",
+   "what": "a token ending in d is not a deletion (only DEL is)",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd.py",
+     "old": "DELETE_PATTERN = re.compile(r\"^(\\d+)(?:-(\\d+))?[dD](?:EL)?$\", re.IGNORECASE)",
+     "new": "DELETE_PATTERN = re.compile(r\"^(\\d+)(?:-(\\d+))?DEL$\", re.IGNORECASE)"
+    }
+   ]
+  },
+  {
+   "id": "H2",
+   "what": "del and DEL are not read (only d is)",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd.py",
+     "old": "DELETE_PATTERN = re.compile(r\"^(\\d+)(?:-(\\d+))?[dD](?:EL)?$\", re.IGNORECASE)",
+     "new": "DELETE_PATTERN = re.compile(r\"^(\\d+)(?:-(\\d+))?[dD]$\", re.IGNORECASE)"
+    }
+   ]
+  },
+  {
+   "id": "H2b",
+   "what": "del is read in upper case only",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd.py",
+     "old": "DELETE_PATTERN = re.compile(r\"^(\\d+)(?:-(\\d+))?[dD](?:EL)?$\", re.IGNORECASE)",
+     "new": "DELETE_PATTERN = re.compile(r\"^(\\d+)(?:-(\\d+))?(?:d|D|DEL)$\")"
+    }
+   ]
+  },
+  {
+   "id": "H2c",
+   "what": "a deletion range is not read (one position only)",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd.py",
+     "old": "DELETE_PATTERN = re.compile(r\"^(\\d+)(?:-(\\d+))?[dD](?:EL)?$\", re.IGNORECASE)",
+     "new": "DELETE_PATTERN = re.compile(r\"^(\\d+)(XX(\\d+))?[dD](?:EL)?$\", re.IGNORECASE)"
+    }
+   ]
+  },
+  {
+   "id": "H5",
+   "what": "d and D are the IUPAC code for A, G or T (EMPOP's reading)",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd.py",
+     "old": "AMBIGUOUS_PATTERN = re.compile(r\"^([ACGT])?(\\d+)([RYSWKMBHVN])$\", re.IGNORECASE)",
+     "new": "AMBIGUOUS_PATTERN = re.compile(r\"^([ACGT])?(\\d+)([RYSWKMBDHVN])$\", re.IGNORECASE)"
+    }
+   ]
+  },
+  {
+   "id": "H8",
+   "what": "a mixed site reports the first base of its code only",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd.py",
+     "old": "            alleles=dict.fromkeys(bases, 1.0 / len(bases)),",
+     "new": "            alleles=dict.fromkeys(bases[:1], 1.0),"
+    }
+   ]
+  },
+  {
+   "id": "H9",
+   "what": "N is not read (refused aloud)",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd.py",
+     "old": "AMBIGUOUS_PATTERN = re.compile(r\"^([ACGT])?(\\d+)([RYSWKMBHVN])$\", re.IGNORECASE)",
+     "new": "AMBIGUOUS_PATTERN = re.compile(r\"^([ACGT])?(\\d+)([RYSWKMBHV])$\", re.IGNORECASE)"
+    }
+   ]
+  },
+  {
+   "id": "H10",
+   "what": "a token with the rCRS base written first is not read",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd.py",
+     "old": "    match = SUBST_PATTERN.match(poly_str)\n    if match:",
+     "new": "    match = SUBST_PATTERN.match(poly_str)\n    if match and not match.group(1):"
+    }
+   ]
+  },
+  {
+   "id": "H15",
+   "what": "inserted bases are joined in the order written, not by index",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd_line.py",
+     "old": "        bases = \"\".join(by_index[i] for i in sorted(by_index)).upper()",
+     "new": "        bases = \"\".join(by_index[i] for i in by_index).upper()"
+    }
+   ]
+  },
+  {
+   "id": "H16",
+   "what": "an insertion is not moved to its 3' placement",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd_line.py",
+     "old": "        moved, rotated = right_align_insertion(anchor, bases, rcrs)",
+     "new": "        moved, rotated = anchor, bases"
+    },
+    {
+     "file": "evehap/core/profile.py",
+     "old": "        anchor, bases = right_align_insertion(anchor, bases, rcrs_sequence())",
+     "new": "        anchor, bases = anchor, bases"
+    }
+   ]
+  },
+  {
+   "id": "H17",
+   "what": "the index of an insertion is ignored (.2 is .1)",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd.py",
+     "old": "        return None, Insertion(anchor, index, match.group(3).upper())",
+     "new": "        return None, Insertion(anchor, 1, match.group(3).upper())"
+    }
+   ]
+  },
+  {
+   "id": "H21",
+   "what": "a range that wraps through 16569 loses its first part",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd.py",
+     "old": "            positions.update(range(start, MTDNA_LENGTH + 1))\n",
+     "new": "            pass\n"
+    }
+   ]
+  },
+  {
+   "id": "H22",
+   "what": "range segments are separated by ; only",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd.py",
+     "old": "RANGE_SEPARATOR = re.compile(r\"[;,\\s]+\")",
+     "new": "RANGE_SEPARATOR = re.compile(r\"[;]+\")"
+    }
+   ]
+  },
+  {
+   "id": "H23",
+   "what": "tokens in one column are not split at spaces",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd.py",
+     "old": "            for poly in poly_str.split():",
+     "new": "            for poly in [poly_str]:"
+    }
+   ]
+  },
+  {
+   "id": "H24",
+   "what": "only the first polymorphism column is read",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd.py",
+     "old": "    for i in range(first_poly, len(parts)):",
+     "new": "    for i in range(first_poly, min(first_poly + 1, len(parts))):"
+    }
+   ]
+  },
+  {
+   "id": "H25",
+   "what": "the third column is always a haplogroup",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd.py",
+     "old": "    first_poly = 2 if _is_polymorphism_column(parts[2:3]) else 3",
+     "new": "    first_poly = 3"
+    }
+   ]
+  },
+  {
+   "id": "H26",
+   "what": "lower case is not read at all (refused aloud)",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd.py",
+     "old": "SUBST_PATTERN = re.compile(r\"^([ACGT])?(\\d+)([ACGT])$\", re.IGNORECASE)",
+     "new": "SUBST_PATTERN = re.compile(r\"^([ACGT])?(\\d+)([ACGT])$\")"
+    }
+   ]
+  },
+  {
+   "id": "H27",
+   "what": "a lower-case inserted base is not read (refused aloud)",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd.py",
+     "old": "INSERT_PATTERN = re.compile(r\"^(\\d+)\\.(\\d+)([ACGTRYSWKMBDHVN]+)$\", re.IGNORECASE)",
+     "new": "INSERT_PATTERN = re.compile(r\"^(\\d+)\\.(\\d+)([ACGTRYSWKMBDHVN]+)$\")"
+    }
+   ]
+  },
+  {
+   "id": "F1",
+   "what": "FASTA: a deletion is left where the aligner put it",
+   "edits": [
+    {
+     "file": "evehap/adapters/fasta_profile.py",
+     "old": "        placed = right_align_deleted(observed, reference, mixed=marks.mixed)",
+     "new": "        placed = dict(observed)"
+    }
+   ]
+  },
+  {
+   "id": "F2",
+   "what": "FASTA and HSD: no deletion is moved 3' (the shared rule is off)",
+   "edits": [
+    {
+     "file": "evehap/core/indels.py",
+     "old": "    while first < turn and reference[(first - 1) % length] == reference[last % length]:",
+     "new": "    while False and reference[(first - 1) % length] == reference[last % length]:"
+    }
+   ]
+  },
+  {
+   "id": "F3",
+   "what": "FASTA and HSD: no insertion is moved 3' (the shared rule is off)",
+   "edits": [
+    {
+     "file": "evehap/core/indels.py",
+     "old": "        if reference[anchor % length] != bases[0]:\n            break",
+     "new": "        if True:\n            break"
+    }
+   ]
+  },
+  {
+   "id": "F5",
+   "what": "FASTA: a gap costs next to nothing",
+   "edits": [
+    {
+     "file": "evehap/adapters/region_alleles.py",
+     "old": "OPEN_GAP_SCORE = -10",
+     "new": "OPEN_GAP_SCORE = -1"
+    }
+   ]
+  },
+  {
+   "id": "F6",
+   "what": "FASTA: inserted bases are dropped",
+   "edits": [
+    {
+     "file": "evehap/adapters/fasta_columns.py",
+     "old": "            else:\n                profile.add_insertion(anchor, bases)",
+     "new": "            else:\n                pass"
+    }
+   ]
+  },
+  {
+   "id": "F7",
+   "what": "FASTA: a deleted base is no call (unobserved)",
+   "edits": [
+    {
+     "file": "evehap/adapters/fasta_columns.py",
+     "old": "    if sample_base == \"-\":\n        return {\"-\": 1.0}",
+     "new": "    if sample_base == \"-\":\n        return None"
+    }
+   ]
+  },
+  {
+   "id": "X1",
+   "what": "FIX planted, gap 1: '-' and a base beside del are read as a deletion",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd.py",
+     "old": "DELETE_PATTERN = re.compile(r\"^(\\d+)(?:-(\\d+))?[dD](?:EL)?$\", re.IGNORECASE)",
+     "new": "DELETE_PATTERN = re.compile(r\"^[ACGT]?(\\d+)(?:-(\\d+))?(?:d(?:el)?[ACGT]?|-)$\", re.IGNORECASE)"
+    }
+   ]
+  },
+  {
+   "id": "F8",
+   "what": "FASTA: a deleted base is read as the reference base",
+   "edits": [
+    {
+     "file": "evehap/adapters/fasta_profile.py",
+     "old": "        obs = _observation(position, ref_base, sample_base, source)",
+     "new": "        obs = _observation(position, ref_base, ref_base if sample_base == '-' else sample_base, source)"
+    }
+   ]
+  },
+  {
+   "id": "T1",
+   "what": "TABLE fault: a form is mistyped (66d as 65d)",
+   "edits": [
+    {
+     "file": "tests/empop_notation_forms.py",
+     "old": "Form(\"D4h3a3\", \"66d\", \"71d\"",
+     "new": "Form(\"D4h3a3\", \"65d\", \"71d\""
+    }
+   ]
+  },
+  {
+   "id": "T2",
+   "what": "TABLE fault: a competing alignment is mistyped (247d as 248d)",
+   "edits": [
+    {
+     "file": "tests/empop_notation_forms.py",
+     "old": "\"247A 249d\", \"247d\"),",
+     "new": "\"247A 249d\", \"248d\"),"
+    }
+   ]
+  },
+  {
+   "id": "T3",
+   "what": "TABLE fault: the hand-built sequence leaves insertions out",
+   "edits": [
+    {
+     "file": "tests/empop_notation_forms.py",
+     "old": "        bases[position] = bases[position] + [copies[copy] for copy in sorted(copies)]",
+     "new": "        bases[position] = bases[position] + []"
+    }
+   ]
+  },
+  {
+   "id": "D1",
+   "what": "DOC fault: the reference no longer names `3010a`",
+   "edits": [
+    {
+     "file": "evehap/skill/empop-notation.md",
+     "old": "`3010a`",
+     "new": "`3010x`"
+    }
+   ]
+  },
+  {
+   "id": "D2",
+   "what": "DOC fault: SKILL.md no longer links the reference",
+   "edits": [
+    {
+     "file": "evehap/skill/SKILL.md",
+     "old": "(empop-notation.md)",
+     "new": "(notation.md)"
+    }
+   ]
+  },
+  {
+   "id": "T4",
+   "what": "TABLE fault: the hand-built sequence leaves deletions out",
+   "edits": [
+    {
+     "file": "tests/empop_notation_forms.py",
+     "old": "            bases[position] = [] if base == \"d\" else [base]",
+     "new": "            bases[position] = bases[position] if base == \"d\" else [base]"
+    }
+   ]
+  },
+  {
+   "id": "T5",
+   "what": "TABLE fault: the hand-built sequence leaves substitutions out",
+   "edits": [
+    {
+     "file": "tests/empop_notation_forms.py",
+     "old": "            bases[position] = [] if base == \"d\" else [base]",
+     "new": "            bases[position] = [] if base == \"d\" else bases[position]"
+    }
+   ]
+  },
+  {
+   "id": "H28",
+   "what": "the last position of a range is not covered",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd.py",
+     "old": "            positions.update(range(start, end + 1))",
+     "new": "            positions.update(range(start, end))"
+    }
+   ]
+  },
+  {
+   "id": "H29",
+   "what": "an insertion at a hotspot is treated like any insertion",
+   "edits": [
+    {
+     "file": "evehap/core/hotspots.py",
+     "old": "        return profile.insertions.get(position) == bases",
+     "new": "        return False"
+    }
+   ]
+  },
+  {
+   "id": "D3",
+   "what": "DOC fault: the reference marks no form as code",
+   "edits": [
+    {
+     "file": "evehap/skill/empop-notation.md",
+     "old": "`",
+     "new": "'"
+    }
+   ]
+  },
+  {
+   "id": "T6",
+   "what": "TABLE fault: the hand-built sequence puts an insertion or a deletion one base 5'",
+   "edits": [
+    {
+     "file": "tests/empop_notation_forms.py",
+     "old": "        position, copy, base = int(found[1]), found[2], found[3]",
+     "new": "        position, copy, base = int(found[1]), found[2], found[3]\n        position -= 1 if copy is not None or base == 'd' else 0"
+    }
+   ]
+  },
+  {
+   "id": "T7",
+   "what": "TABLE fault: the hand-built sequence puts a deletion one base 3'",
+   "edits": [
+    {
+     "file": "tests/empop_notation_forms.py",
+     "old": "        position, copy, base = int(found[1]), found[2], found[3]",
+     "new": "        position, copy, base = int(found[1]), found[2], found[3]\n        position += 1 if copy is None and base == 'd' else 0"
+    }
+   ]
+  },
+  {
+   "id": "H32",
+   "what": "only a '-' before the position makes an insertion: 315.1C is refused aloud",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd.py",
+     "old": "INSERT_PATTERN = re.compile(r\"^(\\d+)\\.(\\d+)([ACGTRYSWKMBDHVN]+)$\", re.IGNORECASE)",
+     "new": "INSERT_PATTERN = re.compile(r\"^-(\\d+)\\.(\\d+)([ACGTRYSWKMBDHVN]+)$\", re.IGNORECASE)"
+    }
+   ]
+  },
+  {
+   "id": "H33",
+   "what": "a substitution needs the rCRS base first: 3010A is refused aloud",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd.py",
+     "old": "SUBST_PATTERN = re.compile(r\"^([ACGT])?(\\d+)([ACGT])$\", re.IGNORECASE)",
+     "new": "SUBST_PATTERN = re.compile(r\"^([ACGT])(\\d+)([ACGT])$\", re.IGNORECASE)"
+    }
+   ]
+  },
+  {
+   "id": "H34",
+   "what": "'.X' is read as '.1' and 'A/G' as its first base",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd.py",
+     "old": "            kept.append(token)",
+     "new": "            kept.append(token.replace(\".X\", \".1\").split(\"/\")[0])"
+    }
+   ]
+  },
+  {
+   "id": "H35",
+   "what": "a base written before the position is the sample's base (alt first)",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd.py",
+     "old": "        return ref, Substitution(int(match.group(2)), match.group(3).upper())",
+     "new": "        return ref, Substitution(int(match.group(2)), (match.group(1) or match.group(3)).upper())"
+    }
+   ]
+  },
+  {
+   "id": "T8",
+   "what": "TABLE fault: the parent's line keeps the variant of the branch",
+   "edits": [
+    {
+     "file": "tests/empop_notation_forms.py",
+     "old": "    return \" \".join(token for token in tokens if token not in left_out)",
+     "new": "    return \" \".join(token for token in tokens if token not in set())"
+    }
+   ]
+  },
+  {
+   "id": "T9",
+   "what": "TABLE fault: an example's alignment is mistyped (60.1T as 61.1T)",
+   "edits": [
+    {
+     "file": "tests/empop_notation_examples.py",
+     "old": "\"55C 57C 60.1T\"",
+     "new": "\"55C 57C 61.1T\""
+    }
+   ]
+  },
+  {
+   "id": "W1",
+   "what": "challenger: 249D is IUPAC A/G/T",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd.py",
+     "old": "([RYSWKMBHVN])$\", re.IGNORECASE)",
+     "new": "([RYSWKMBDHVN])$\")"
+    }
+   ]
+  },
+  {
+   "id": "CP1",
+   "what": "challenger: d silently IUPAC (EMPOP d)",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd.py",
+     "old": "([RYSWKMBHVN])$\", re.IGNORECASE)",
+     "new": "([RYSWKMBDHVN])$\", re.IGNORECASE)"
+    }
+   ]
+  },
+  {
+   "id": "CP3",
+   "what": "challenger: multi-base insertion reversed",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd.py",
+     "old": "        return None, Insertion(anchor, index, match.group(3).upper())",
+     "new": "        return None, Insertion(anchor, index, match.group(3).upper()[::-1])"
+    }
+   ]
+  },
+  {
+   "id": "CP8",
+   "what": "challenger: an insertion anchor one base 3'",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd.py",
+     "old": "        anchor, index = int(match.group(1)), int(match.group(2))",
+     "new": "        anchor, index = int(match.group(1)) + 1, int(match.group(2))"
+    }
+   ]
+  },
+  {
+   "id": "D4",
+   "what": "DOC fault: the reference no longer says the output is not an EMPOP profile",
+   "edits": [
+    {
+     "file": "evehap/skill/empop-notation.md",
+     "old": "eveHap's output is not an EMPOP profile.**",
+     "new": "**"
+    }
+   ]
+  },
+  {
+   "id": "T10",
+   "what": "TABLE fault: the insertion beside a substitution is mistyped (5748.1A as 5751.1A, the stored sequence)",
+   "edits": [
+    {
+     "file": "tests/test_empop_notation.py",
+     "old": "\"H40\": \"5748.1A 5750G\",",
+     "new": "\"H40\": \"5751.1A 5750G\","
+    }
+   ]
+  },
+  {
+   "id": "R3",
+   "what": "a deletion is read as the reference base, in silence",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd_line.py",
+     "old": "            deleted.extend(range(pos, last + 1))",
+     "new": "            pass"
+    }
+   ]
+  },
+  {
+   "id": "R3b",
+   "what": "only the first base of a deleted run is deleted",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd_line.py",
+     "old": "            deleted.extend(range(pos, last + 1))",
+     "new": "            deleted.append(pos)"
+    }
+   ]
+  },
+  {
+   "id": "R4",
+   "what": "a deletion is not moved to its 3' placement",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd_line.py",
+     "old": "    return right_align_deleted({**variants, **deletions}, rcrs, True, outside | contradicted)",
+     "new": "    return {**variants, **deletions}"
+    }
+   ]
+  },
+  {
+   "id": "R6",
+   "what": "an IUPAC code is read as its first base, a firm variant",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd.py",
+     "old": "            unclear[position] = joined(unclear.get(position), bases)",
+     "new": "            kept.append(f\"{position}{(bases + 'A')[0]}\")"
+    }
+   ]
+  },
+  {
+   "id": "R7",
+   "what": "an IUPAC code or N is read as the reference base, in silence",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd.py",
+     "old": "            unclear[position] = joined(unclear.get(position), bases)",
+     "new": "            pass"
+    }
+   ]
+  },
+  {
+   "id": "R11",
+   "what": "a substitution is read as the reference base, in silence",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd_line.py",
+     "old": "alleles={state.base: 1.0}, source=source",
+     "new": "alleles={rcrs[pos - 1]: 1.0}, source=source"
+    }
+   ]
+  },
+  {
+   "id": "R13",
+   "what": "an insertion is read as no insertion, in silence",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd_line.py",
+     "old": "            at_anchor = inserted.setdefault(pos, {})",
+     "new": "            at_anchor = {}"
+    }
+   ]
+  },
+  {
+   "id": "R14",
+   "what": "only the first base of a multi-base insertion token is kept",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd_line.py",
+     "old": "                at_anchor[state.index] = state.bases",
+     "new": "                at_anchor[state.index] = state.bases[:1]"
+    }
+   ]
+  },
+  {
+   "id": "R18",
+   "what": "a token that cannot be read is skipped in silence",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd.py",
+     "old": "    if not skipped:\n        return\n",
+     "new": "    if True:\n        return\n"
+    }
+   ]
+  },
+  {
+   "id": "R19",
+   "what": "the position of a skipped token is read as the reference base",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd_line.py",
+     "old": "        if state is None or token in already:\n            positions.update(_named_positions(token))",
+     "new": "        if state is None or token in already:\n            pass"
+    }
+   ]
+  },
+  {
+   "id": "R31",
+   "what": "N is a mixed site of A, C, G and T",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd.py",
+     "old": "            bases = IUPAC_CODES[match.group(3).upper()]\n            unclear",
+     "new": "            bases = IUPAC_CODES[match.group(3).upper()] or 'ACGT'\n            unclear"
+    }
+   ]
+  },
+  {
+   "id": "R36",
+   "what": "the base written before the position is not checked (A3010A is 3010A)",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd_line.py",
+     "old": "            reasons[token] = NOT_RCRS_BASE\n            positions.add(state.position)",
+     "new": "            pass"
+    }
+   ]
+  },
+  {
+   "id": "R2d",
+   "what": "a deletion range loses its last position",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd_line.py",
+     "old": "            deleted.extend(range(pos, last + 1))",
+     "new": "            deleted.extend(range(pos, max(last, pos + 1)))"
+    }
+   ]
+  },
+  {
+   "id": "R27b",
+   "what": "an inserted n in lower case is read as a firm A",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd.py",
+     "old": "        return None, Insertion(anchor, index, match.group(3).upper())",
+     "new": "        return None, Insertion(anchor, index, match.group(3).replace('n', 'A').upper())"
+    }
+   ]
+  },
+  {
+   "id": "K1",
+   "what": "the other states are not scored (the tree sees the observation's own state alone)",
+   "edits": [
+    {
+     "file": "evehap/core/state_answers.py",
+     "old": "carried[place] = called == key or key in obs.other_states",
+     "new": "carried[place] = called == key"
+    },
+    {
+     "file": "evehap/core/state_answers.py",
+     "old": "carried[place] = called == key or key in found.other_states",
+     "new": "carried[place] = called == key"
+    },
+    {
+     "file": "evehap/core/scorer.py",
+     "old": "        return found is not None and key in found.other_states",
+     "new": "        return False"
+    }
+   ]
+  },
+  {
+   "id": "K1a",
+   "what": "the short reading does not score the other states (the full one does)",
+   "edits": [
+    {
+     "file": "evehap/core/state_answers.py",
+     "old": "carried[place] = called == key or key in obs.other_states",
+     "new": "carried[place] = called == key"
+    },
+    {
+     "file": "evehap/core/state_answers.py",
+     "old": "carried[place] = called == key or key in found.other_states",
+     "new": "carried[place] = called == key"
+    }
+   ]
+  },
+  {
+   "id": "K1b",
+   "what": "the full reading does not score the other states (the short one does)",
+   "edits": [
+    {
+     "file": "evehap/core/scorer.py",
+     "old": "        return found is not None and key in found.other_states",
+     "new": "        return False"
+    }
+   ]
+  },
+  {
+   "id": "K2",
+   "what": "of two tokens the last wins, as before (nothing kept)",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd_line.py",
+     "old": "    if twice or (deleted and not variants.keys().isdisjoint(deleted)):\n        deleted = _keep_both(variants, deleted, twice)",
+     "new": "    twice = {}"
+    }
+   ]
+  },
+  {
+   "id": "K3",
+   "what": "of two tokens the first written is the observation's own (no rank)",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd_line.py",
+     "old": "        first, *others = sorted(states, key=lambda state: _rank(state, was.ref_allele))",
+     "new": "        first, *others = sorted(states, key=lambda state: state != was.major_allele)"
+    }
+   ]
+  },
+  {
+   "id": "K4",
+   "what": "a deletion ranks before a base",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd_line.py",
+     "old": "    return state == DELETED, state == ref, \"ACGT-\".index(state)",
+     "new": "    return state != DELETED, state == ref, \"ACGT-\".index(state)"
+    }
+   ]
+  },
+  {
+   "id": "K5",
+   "what": "the rCRS base ranks before a variant",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd_line.py",
+     "old": "    return state == DELETED, state == ref, \"ACGT-\".index(state)",
+     "new": "    return state == DELETED, state != ref, \"ACGT-\".index(state)"
+    }
+   ]
+  },
+  {
+   "id": "K6",
+   "what": "only one other state is kept (three states lose one)",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd_line.py",
+     "old": "other_states=tuple(others))",
+     "new": "other_states=tuple(others[:1]))"
+    }
+   ]
+  },
+  {
+   "id": "K7",
+   "what": "two tokens carry no warning",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd.py",
+     "old": "        profile.input_warnings.append(TWO_BASES)\n",
+     "new": "        pass\n"
+    }
+   ]
+  },
+  {
+   "id": "K8",
+   "what": "two tokens are not named on stderr",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd.py",
+     "old": "        profile.metadata[TWO_TOKENS_KEY] = tuple(tokens_of(variants[p]) for p in twice)",
+     "new": "        pass"
+    }
+   ]
+  },
+  {
+   "id": "K9",
+   "what": "the rCRS base beside a variant is listed as a variant",
+   "edits": [
+    {
+     "file": "evehap/core/profile.py",
+     "old": "        if state != obs.ref_allele\n",
+     "new": "        if True\n"
+    }
+   ]
+  },
+  {
+   "id": "K10",
+   "what": "the other states are not listed (get_variants)",
+   "edits": [
+    {
+     "file": "evehap/core/profile.py",
+     "old": "        return variants + other_variants(self.observations.values())",
+     "new": "        return variants"
+    }
+   ]
+  },
+  {
+   "id": "K11",
+   "what": "the other states are not listed (the short reading's variants)",
+   "edits": [
+    {
+     "file": "evehap/core/profile_facts.py",
+     "old": "        ) + tuple(other_variants(own))",
+     "new": "        )"
+    }
+   ]
+  },
+  {
+   "id": "K12",
+   "what": "a hotspot beside another token removes the whole position",
+   "edits": [
+    {
+     "file": "evehap/core/hotspots.py",
+     "old": "    if found is None or not found.other_states:\n        return None",
+     "new": "    if True:\n        return None"
+    }
+   ]
+  },
+  {
+   "id": "K13",
+   "what": "a hotspot held as another state is not seen",
+   "edits": [
+    {
+     "file": "evehap/core/hotspots.py",
+     "old": "    return found is not None and bases in found.other_states",
+     "new": "    return False"
+    }
+   ]
+  },
+  {
+   "id": "K14",
+   "what": "a deletion run is moved across a contradicted position",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd_line.py",
+     "old": "rcrs, True, outside | contradicted)",
+     "new": "rcrs, True, outside)"
+    }
+   ]
+  },
+  {
+   "id": "K15",
+   "what": "the tree's other spellings are read over a contradicted position",
+   "edits": [
+    {
+     "file": "evehap/core/tree_spellings.py",
+     "old": "(observation.is_heteroplasmic or observation.other_states)",
+     "new": "observation.is_heteroplasmic"
+    }
+   ]
+  },
+  {
+   "id": "K16",
+   "what": "a base beside a deletion: the deletion wins, in silence",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd_line.py",
+     "old": "    for pos in deleted:\n        if pos in variants:\n            twice.setdefault(pos, {variants[pos].major_allele}).add(DELETED)",
+     "new": "    for pos in deleted:\n        pass"
+    }
+   ]
+  },
+  {
+   "id": "K17",
+   "what": "the tokens of every position are named (no limit of five)",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd_notes.py",
+     "old": "SKIPPED_SHOWN = 5",
+     "new": "SKIPPED_SHOWN = 50"
+    }
+   ]
+  },
+  {
+   "id": "K18",
+   "what": "two tokens: both refused",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd_line.py",
+     "old": "    if twice or (deleted and not variants.keys().isdisjoint(deleted)):\n        deleted = _keep_both(variants, deleted, twice)",
+     "new": "    if twice or (deleted and not variants.keys().isdisjoint(deleted)):\n        deleted = _keep_both(variants, deleted, twice)\n        for pos in twice:\n            variants.pop(pos, None)"
+    }
+   ]
+  },
+  {
+   "id": "K19",
+   "what": "two tokens: a mixed site, not both kept",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd.py",
+     "old": "    mixed = {p for p, bases in unclear.items() if bases or p in lower}\n    kept",
+     "new": "    mixed = {p for p, bases in unclear.items() if bases or p in lower} | {p for p, o in variants.items() if o.other_states}\n    unclear = {**unclear, **{p: ''.join(sorted((o.major_allele, *o.other_states))) for p, o in variants.items() if o.other_states and p not in unclear}}\n    kept"
+    }
+   ]
+  },
+  {
+   "id": "C1",
+   "what": "every lower-case base is firm (the old reading), with the warning",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd_notation.py",
+     "old": "        elif lower is not None and _is_transversion(rcrs[lower[0] - 1], lower[1]):",
+     "new": "        elif lower is not None and LOWER_BASE.match(token):"
+    }
+   ]
+  },
+  {
+   "id": "C2",
+   "what": "every lower-case base is unclear, the transversion too",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd_notation.py",
+     "old": "        elif lower is not None and _is_transversion(rcrs[lower[0] - 1], lower[1]):",
+     "new": "        elif False:"
+    }
+   ]
+  },
+  {
+   "id": "C3",
+   "what": "a lower-case base carries no warning",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd_notation.py",
+     "old": "        warnings[LOWER_CASE] = None",
+     "new": "        pass"
+    }
+   ]
+  },
+  {
+   "id": "C4",
+   "what": "a lower-case base that is unclear is a mixed site of the base and a deletion by default",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd_notation.py",
+     "old": "            unclear[lower[0]] = joined(unclear.get(lower[0]), \"\")",
+     "new": "            unclear[lower[0]] = joined(unclear.get(lower[0]), lower[1] + DELETED)"
+    }
+   ]
+  },
+  {
+   "id": "C6",
+   "what": "the rCRS base in lower case before the position is not read (c299 skipped)",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd_notation.py",
+     "old": "    match = LOWER_BASE.match(token) or LOWER_FIRST.match(token)",
+     "new": "    match = LOWER_BASE.match(token)"
+    }
+   ]
+  },
+  {
+   "id": "C7",
+   "what": "a firm token beside an unclear lower-case one stays firm",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd.py",
+     "old": "    mixed = {p for p, bases in unclear.items() if bases or p in lower}",
+     "new": "    mixed = {p for p, bases in unclear.items() if bases}"
+    }
+   ]
+  },
+  {
+   "id": "C8",
+   "what": "of two codes at a position the last wins",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd.py",
+     "old": "            unclear[position] = joined(unclear.get(position), bases)",
+     "new": "            unclear[position] = bases"
+    }
+   ]
+  },
+  {
+   "id": "C9",
+   "what": "a capital D carries no warning",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd_notation.py",
+     "old": "                warnings[CAPITAL_D] = None",
+     "new": "                pass"
+    }
+   ]
+  },
+  {
+   "id": "C10",
+   "what": "d warns as D does",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd_notation.py",
+     "old": "D_DELETION = re.compile(r\"^\\d+(?:-\\d+)?D$\")",
+     "new": "D_DELETION = re.compile(r\"^\\d+(?:-\\d+)?[Dd]$\")"
+    },
+    {
+     "file": "evehap/adapters/hsd_notation.py",
+     "old": "    None: re.compile(_LOWER + r\"|D(?![Ee])\"),",
+     "new": "    None: re.compile(_LOWER + r\"|[Dd](?![Ee])\"),"
+    }
+   ]
+  },
+  {
+   "id": "C11",
+   "what": "the base before the position is not checked for a lower-case token",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd_notation.py",
+     "old": "    if match[1] and match[1].upper() != ref:\n        return None",
+     "new": "    if False:\n        return None"
+    }
+   ]
+  },
+  {
+   "id": "C12",
+   "what": "a lower-case transition at the hint is missed: the token pass never runs",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd_notation.py",
+     "old": "    if HINTS[notation].search(\" \".join(tokens)) is None:",
+     "new": "    if True:"
+    }
+   ]
+  },
+  {
+   "id": "S1",
+   "what": "the lower-case sentence is said once a row",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd_notes.py",
+     "old": "    return tuple(f\"{file_path}: {said(code)}\" for code in ONCE_A_FILE if code in warnings)",
+     "new": "    import random\n    return tuple(f\"{file_path}: {said(code)} ({random.random()})\" for code in ONCE_A_FILE if code in warnings)"
+    }
+   ]
+  },
+  {
+   "id": "S2",
+   "what": "no sentence of a code is said",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd_notes.py",
+     "old": "    return tuple(f\"{file_path}: {said(code)}\" for code in ONCE_A_FILE if code in warnings)",
+     "new": "    return ()"
+    }
+   ]
+  },
+  {
+   "id": "S3",
+   "what": "the link is to main, not to the version's tag",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd_guidance.py",
+     "old": "blob/v{version}/docs/notation.md",
+     "new": "blob/main/docs/notation.md"
+    }
+   ]
+  },
+  {
+   "id": "S4",
+   "what": "an anchor is renamed (lower-case to lowercase)",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd_guidance.py",
+     "old": "        \"lower-case\",\n",
+     "new": "        \"lowercase\",\n"
+    }
+   ]
+  },
+  {
+   "id": "S5",
+   "what": "a sentence says something else (unclear and not scored -> read as firm)",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd_guidance.py",
+     "old": "it in lower case is unclear and not scored",
+     "new": "it in lower case is read as firm"
+    }
+   ]
+  },
+  {
+   "id": "S6",
+   "what": "the two-tokens sentence says the other is dropped",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd_guidance.py",
+     "old": "any other is \"\n        \"listed as private",
+     "new": "any other is \"\n        \"dropped"
+    }
+   ]
+  },
+  {
+   "id": "S7",
+   "what": "the sentences do not name the option",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd_guidance.py",
+     "old": " --notation phylotree or --notation \"\n        \"empop reads the whole file one way.",
+     "new": ".\"\n        \""
+    },
+    {
+     "file": "evehap/adapters/hsd_guidance.py",
+     "old": " --notation phylotree or --notation empop reads \"\n        \"the whole file one way.",
+     "new": ".\"\n        \""
+    }
+   ]
+  },
+  {
+   "id": "S8",
+   "what": "the link is left off a sentence",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd_guidance.py",
+     "old": "    return f\"{guidance.text.format(**values)} {guidance.lead} {page_link(guidance.anchor)}\"",
+     "new": "    return guidance.text.format(**values)"
+    }
+   ]
+  },
+  {
+   "id": "S9",
+   "what": "the empop sentence is not said",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd.py",
+     "old": "        return [f\"{file_path}: {said(EMPOP)}\"] if self.notation == EMPOP else []",
+     "new": "        return []"
+    }
+   ]
+  },
+  {
+   "id": "S10",
+   "what": "the empop sentence is said under any notation",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd.py",
+     "old": "        return [f\"{file_path}: {said(EMPOP)}\"] if self.notation == EMPOP else []",
+     "new": "        return [f\"{file_path}: {said(EMPOP)}\"] if self.notation else []"
+    }
+   ]
+  },
+  {
+   "id": "S11",
+   "what": "the empop sentence is said without the option",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd.py",
+     "old": "        return [f\"{file_path}: {said(EMPOP)}\"] if self.notation == EMPOP else []",
+     "new": "        return [f\"{file_path}: {said(EMPOP)}\"]"
+    }
+   ]
+  },
+  {
+   "id": "S12",
+   "what": "the two-tokens sentence names the tokens as written (no fixed order)",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd_line.py",
+     "old": "        first, *others = sorted(states, key=lambda state: _rank(state, was.ref_allele))",
+     "new": "        first, *others = sorted(states, key=lambda state: _rank(state, was.ref_allele))\n        if was.major_allele != first:\n            first, others = was.major_allele, [s for s in (first, *others) if s != was.major_allele]"
+    }
+   ]
+  },
+  {
+   "id": "O1",
+   "what": "the option is taken and ignored by the reader",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd.py",
+     "old": "        self.notation = checked(notation)",
+     "new": "        self.notation = checked(notation) and None"
+    }
+   ]
+  },
+  {
+   "id": "O2",
+   "what": "the two notations are swapped in the reader",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd_notation.py",
+     "old": "    if notation == EMPOP:\n        return _as_empop(tokens)\n    return _as_phylotree(tokens) if notation == PHYLOTREE else _by_default(tokens)",
+     "new": "    if notation == PHYLOTREE:\n        return _as_empop(tokens)\n    return _as_phylotree(tokens) if notation == EMPOP else _by_default(tokens)"
+    }
+   ]
+  },
+  {
+   "id": "O3",
+   "what": "empop keeps a lower-case transversion firm",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd_notation.py",
+     "old": "    if lower is not None:\n        return lower[0], lower[1] + DELETED",
+     "new": "    if lower is not None and not _is_transversion(rcrs[lower[0] - 1], lower[1]):\n        return lower[0], lower[1] + DELETED"
+    }
+   ]
+  },
+  {
+   "id": "O4",
+   "what": "empop reads D as a deletion",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd_notation.py",
+     "old": "        if d[2] == \"D\":\n            return position, D_BASES",
+     "new": "        if d[2] == \"D\":\n            return 0, \"\""
+    }
+   ]
+  },
+  {
+   "id": "O5",
+   "what": "empop reads d as a deletion",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd_notation.py",
+     "old": "        return position, DELETED if position in bases_at else D_BASES + DELETED",
+     "new": "        return 0, \"\""
+    }
+   ]
+  },
+  {
+   "id": "O6",
+   "what": "phylotree leaves a lower-case transition unclear (the default's rule)",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd_notation.py",
+     "old": "    return _as_phylotree(tokens) if notation == PHYLOTREE else _by_default(tokens)",
+     "new": "    return _by_default(tokens)._replace(warnings=()) if notation == PHYLOTREE else _by_default(tokens)"
+    }
+   ]
+  },
+  {
+   "id": "O8",
+   "what": "the options column does not carry the notation",
+   "edits": [
+    {
+     "file": "evehap/run.py",
+     "old": "        *(((\"notation\", options.notation),) if options.notation else ()),",
+     "new": ""
+    }
+   ]
+  },
+  {
+   "id": "O8b",
+   "what": "the options column carries the notation when none is given",
+   "edits": [
+    {
+     "file": "evehap/run.py",
+     "old": "        *(((\"notation\", options.notation),) if options.notation else ()),",
+     "new": "        (\"notation\", options.notation),"
+    }
+   ]
+  },
+  {
+   "id": "O9",
+   "what": "the option is accepted for any input",
+   "edits": [
+    {
+     "file": "evehap/inputs.py",
+     "old": "    for input_file in input_files if notation is not None else ():",
+     "new": "    for input_file in ():"
+    }
+   ]
+  },
+  {
+   "id": "O9b",
+   "what": "the option is refused with a message that does not say what the file is",
+   "edits": [
+    {
+     "file": "evehap/inputs.py",
+     "old": "                f\"{as_typed_line(input_file)} is {fmt}, which is not written in either \"",
+     "new": "                f\"the input is not written in either \""
+    }
+   ]
+  },
+  {
+   "id": "O10",
+   "what": "empop keeps a base beside a deletion (both kept)",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd_notation.py",
+     "old": "        return position, DELETED if position in bases_at else D_BASES + DELETED",
+     "new": "        return (0, \"\") if position in bases_at else (position, D_BASES + DELETED)"
+    }
+   ]
+  },
+  {
+   "id": "O10b",
+   "what": "empop reads d beside a base as A, G, T and a deletion (the base's states not joined alone)",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd_notation.py",
+     "old": "        return position, DELETED if position in bases_at else D_BASES + DELETED",
+     "new": "        return position, D_BASES + DELETED"
+    }
+   ]
+  },
+  {
+   "id": "O10c",
+   "what": "empop does not join a firm base beside a mixture's token",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd_notation.py",
+     "old": "            unclear[int(firm[1])] = joined(unclear[int(firm[1])], firm[2])",
+     "new": "            pass"
+    }
+   ]
+  },
+  {
+   "id": "O13",
+   "what": "empop reports D as A, G, T and a deletion",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd_notation.py",
+     "old": "        if d[2] == \"D\":\n            return position, D_BASES",
+     "new": "        if d[2] == \"D\":\n            return position, D_BASES + DELETED"
+    }
+   ]
+  },
+  {
+   "id": "O14",
+   "what": "phylotree does not warn of two tokens at one position",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd.py",
+     "old": "        profile.input_warnings.append(TWO_BASES)\n",
+     "new": "        if not any('notation=phylotree' in w for w in ()) and __import__('os').environ.get('X') is None and len(profile.input_warnings) >= 0 and not getattr(profile, '_phylo', False):\n            pass\n        profile.input_warnings.append(TWO_BASES) if not PHYLO_ON else None\n"
+    },
+    {
+     "file": "evehap/adapters/hsd.py",
+     "old": "def _record_two_tokens(",
+     "new": "PHYLO_ON = False\n\n\ndef _record_two_tokens("
+    },
+    {
+     "file": "evehap/adapters/hsd.py",
+     "old": "        self.notation = checked(notation)",
+     "new": "        self.notation = checked(notation)\n        globals()['PHYLO_ON'] = notation == 'phylotree'"
+    }
+   ]
+  },
+  {
+   "id": "O15",
+   "what": "empop: a lower-case code is the code, without the deletion",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd_notation.py",
+     "old": "        return int(code[2]), bases + DELETED if bases else \"\"",
+     "new": "        return 0, \"\""
+    }
+   ]
+  },
+  {
+   "id": "O16",
+   "what": "empop: a range with d is read as the deletion",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd_notation.py",
+     "old": "            refused[token] = NOT_EMPOP_RANGE",
+     "new": "            pass"
+    }
+   ]
+  },
+  {
+   "id": "O17",
+   "what": "empop: a refused range leaves its positions read as the reference",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd_line.py",
+     "old": "        if state is None or token in already:\n            positions.update(_named_positions(token))",
+     "new": "        if state is None:\n            positions.update(_named_positions(token))"
+    }
+   ]
+  },
+  {
+   "id": "O19",
+   "what": "empop: the mixtures are unclear without alleles (no mixed site reported)",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd_notation.py",
+     "old": "        if position:\n            unclear[position] = joined(unclear.get(position), states)\n            continue",
+     "new": "        if position:\n            unclear[position] = \"\"\n            continue"
+    }
+   ]
+  },
+  {
+   "id": "O20",
+   "what": "empop: del is read as d is (a mixture)",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd_notation.py",
+     "old": "D_AT = re.compile(r\"^(\\d+)([Dd])$\")",
+     "new": "D_AT = re.compile(r\"^(\\d+)([Dd])(?:el|EL)?$\")"
+    },
+    {
+     "file": "evehap/adapters/hsd_notation.py",
+     "old": "    EMPOP: re.compile(_LOWER + r\"|[Dd](?![Ee])\"),",
+     "new": "    EMPOP: re.compile(_LOWER + r\"|[Dd]\"),"
+    }
+   ]
+  },
+  {
+   "id": "O21",
+   "what": "the API does not pass the notation on",
+   "edits": [
+    {
+     "file": "evehap/run.py",
+     "old": "        checked.callable_positions,\n        options.notation,\n    )",
+     "new": "        checked.callable_positions,\n        None,\n    )"
+    }
+   ]
+  },
+  {
+   "id": "O22",
+   "what": "the adapter takes any notation",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd_notation.py",
+     "old": "    if notation is not None and notation not in NOTATIONS:",
+     "new": "    if False:"
+    }
+   ]
+  },
+  {
+   "id": "Q1",
+   "what": "two insertion tokens at one place: the last wins",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd_line.py",
+     "old": "            return TWO_INSERTIONS",
+     "new": "            return None"
+    }
+   ]
+  },
+  {
+   "id": "Q2",
+   "what": "an insertion not numbered from 1 is read",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd_line.py",
+     "old": "            return NOT_NUMBERED",
+     "new": "            return None"
+    }
+   ]
+  },
+  {
+   "id": "Q3",
+   "what": "the note does not say why a token is refused",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd_notes.py",
+     "old": "f\"{poly!r} ({reasons[poly]})\" if poly in reasons else repr(poly)",
+     "new": "repr(poly)"
+    }
+   ]
+  },
+  {
+   "id": "Q4",
+   "what": "an insertion is moved past a listed position",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd_line.py",
+     "old": "            stop = next((p for p in range(anchor + 1, moved + 1) if is_listed(p)), None)",
+     "new": "            stop = None"
+    }
+   ]
+  },
+  {
+   "id": "Q5",
+   "what": "an insertion stops at a listed rCRS base too",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd.py",
+     "old": "            return found.major_allele != found.ref_allele or bool(found.other_states)",
+     "new": "            return True"
+    }
+   ]
+  },
+  {
+   "id": "B1",
+   "what": "249- is not read",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd.py",
+     "old": "DASH_PATTERN = re.compile(r\"^([ACGT])?(\\d+)-$\", re.IGNORECASE)",
+     "new": "DASH_PATTERN = re.compile(r\"^([ACGT])(\\d+)-$\", re.IGNORECASE)"
+    }
+   ]
+  },
+  {
+   "id": "B2",
+   "what": "A249- is not read",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd.py",
+     "old": "DASH_PATTERN = re.compile(r\"^([ACGT])?(\\d+)-$\", re.IGNORECASE)",
+     "new": "DASH_PATTERN = re.compile(r\"^(X)?(\\d+)-$\", re.IGNORECASE)"
+    }
+   ]
+  },
+  {
+   "id": "B3",
+   "what": "249delA is not read",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd.py",
+     "old": "r\"^(?:([ACGT])(\\d+)del|(\\d+)del([ACGT]))$\"",
+     "new": "r\"^(?:([ACGT])(\\d+)del|(\\d+)delX([ACGT]))$\""
+    }
+   ]
+  },
+  {
+   "id": "B4",
+   "what": "A249del is not read",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd.py",
+     "old": "r\"^(?:([ACGT])(\\d+)del|(\\d+)del([ACGT]))$\"",
+     "new": "r\"^(?:X([ACGT])(\\d+)del|(\\d+)del([ACGT]))$\""
+    }
+   ]
+  },
+  {
+   "id": "B5",
+   "what": "-315.1C is not read",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd.py",
+     "old": "DASH_INSERT_PATTERN = re.compile(r\"^-(\\d+)",
+     "new": "DASH_INSERT_PATTERN = re.compile(r\"^X-(\\d+)"
+    }
+   ]
+  },
+  {
+   "id": "B6",
+   "what": "315+C is not read",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd.py",
+     "old": "r\"^(\\d+)(?:\\+|ins)([ACGTRYSWKMBDHVN]+)$\"",
+     "new": "r\"^(\\d+)(?:ins)([ACGTRYSWKMBDHVN]+)$\""
+    }
+   ]
+  },
+  {
+   "id": "B7",
+   "what": "490insT is not read",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd.py",
+     "old": "r\"^(\\d+)(?:\\+|ins)([ACGTRYSWKMBDHVN]+)$\"",
+     "new": "r\"^(\\d+)(?:\\+)([ACGTRYSWKMBDHVN]+)$\""
+    }
+   ]
+  },
+  {
+   "id": "B8",
+   "what": "309+CC keeps its first base only",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd.py",
+     "old": "        return None, Insertion(int(match.group(1)), 1, match.group(2).upper())",
+     "new": "        return None, Insertion(int(match.group(1)), 1, match.group(2).upper()[:1])"
+    }
+   ]
+  },
+  {
+   "id": "B9",
+   "what": "T152 is not read",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd.py",
+     "old": "REFERENCE_PATTERN = re.compile(r\"^([ACGT])(\\d+)$\", re.IGNORECASE)",
+     "new": "REFERENCE_PATTERN = re.compile(r\"^X([ACGT])(\\d+)$\", re.IGNORECASE)"
+    }
+   ]
+  },
+  {
+   "id": "B10",
+   "what": "C152 is read as the rCRS base (the base is not checked)",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd.py",
+     "old": "        return match.group(1).upper(), Substitution(int(match.group(2)), match.group(1).upper())",
+     "new": "        return None, Substitution(int(match.group(2)), rcrs_sequence()[int(match.group(2)) - 1]) if 1 <= int(match.group(2)) <= MTDNA_LENGTH else Substitution(int(match.group(2)), 'A')"
+    }
+   ]
+  },
+  {
+   "id": "B11",
+   "what": "C249- is read as a deletion (the base is not checked)",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd.py",
+     "old": "        ref = match.group(1).upper() if match.group(1) else None\n        return ref, Deletion(int(match.group(2)), int(match.group(2)))",
+     "new": "        return None, Deletion(int(match.group(2)), int(match.group(2)))"
+    }
+   ]
+  },
+  {
+   "id": "B12",
+   "what": "249delC is read as a deletion (the base is not checked)",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd.py",
+     "old": "        return (match.group(1) or match.group(4)).upper(), Deletion(position, position)",
+     "new": "        return None, Deletion(position, position)"
+    }
+   ]
+  },
+  {
+   "id": "B14",
+   "what": "the index of -315.1C is ignored (.2 is .1)",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd.py",
+     "old": "        return None, Insertion(int(match.group(1)), int(match.group(2)), match.group(3).upper())",
+     "new": "        return None, Insertion(int(match.group(1)), 1, match.group(3).upper())"
+    }
+   ]
+  },
+  {
+   "id": "K20",
+   "what": "a hotspot beside another token stays held at its position",
+   "edits": [
+    {
+     "file": "evehap/core/hotspots.py",
+     "old": "    left = [held for held in (found.major_allele, *found.other_states) if held != state]",
+     "new": "    left = [found.major_allele, *found.other_states]"
+    }
+   ]
+  },
+  {
+   "id": "K21",
+   "what": "a deleted run beside two tokens at a position stops the line",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd_line.py",
+     "old": "    if not deleted:\n        return dict(variants)\n    rcrs = rcrs_sequence()",
+     "new": "    if not deleted:\n        return dict(variants)\n    if contradicted:\n        raise ValueError('a deletion beside two tokens at one position')\n    rcrs = rcrs_sequence()"
+    }
+   ]
+  },
+  {
+   "id": "K22",
+   "what": "a base and a deletion at one position: the last written wins",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd_line.py",
+     "old": "            variants[pos] = AlleleObservation(\n                position=pos, ref_allele=rcrs[pos - 1], alleles={state.base: 1.0}, source=source\n            )",
+     "new": "            deleted[:] = [p for p in deleted if p != pos]\n            variants[pos] = AlleleObservation(\n                position=pos, ref_allele=rcrs[pos - 1], alleles={state.base: 1.0}, source=source\n            )"
+    },
+    {
+     "file": "evehap/adapters/hsd_line.py",
+     "old": "            deleted.extend(range(pos, last + 1))",
+     "new": "            deleted.extend(range(pos, last + 1))\n            for gone in range(pos, last + 1):\n                variants.pop(gone, None)"
+    }
+   ]
+  },
+  {
+   "id": "H30b",
+   "what": "a deletion or base at a hotspot is treated like any other",
+   "edits": [
+    {
+     "file": "evehap/core/hotspots.py",
+     "old": "    if profile.get_allele(position) == bases:\n        return True",
+     "new": "    if False:\n        return True"
+    },
+    {
+     "file": "evehap/core/hotspots.py",
+     "old": "    return found is not None and bases in found.other_states",
+     "new": "    return False"
+    }
+   ]
+  },
+  {
+   "id": "R36b",
+   "what": "the base written before the position is taken as the reference base (A3010G lists G)",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd_line.py",
+     "old": "            reasons[token] = NOT_RCRS_BASE\n            positions.add(state.position)",
+     "new": "            pass"
+    },
+    {
+     "file": "evehap/adapters/hsd_line.py",
+     "old": "    for token, _, state in parsed:",
+     "new": "    for token, ref, state in parsed:"
+    },
+    {
+     "file": "evehap/adapters/hsd_line.py",
+     "old": "position=pos, ref_allele=rcrs[pos - 1], alleles={state.base: 1.0}, source=source",
+     "new": "position=pos, ref_allele=ref or rcrs[pos - 1], alleles={state.base: 1.0}, source=source"
+    }
+   ]
+  },
+  {
+   "id": "O23",
+   "what": "no layer refuses a notation that is neither",
+   "edits": [
+    {
+     "file": "evehap/cli.py",
+     "old": "    type=click.Choice(NOTATIONS),\n",
+     "new": "    type=str,\n"
+    },
+    {
+     "file": "evehap/run.py",
+     "old": "    \"notation\": NOTATIONS,\n",
+     "new": ""
+    },
+    {
+     "file": "evehap/adapters/hsd_notation.py",
+     "old": "    if notation is not None and notation not in NOTATIONS:",
+     "new": "    if False:"
+    }
+   ]
+  },
+  {
+   "id": "O24",
+   "what": "the HSD adapter takes a reference path again",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd.py",
+     "old": "    def __init__(self, sample_id: str | None = None, notation: str | None = None) -> None:",
+     "new": "    def __init__(self, sample_id: str | None = None, notation: str | None = None, reference_path: str | None = None) -> None:"
+    }
+   ]
+  },
+  {
+   "id": "B15",
+   "what": "the dash of a deletion is read loosely (249--, -249-, T152-d)",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd.py",
+     "old": "DASH_PATTERN = re.compile(r\"^([ACGT])?(\\d+)-$\", re.IGNORECASE)",
+     "new": "DASH_PATTERN = re.compile(r\"^-?([ACGT])?(\\d+)-+d?$\", re.IGNORECASE)"
+    }
+   ]
+  },
+  {
+   "id": "B16",
+   "what": "+ and ins are read loosely (315+, 315++C, -315+C, 490ins)",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd.py",
+     "old": "PLUS_INSERT_PATTERN = re.compile(r\"^(\\d+)(?:\\+|ins)([ACGTRYSWKMBDHVN]+)$\", re.IGNORECASE)",
+     "new": "PLUS_INSERT_PATTERN = re.compile(r\"^-?(\\d+)(?:\\++|ins)([ACGTRYSWKMBDHVN]*)$\", re.IGNORECASE)"
+    }
+   ]
+  },
+  {
+   "id": "E1",
+   "what": "a row with a notation code gains a key that holds the sentence",
+   "edits": [
+    {
+     "file": "evehap/output/result.py",
+     "old": "            \"warnings\": self.warnings,\n            \"backed_off_from\"",
+     "new": "            \"warnings\": self.warnings,\n            **({\"notes\": \"eveHap's default\"} if any(w in (\"HSD_TWO_BASES\", \"HSD_LOWER_CASE\", \"HSD_CAPITAL_D\") for w in self.warnings) else {}),\n            \"backed_off_from\""
+    }
+   ]
+  },
+  {
+   "id": "S13",
+   "what": "a sentence is printed that the design does not give",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd_guidance.py",
+     "old": "def page_link(anchor: str) -> str:",
+     "new": "GUIDANCE[\"HSD_OTHER\"] = Guidance(\"lower-case\", \"another sentence\")\n\n\ndef page_link(anchor: str) -> str:"
+    }
+   ]
+  },
+  {
+   "id": "S14",
+   "what": "the empop sentence says something else",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd_guidance.py",
+     "old": "An \"\n        \"inserted base in lower case is not scored.",
+     "new": "An \"\n        \"inserted base in lower case is scored."
+    }
+   ]
+  },
+  {
+   "id": "S15",
+   "what": "the D sentence says something else",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd_guidance.py",
+     "old": "is read as a deletion, as Haplogrep reads it",
+     "new": "is read as A, G or T"
+    }
+   ]
+  },
+  {
+   "id": "S16",
+   "what": "an anchor is renamed (d-and-d)",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd_guidance.py",
+     "old": "        \"d-and-d\",\n",
+     "new": "        \"d-or-d\",\n"
+    }
+   ]
+  },
+  {
+   "id": "S17",
+   "what": "an anchor is renamed (two-tokens)",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd_guidance.py",
+     "old": "        \"two-tokens\",\n",
+     "new": "        \"two-states\",\n"
+    }
+   ]
+  },
+  {
+   "id": "S18",
+   "what": "an anchor is renamed (empop)",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd_guidance.py",
+     "old": "        \"empop\",\n        \"read as ISFG",
+     "new": "        \"empop-option\",\n        \"read as ISFG"
+    }
+   ]
+  },
+  {
+   "id": "T10b",
+   "what": "TABLE fault: the claims table is empty",
+   "edits": [
+    {
+     "file": "tests/notation_claims.py",
+     "old": "CLAIMS = [",
+     "new": "CLAIMS: list = []\n_UNUSED = ["
+    }
+   ]
+  },
+  {
+   "id": "T11",
+   "what": "TABLE fault: a claim is of a sentence that is not printed",
+   "edits": [
+    {
+     "file": "tests/notation_claims.py",
+     "old": "CLAIMS = [",
+     "new": "CLAIMS = [\n    Claim(\"HSD_OTHER\", \"a clause of no sentence\", \"H\", \"152C\", \"H+152\"),"
+    }
+   ]
+  },
+  {
+   "id": "T12",
+   "what": "TABLE fault: the stored insertion is mistyped (5749.1A as 5750.1A)",
+   "edits": [
+    {
+     "file": "tests/test_adapters/test_hsd_insertion_beside.py",
+     "old": "(\"5748.1A 5750G\", \"5749.1A 5750G\"),",
+     "new": "(\"5748.1A 5750G\", \"5750.1A 5750G\"),"
+    }
+   ]
+  },
+  {
+   "id": "T13",
+   "what": "TABLE fault: a heading's id keeps its case",
+   "edits": [
+    {
+     "file": "tests/test_notation_page.py",
+     "old": "kept = re.sub(r\"[^\\w\\- ]\", \"\", heading.lower())",
+     "new": "kept = re.sub(r\"[^\\w\\- ]\", \"\", heading)"
+    }
+   ]
+  },
+  {
+   "id": "D4b",
+   "what": "DOC fault: the page rewords the lower-case sentence",
+   "edits": [
+    {
+     "file": "docs/notation.md",
+     "old": "> is an inserted base (with and without the insertion); a lower-case transversion is read",
+     "new": "> is an inserted base (with or without the insertion); a lower-case transversion is read"
+    }
+   ]
+  },
+  {
+   "id": "D5",
+   "what": "DOC fault: the page rewords the D sentence",
+   "edits": [
+    {
+     "file": "docs/notation.md",
+     "old": "> a capital D after a position is read as a deletion, as Haplogrep reads it; in ISFG and",
+     "new": "> a capital D after a position is read as a deletion, like Haplogrep reads it; in ISFG and"
+    }
+   ]
+  },
+  {
+   "id": "D6",
+   "what": "DOC fault: the page rewords the two-tokens sentence",
+   "edits": [
+    {
+     "file": "docs/notation.md",
+     "old": "> two different tokens at one position (152C 152T): both are kept, as Haplogrep 3 keeps",
+     "new": "> two different tokens at one position (152C 152T): both are kept, like Haplogrep 3 keeps"
+    }
+   ]
+  },
+  {
+   "id": "D7",
+   "what": "DOC fault: the page rewords the empop sentence",
+   "edits": [
+    {
+     "file": "docs/notation.md",
+     "old": "> in lower case is not scored. The output is written as Haplogrep writes it and is not an",
+     "new": "> in lower case is not scored. The output is written like Haplogrep writes it and is not an"
+    }
+   ]
+  },
+  {
+   "id": "D8",
+   "what": "DOC fault: the page's headings are renamed",
+   "edits": [
+    {
+     "file": "docs/notation.md",
+     "old": "\n### Lower case\n",
+     "new": "\n### Lowercase\n"
+    },
+    {
+     "file": "docs/notation.md",
+     "old": "\n### d and D\n",
+     "new": "\n### d or D\n"
+    },
+    {
+     "file": "docs/notation.md",
+     "old": "\n### Two tokens\n",
+     "new": "\n### Two states\n"
+    },
+    {
+     "file": "docs/notation.md",
+     "old": "\n### EMPOP\n",
+     "new": "\n### The EMPOP option\n"
+    }
+   ]
+  },
+  {
+   "id": "D9",
+   "what": "DOC fault: the page links another page by a relative path",
+   "edits": [
+    {
+     "file": "docs/notation.md",
+     "old": "\n### Lower case\n",
+     "new": "\n### Lower case\n\nSee [the inputs](inputs.md).\n"
+    }
+   ]
+  },
+  {
+   "id": "P1",
+   "what": "the page script's check never fails",
+   "edits": [
+    {
+     "file": "scripts/notation_page.py",
+     "old": "            return 1\n        return 0",
+     "new": "            return 0\n        return 0"
+    }
+   ]
+  },
+  {
+   "id": "C5r",
+   "what": "a lower-case inserted base is firm",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd_notation.py",
+     "old": "            kept.append(_as_given(written, token, inserted))",
+     "new": "            kept.append(token.upper())"
+    }
+   ]
+  },
+  {
+   "id": "O7r",
+   "what": "phylotree warns as the default does",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd_notation.py",
+     "old": "    return Conventional(kept, {}, (), {}, written)",
+     "new": "    return Conventional(kept, {}, _by_default(tokens).warnings, {}, written)"
+    },
+    {
+     "file": "evehap/adapters/hsd_notation.py",
+     "old": "    PHYLOTREE: re.compile(_LOWER),",
+     "new": "    PHYLOTREE: re.compile(_LOWER + r\"|D(?![Ee])\"),"
+    }
+   ]
+  },
+  {
+   "id": "O12r",
+   "what": "phylotree leaves a lower-case insertion unknown",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd_notation.py",
+     "old": "        kept.append(_as_given(written, token, token.upper() if is_lower else token))",
+     "new": "        kept.append(token.upper() if lower is not None else (_unknown_inserted(token) or token))"
+    }
+   ]
+  },
+  {
+   "id": "O18r",
+   "what": "empop: an inserted lower-case base is firm",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd_notation.py",
+     "old": "        kept.append(_as_given(written, token, _unknown_inserted(token) or token))",
+     "new": "        kept.append(token.upper() if _unknown_inserted(token) else token)"
+    }
+   ]
+  },
+  {
+   "id": "B13r",
+   "what": "a lower-case base inserted with + or ins or after - is firm",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd_notation.py",
+     "old": "LOWER_INSERTED = re.compile(r\"^(-?\\d+\\.\\d+|\\d+(?:\\+|(?i:ins)))([ACGTacgt]+)$\")",
+     "new": "LOWER_INSERTED = re.compile(r\"^(\\d+\\.\\d+)([ACGTacgt]+)$\")"
+    }
+   ]
+  },
+  {
+   "id": "O25r",
+   "what": "a lower-case inserted base is a mixed site at its anchor",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd_notation.py",
+     "old": "            kept.append(_as_given(written, token, inserted))",
+     "new": "            kept.append(_as_given(written, token, inserted))\n            unclear[int(re.search(r'\\d+', token)[0])] = 'A-'"
+    },
+    {
+     "file": "evehap/adapters/hsd_notation.py",
+     "old": "        kept.append(_as_given(written, token, _unknown_inserted(token) or token))",
+     "new": "        kept.append(_as_given(written, token, _unknown_inserted(token) or token))\n        if _unknown_inserted(token):\n            unclear[int(re.search(r'\\d+', token)[0])] = 'A-'"
+    }
+   ]
+  },
+  {
+   "id": "W1r",
+   "what": "the two-tokens sentence is also printed by the worker that read the line",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd_notes.py",
+     "old": "    sentences += [said(TWO_AT_PLACEHOLDER, tokens=unread[0])] if unread else []\n",
+     "new": "    sentences += [said(TWO_AT_PLACEHOLDER, tokens=unread[0])] if unread else []\n    import multiprocessing, sys\n    if multiprocessing.parent_process() is not None:\n        print(sentences, file=sys.stderr, flush=True)\n"
+    }
+   ]
+  },
+  {
+   "id": "N1a",
+   "what": "the rule takes ins and INS only (5752Insa firm and silent)",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd_notation.py",
+     "old": "LOWER_INSERTED = re.compile(r\"^(-?\\d+\\.\\d+|\\d+(?:\\+|(?i:ins)))([ACGTacgt]+)$\")",
+     "new": "LOWER_INSERTED = re.compile(r\"^(-?\\d+\\.\\d+|\\d+(?:\\+|ins|INS))([ACGTacgt]+)$\")"
+    }
+   ]
+  },
+  {
+   "id": "N1b",
+   "what": "an upper-case insertion on a line with a lower-case letter is taken for a lower-case one",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd_notation.py",
+     "old": "    if inserted is None or inserted[2].isupper():",
+     "new": "    if inserted is None:"
+    }
+   ]
+  },
+  {
+   "id": "N1c",
+   "what": "the pattern looks for a lower-case base between two runs (quadratic)",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd_notation.py",
+     "old": "LOWER_INSERTED = re.compile(r\"^(-?\\d+\\.\\d+|\\d+(?:\\+|(?i:ins)))([ACGTacgt]+)$\")",
+     "new": "LOWER_INSERTED = re.compile(r\"^(-?\\d+\\.\\d+|\\d+(?:\\+|(?i:ins)))([ACGTacgt]*[acgt][ACGTacgt]*)$\")"
+    }
+   ]
+  },
+  {
+   "id": "N2a",
+   "what": "a split range is read as two deletions, in silence",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd_line.py",
+     "old": "        if 1 < end.position - state.position < LONGEST_RUN:",
+     "new": "        if False:"
+    }
+   ]
+  },
+  {
+   "id": "N2b",
+   "what": "the wide rule: a dash before any later deletion is refused",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd_line.py",
+     "old": "        if 1 < end.position - state.position < LONGEST_RUN:",
+     "new": "        if 1 < end.position - state.position:"
+    }
+   ]
+  },
+  {
+   "id": "N2c",
+   "what": "a dash and its neighbour are refused too",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd_line.py",
+     "old": "        if 1 < end.position - state.position < LONGEST_RUN:",
+     "new": "        if 0 < end.position - state.position < LONGEST_RUN:"
+    }
+   ]
+  },
+  {
+   "id": "N2d",
+   "what": "the longest run is taken as 10",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd_line.py",
+     "old": "LONGEST_RUN = 9",
+     "new": "LONGEST_RUN = 10"
+    }
+   ]
+  },
+  {
+   "id": "N2e",
+   "what": "the longest run is taken as 8",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd_line.py",
+     "old": "LONGEST_RUN = 9",
+     "new": "LONGEST_RUN = 8"
+    }
+   ]
+  },
+  {
+   "id": "N2f",
+   "what": "a dash with the deleted base before it is refused too",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd_line.py",
+     "old": "_BARE_DASH = re.compile(r\"^\\d+-$\")",
+     "new": "_BARE_DASH = re.compile(r\"^[ACGT]?\\d+-$\")"
+    }
+   ]
+  },
+  {
+   "id": "N2g",
+   "what": "a dash before any later token of the line, not the next",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd_line.py",
+     "old": "    for (token, _, state), (after, _, end) in itertools.pairwise(parsed):",
+     "new": "    for (token, _, state), (after, _, end) in itertools.combinations(parsed, 2):"
+    }
+   ]
+  },
+  {
+   "id": "N2h",
+   "what": "the span of a split range is read as the reference",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd_line.py",
+     "old": "            positions.update(range(max(state.position, 1), last + 1))",
+     "new": "            pass"
+    }
+   ]
+  },
+  {
+   "id": "N2i",
+   "what": "only the two ends of a split range are unobserved",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd_line.py",
+     "old": "            positions.update(range(max(state.position, 1), last + 1))",
+     "new": "            positions.update({state.position, last})"
+    }
+   ]
+  },
+  {
+   "id": "N2j",
+   "what": "del after the dash is not taken (d only)",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd_line.py",
+     "old": "_D_DELETION = re.compile(r\"^\\d+d(?:el)?$\", re.IGNORECASE)",
+     "new": "_D_DELETION = re.compile(r\"^\\d+d$\", re.IGNORECASE)"
+    }
+   ]
+  },
+  {
+   "id": "N2k",
+   "what": "a dash before a later dash is refused too",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd_line.py",
+     "old": "_D_DELETION = re.compile(r\"^\\d+d(?:el)?$\", re.IGNORECASE)",
+     "new": "_D_DELETION = re.compile(r\"^\\d+(?:d(?:el)?|-)$\", re.IGNORECASE)"
+    }
+   ]
+  },
+  {
+   "id": "N2l",
+   "what": "a span past the genome is not cut at 16569",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd_line.py",
+     "old": "            last = min(end.position, MTDNA_LENGTH)",
+     "new": "            last = end.position"
+    }
+   ]
+  },
+  {
+   "id": "N2m",
+   "what": "a capital D after the dash is not taken",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd_line.py",
+     "old": "_D_DELETION = re.compile(r\"^\\d+d(?:el)?$\", re.IGNORECASE)",
+     "new": "_D_DELETION = re.compile(r\"^\\d+d(?:el|EL)?$\")"
+    }
+   ]
+  },
+  {
+   "id": "N2n",
+   "what": "the halves are refused with no reason in the note",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd_line.py",
+     "old": "    reasons: dict[str, str] = {**already, **split}",
+     "new": "    reasons: dict[str, str] = {**already, **dict.fromkeys(split, 'cannot be read')}"
+    }
+   ]
+  },
+  {
+   "id": "N4a",
+   "what": "two tokens at 3107 get the sentence of the code",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd_notes.py",
+     "old": "    unread = tuple(tokens for tokens in written if tokens.startswith(f\"{PLACEHOLDER}\"))",
+     "new": "    unread: tuple[str, ...] = ()"
+    }
+   ]
+  },
+  {
+   "id": "N4b",
+   "what": "the 3107 sentence is said for any position",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd_notes.py",
+     "old": "    unread = tuple(tokens for tokens in written if tokens.startswith(f\"{PLACEHOLDER}\"))",
+     "new": "    unread = tuple(written)"
+    }
+   ]
+  },
+  {
+   "id": "N4c",
+   "what": "the sentence of the code names the tokens at 3107 too",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd_notes.py",
+     "old": "    kept = tuple(tokens for tokens in written if tokens not in unread)",
+     "new": "    kept = tuple(written)"
+    }
+   ]
+  },
+  {
+   "id": "N4d",
+   "what": "the 3107 sentence says both are kept",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd_guidance.py",
+     "old": "\"two different tokens at 3107 ({tokens}): neither is read.",
+     "new": "\"two different tokens at 3107 ({tokens}): both are kept."
+    }
+   ]
+  },
+  {
+   "id": "N4e",
+   "what": "the placeholder is taken as 3106",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd_notes.py",
+     "old": "PLACEHOLDER = 3107",
+     "new": "PLACEHOLDER = 3106"
+    }
+   ]
+  },
+  {
+   "id": "N5a",
+   "what": "the note names a token as the reader was given it",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd.py",
+     "old": "    named = [left[token].pop(0) if left.get(token) else token for token in skipped]",
+     "new": "    named = list(skipped)"
+    }
+   ]
+  },
+  {
+   "id": "N5b",
+   "what": "two tokens given alike are both named as the first",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd.py",
+     "old": "    named = [left[token].pop(0) if left.get(token) else token for token in skipped]",
+     "new": "    named = [left[token][0] if left.get(token) else token for token in skipped]"
+    }
+   ]
+  },
+  {
+   "id": "N5c",
+   "what": "the reason is lost with the name",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd.py",
+     "old": "        name: refused[token] for name, token in zip(named, skipped, strict=True) if token in refused",
+     "new": "        name: refused[name] for name in named if name in refused"
+    }
+   ]
+  },
+  {
+   "id": "N5d",
+   "what": "phylotree does not say what it wrote in upper case",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd_notation.py",
+     "old": "        kept.append(_as_given(written, token, token.upper() if is_lower else token))",
+     "new": "        kept.append(token.upper() if is_lower else token)"
+    }
+   ]
+  },
+  {
+   "id": "N5e",
+   "what": "empop does not say what it made unknown",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd_notation.py",
+     "old": "        kept.append(_as_given(written, token, _unknown_inserted(token) or token))",
+     "new": "        kept.append(_unknown_inserted(token) or token)"
+    }
+   ]
+  },
+  {
+   "id": "P1a",
+   "what": "ins is read in lower and upper case only",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd.py",
+     "old": "PLUS_INSERT_PATTERN = re.compile(r\"^(\\d+)(?:\\+|ins)([ACGTRYSWKMBDHVN]+)$\", re.IGNORECASE)",
+     "new": "PLUS_INSERT_PATTERN = re.compile(r\"^(\\d+)(?:\\+|ins|INS)([ACGTRYSWKMBDHVNacgtn]+)$\")"
+    }
+   ]
+  },
+  {
+   "id": "N1d",
+   "what": "the rule takes the start of a token for an insertion (what follows is dropped)",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd_notation.py",
+     "old": "LOWER_INSERTED = re.compile(r\"^(-?\\d+\\.\\d+|\\d+(?:\\+|(?i:ins)))([ACGTacgt]+)$\")",
+     "new": "LOWER_INSERTED = re.compile(r\"^(-?\\d+\\.\\d+|\\d+(?:\\+|(?i:ins)))([ACGTacgt]+)\")"
+    }
+   ]
+  },
+  {
+   "id": "N2o",
+   "what": "a dash after the deletion, backwards, is refused too",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd_line.py",
+     "old": "        if 1 < end.position - state.position < LONGEST_RUN:",
+     "new": "        if 1 < abs(end.position - state.position) < LONGEST_RUN:"
+    }
+   ]
+  },
+  {
+   "id": "N2p",
+   "what": "two deletions written with d are taken for a split range",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd_line.py",
+     "old": "_BARE_DASH = re.compile(r\"^\\d+-$\")",
+     "new": "_BARE_DASH = re.compile(r\"^\\d+[-d]$\")"
+    },
+    {
+     "file": "evehap/adapters/hsd_line.py",
+     "old": "        if not token.endswith(\"-\") or state is None or end is None:",
+     "new": "        if state is None or end is None:"
+    }
+   ]
+  },
+  {
+   "id": "N5f",
+   "what": "an insertion not numbered from 1 is read, and a lower-case base is firm",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd_line.py",
+     "old": "            return NOT_NUMBERED",
+     "new": "            return None"
+    },
+    {
+     "file": "evehap/adapters/hsd_notation.py",
+     "old": "            kept.append(_as_given(written, token, inserted))",
+     "new": "            kept.append(token.upper())"
+    },
+    {
+     "file": "evehap/adapters/hsd_notation.py",
+     "old": "        kept.append(_as_given(written, token, _unknown_inserted(token) or token))",
+     "new": "        kept.append(token.upper() if _unknown_inserted(token) else token)"
+    }
+   ]
+  },
+  {
+   "id": "N4f",
+   "what": "the 3107 sentence links another anchor",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd_guidance.py",
+     "old": "    TWO_AT_PLACEHOLDER: Guidance(\n        \"two-tokens\",",
+     "new": "    TWO_AT_PLACEHOLDER: Guidance(\n        \"at-3107\","
+    }
+   ]
+  },
+  {
+   "id": "N4g",
+   "what": "a base written at 3107 is read",
+   "edits": [
+    {
+     "file": "evehap/core/tree_spellings.py",
+     "old": "    if not called:\n        return profile\n    observations = dict(profile.observations)",
+     "new": "    if True:\n        return profile\n    observations = dict(profile.observations)"
+    }
+   ]
+  },
+  {
+   "id": "D10",
+   "what": "DOC fault: the page rewords the 3107 sentence",
+   "edits": [
+    {
+     "file": "docs/notation.md",
+     "old": "> two different tokens at 3107 (3107C 3107T): neither is read.",
+     "new": "> two different tokens at 3107 (3107C 3107T): none is read."
+    }
+   ]
+  },
+  {
+   "id": "T14",
+   "what": "TABLE fault: the 3107 sentence has no claim",
+   "edits": [
+    {
+     "file": "tests/notation_claims.py",
+     "old": "        AT_3107,\n        \"neither is read: two bases\",",
+     "new": "        TWO_BASES,\n        \"neither is read: two bases\","
+    },
+    {
+     "file": "tests/notation_claims.py",
+     "old": "        AT_3107,\n        \"neither is read: a base and a deletion\",",
+     "new": "        TWO_BASES,\n        \"neither is read: a base and a deletion\","
+    }
+   ]
+  }
+ ]
+}
