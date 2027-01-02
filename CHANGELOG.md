@@ -777,6 +777,17 @@ All notable changes to eveHap are written here. The format follows
 
 ### Fixed
 
+- eveHap now requires pysam 0.23.0 or later; it asked for 0.21.0 (TASKS.md B29). **With an
+  older pysam, every eveHap up to and including 1.3.2 can call a sample wrongly from a
+  malformed VCF, with exit 0 and no warning.** pysam 0.21.0 reads a POS such as `3x97` as
+  position 3, and pysam 0.21 and 0.22 read a record line that has spaces for tabs, or
+  starts with a NUL byte, as another contig's and pass over it: a one-sample VCF that is
+  `U5a'b 1.000 high` was called `U 1.000 high` when the five records that decide U5 were
+  written so, uncompressed, bgzipped or gzipped. pysam 0.23.0 refuses these records, and
+  the file is then one failed row. A sound VCF is read the same by every version. If you
+  run eveHap 1.3.2 or earlier, check `python -c "import pysam; print(pysam.__version__)"`
+  and upgrade pysam if it prints less than 0.23.0. Tests now hold that such records are
+  refused, so a later pysam that read them again would fail them.
 - `--workers N`, N above 1: a run whose parent process alone was killed (`kill PID`, or
   anything that signals the parent's process id alone) left its N worker processes and
   the pool's tracker process running for good, about 150 MB each (TASKS.md R30). Each

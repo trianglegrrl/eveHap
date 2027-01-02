@@ -3317,6 +3317,84 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   a file that expands greatly. The format is to be told from the decompressed content, as
   for FASTA. Expected of it: the rows of the uncompressed file, byte for byte. Not in
   scope: a tree file compressed with gzip (refused, exit 3).
+- [x] **B29** pysam below 0.23.0 misreads malformed VCF records, and the sample is called from what is left _(lead, 2027-01-02; found by the challenge of B26's descriptor reader)_  
+  About every VCF, not gzip: uncompressed and bgzipped files on the stack's base and on the
+  released 1.3.2 do the same, and gzipped ones on B26's head. eveHap asked for
+  `pysam>=0.21.0`. The challenge (`/tmp/b26-fd-challenge/report.md`, its `scripts/recs.py`)
+  ran six pysam versions on a one-sample VCF that is `U5a'b 1.000 high` when sound, with
+  the five records that decide U5 written badly:
+  | The five records have | pysam 0.21.0 | 0.22.0, 0.22.1 | 0.23.0, 0.23.3, 0.24.1 |
+  |---|---|---|---|
+  | POS `zz`, `-3197` or ` 3197` | `U 1.000 high`, `OUT_OF_RANGE_RECORDS` | failed row | failed row |
+  | spaces for tabs, or a NUL byte first | `U 1.000 high`, no warning | `U 1.000 high`, no warning | failed row |
+  | a blank or junk line between records | called, line ignored | called, line ignored | failed row |
+  htslib 1.17 (pysam 0.21.0) takes the digits a POS starts with and drops the rest: one
+  record with POS `3x97` is read as position 3, a variant the sample does not have and
+  one it has gone (`U5a'b 0.944 high`, exit 0, no warning). htslib up to 1.19 (pysam
+  0.22) reads a line with spaces for tabs as a contig named after the whole line, which
+  eveHap passes over as not mtDNA. Nothing is dropped that a count of records would
+  show, and checking each line's text on any pysam would mean reading every file twice:
+  the requirement is the fix.
+  _Done (a41-gzip-vcf, 2027-01-02):_ `pysam>=0.23.0` in `pyproject.toml`,
+  `requirements.txt` and `packaging/bioconda/meta.yaml`; the minimum is written nowhere
+  else (the pipelines' environments and the skill install eveHap and take its
+  requirement; `.github/tool-versions.txt` pins tools, not pysam). **The lead has asked
+  the owner to confirm the raise; it is one line in each of the three files to take
+  back.** What it costs (the challenge's table): no Python from 3.11 or platform loses
+  its last pysam (0.23.0 has PyPI wheels for 3.11 to 3.13 on Linux and macOS arm64 and is
+  on bioconda for 3.11 and 3.12; 0.24.1 covers the rest); a new install takes 0.24.1
+  already; an environment that holds pysam at 0.21 or 0.22 must move, and those are the
+  ones at risk. 0.23.0's Linux wheels need glibc 2.28.
+  Tests, `tests/test_pysam_floor.py`: the sound file is U5a'b, and a letter in POS,
+  spaces for tabs and a NUL byte first are each one failed row with no haplogroup, on
+  uncompressed, gzipped and bgzipped files and both readers, so a pysam that went back
+  to reading them is caught; the three files ask for 0.23.0 or later, and the pysam
+  installed is not below it. `docs/inputs.md` loses its row for pysam 0.21.
+  **CI tests the floor without a new job:** the Python 3.11 leg of `ci.yml`'s `test` job
+  installs `pysam==0.23.0` before its tests (19 jobs, as before); every other job takes
+  the newest. A test holds that version to `pyproject.toml`'s. Not seen to run on GitHub:
+  nothing is pushed by the builder. `tests/test_reference_option.py` gave pysam its CRAM
+  options as text, which 0.23 refuses and 0.24 takes: they are bytes now.
+  Run on the VM popmix-fast (Python 3.12.3, signals at their default), this branch with
+  B26's commit before it:
+  | pysam | Run | Result |
+  |---|---|---|
+  | 0.24.1 | fast tier, 10 workers | 12,089 passed, 83 skipped, 108 xfailed, 0 failed |
+  | 0.24.1 | the gzip file with its slow tests, the floor tests, error sites, thresholds | 453 passed |
+  | 0.23.0 | fast tier, 10 workers | 12,089 passed, 83 skipped, 108 xfailed, 0 failed |
+  | 0.23.0 | the same four files | 453 passed |
+  | 0.23.3 | the same four files | 453 passed |
+  | 0.22.1, installed past the requirement | `tests/test_pysam_floor.py` | 13 failed of 28: spaces for tabs and a NUL byte first, each form and reader, are called; the installed version is below the floor. A letter in POS is refused, as the challenge found |
+  ruff and black clean, mypy clean on 547 files. bgzip at `515b789` against head: 1,100
+  and 2,534 rows, stdout and stderr, 0 differ; gzip at head gives the same bytes.
+  **The four `tests/test_error_sites.py` failures the challenge met on pysam 0.23.3 were
+  not met here:** the file passes on 0.23.3 (119 passed, alone and among the four files).
+  Their cause is not found; the challenge ran Python 3.11 and a copy of the tree, this
+  run Python 3.12 and an archive of the commit. CI installs the newest pysam (no pin in
+  `.github/tool-versions.txt`), so it never ran 0.23.3.
+  Not run: pysam 0.21.0 and 0.22.0 (no Python 3.11 on the VM for 0.21.0; the challenge
+  ran both); the floor on Python 3.11, which is what CI's leg will run (the challenge
+  ran the fast tier there before these fixes: its one failure and one error were its
+  copy's missing link and the CRAM options above); macOS on the floor.
+- [ ] **B30** A VCF header with a byte that is not UTF-8 is refused as "a bug in eveHap" _(lead, 2027-01-02; found by the review of B26's descriptor reader)_  
+  For a point release after 2.0.0. A sound VCF with one Latin-1 letter in `##source`, a
+  Description, a contig or record ID, or a sample name (`José`) gets one failed row,
+  "unexpected error UnicodeDecodeError ... (a bug in eveHap; please report it ...)", exit
+  1. Uncompressed files do it on the stack's base too (the challenge's `logs/hdr.log`).
+  No call is made, so nothing is wrong but the words, and the file is not read. The fix
+  belongs in `vcf_records._opened`, which every VCF passes through (not in the gzip
+  branch of `_open_vcf`): catch it there and say that the file is not UTF-8 and where.
+  To decide when built: whether such a file is then read (VCF 4.3 asks for UTF-8; 4.2
+  and earlier do not say) or only refused in plain words.
+- [ ] **B31** A VCF record with an empty CHROM is passed over with no warning _(lead, 2027-01-02; found by the challenge of B26's descriptor reader)_  
+  For a point release after 2.0.0. On every pysam, 0.24.1 too, a record whose CHROM is
+  empty is taken for another contig's and skipped without a word, and one whose POS is
+  empty is read as position 0 and skipped with `OUT_OF_RANGE_RECORDS`. The challenge's
+  sample with its five deciding records written so: `U 1.000 high` in both cases, for a
+  sample that is U5a'b; with 3197's record alone, `U5a'b 0.975 high`. B29's requirement
+  does not change it. No tool is known to write such a line. Recommended by the
+  challenge: refuse a record whose contig name is empty, and treat position 0 as a
+  record that cannot be read when the POS text is empty.
 
 ## C. Validation
 

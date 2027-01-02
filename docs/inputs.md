@@ -31,7 +31,6 @@ Some gzip files that `gzip -dc` reads are refused, each with one failed row and 
 | Zero bytes after the gzip data, as a copy from tape or in whole blocks leaves | "the gzip data is followed by zero bytes" | `gzip -dc FILE \| bgzip > bgzipped.vcf.gz` |
 | A VCF compressed with gzip twice, a bgzipped VCF compressed again with gzip included | "the VCF is compressed with gzip twice" | `gzip -dc FILE > once.vcf.gz` |
 | A gzip header of more than about 2,000 bytes (a stored file name or comment that long) | "not a VCF or BCF file, or its header is malformed or truncated" | `gzip -dc FILE \| bgzip > bgzipped.vcf.gz` |
-| With pysam 0.21 only: a first gzip member that is empty or a few bytes long | "not a VCF or BCF file, or its header is malformed or truncated" | `gzip -dc FILE \| bgzip > bgzipped.vcf.gz` |
 
 One cut cannot be seen. A gzip file may hold several members one after another (`cat a.gz b.gz`,
 or a tool that compresses in pieces), and nothing in it says how many there should be. A file

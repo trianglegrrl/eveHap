@@ -113,6 +113,13 @@ jobs:
           python -m pip install --upgrade pip
           pip install -e ".[dev]"
 
+      # Every other job takes the newest pysam. The oldest one eveHap asks for
+      # (pyproject.toml) is tested here, on one Python: older ones misread malformed VCF
+      # records (TASKS.md B29; tests/test_pysam_floor.py holds the two versions together)
+      - name: Install the oldest pysam eveHap asks for
+        if: matrix.python-version == '3.11'
+        run: pip install "pysam==0.23.0"
+
       - name: Run the tests that are not slow
         run: |
           pytest tests/ -n auto --dist loadfile --durations=10 \

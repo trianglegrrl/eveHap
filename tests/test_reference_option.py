@@ -89,7 +89,8 @@ def _genome_cram(directory: Path, reference: Path, nuclear: str) -> Path:
         ],
     }
     cram = directory / "genome.cram"
-    options = ["seqs_per_slice=100000", "multi_seq_per_slice=1"]
+    # bytes: pysam 0.23 takes no text here and 0.24 takes both, though its stubs say str
+    options: list[str] = [b"seqs_per_slice=100000", b"multi_seq_per_slice=1"]  # type: ignore[list-item]
     with pysam.AlignmentFile(
         str(cram), "wc", header=header, reference_filename=str(reference), format_options=options
     ) as out:
