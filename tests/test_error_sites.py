@@ -309,8 +309,10 @@ EXEMPT = {
         "trigger yet for a bad record in an indexed one"
     ),
     "adapters/vcf_records.py:_close": NO_TRIGGER
-    + "a read through a descriptor that fails and is said only when pysam closes the file, "
-    "as a disk error that happens once is (tests/test_vcf_plain_gzip.py makes close fail)",
+    + "pysam raising when it closes a file whose block read without an error. No input "
+    "was found that does: a read error met once at 19 points of a file on four pysam "
+    "versions showed while reading or opening, never only at close "
+    "(tests/test_vcf_plain_gzip.py makes close raise)",
     "adapters/vcf_records.py:_ref": NO_TRIGGER + "a record with no REF that htslib reads",
     "adapters/vcf_coverage.py:callable_regions": API_ONLY,
     "api.py:_checked_path": API_ONLY,

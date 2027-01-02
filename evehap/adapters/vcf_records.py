@@ -3,6 +3,7 @@ there, TASKS.md I4): the file's errors as messages, REF against rCRS, the contig
 length, and the ALTs two records dispute.
 """
 
+import contextlib
 import errno
 import gzip
 import os
@@ -45,9 +46,9 @@ from evehap.errors import InputError
 #: whether the gzip data was at fault (bytes, decompressed), and how much at a time
 GZIP_CHECK_BYTES = 1 << 28
 PIECE_BYTES = 1 << 20
-#: More zero bytes than a sound gzip file can end with: the checksum and length of an
-#: empty last member are eight
-GZIP_END_ZEROS = 8
+#: The most zero bytes a sound gzip file ends with: an empty last member ends with the
+#: last byte of its empty data and the eight of its checksum and length
+GZIP_END_ZEROS = 9
 #: Bases a REF is compared with rCRS on; N and ambiguity codes are not compared
 PLAIN_BASES = frozenset("ACGT")
 #: The kinds of entry in an ALT's key (``_alt_key``): a base replaced or deleted, bases
@@ -125,9 +126,9 @@ def _open_vcf(file_path: str) -> Iterator[pysam.VariantFile]:
         with _opened(file_path, file_path) as vcf:
             yield vcf
         return
-    descriptor = os.open(file_path, os.O_RDONLY)
     try:
-        with _opened(descriptor, file_path) as vcf:
+        # the descriptor is pysam's from here: ``_variant_file`` closes it if pysam does not
+        with _opened(os.open(file_path, os.O_RDONLY), file_path) as vcf:
             yield cast(pysam.VariantFile, _NamedVcf(vcf, file_path))
     except (InputError, OSError) as e:
         fault = _gzip_data_fault(file_path)
@@ -137,8 +138,6 @@ def _open_vcf(file_path: str) -> Iterator[pysam.VariantFile]:
             raise
         # the errno of a failed read through a descriptor may be an old one (pysam 0.22)
         raise _record_error(file_path, None) from e
-    finally:
-        os.close(descriptor)
 
 
 def _gzip_data_fault(file_path: str) -> str | None:
@@ -192,7 +191,7 @@ def _opened(source: str | int, file_path: str) -> Iterator[pysam.VariantFile]:
     try:
         with htslib_silenced():  # a failure still raises in Python
             try:
-                vcf = pysam.VariantFile(source)
+                vcf = _variant_file(source)
             except (OSError, ValueError) as e:
                 raise InputError(_unopenable(file_path, e)) from e
             except TypeError as e:
@@ -213,6 +212,24 @@ def _opened(source: str | int, file_path: str) -> Iterator[pysam.VariantFile]:
         if e.errno is not None:  # the file system's, not pysam's parse error
             raise
         raise _record_error(file_path, None) from e
+
+
+def _variant_file(source: str | int) -> pysam.VariantFile:
+    """The VCF at a path, or the one an open descriptor reads. pysam is given the
+    descriptor itself, not a copy: it closes it when the VCF is closed. When it cannot
+    open what the descriptor reads, it leaves a descriptor open (its copy, when it makes
+    one: a run over hundreds of such files then has none left for a sound one), so the
+    descriptor is closed here, if it is still the file's."""
+    if isinstance(source, str):
+        return pysam.VariantFile(source)
+    opened = os.fstat(source)
+    try:
+        return pysam.VariantFile(source, duplicate_filehandle=False)
+    except BaseException:
+        with contextlib.suppress(OSError):
+            if os.path.samestat(os.fstat(source), opened):
+                os.close(source)
+        raise
 
 
 def _close(vcf: pysam.VariantFile, quietly: bool) -> None:

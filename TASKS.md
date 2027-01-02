@@ -3222,6 +3222,27 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   with its slow tests, the error sites and the thresholds, 413 passed; ruff and black
   clean; mypy clean on 546 files. The code under `evehap/` is that of `c707ccb`, whose
   proof and timings stand.
+  _After the review of the descriptor reader and its challenge (a41-gzip-vcf, 2027-01-02;
+  `/tmp/b26-fd-review/report.md`, `/tmp/b26-fd-challenge/report.md`; on `5c10f92`):_ no
+  damaged file gave a call on pysam 0.21.0 to 0.24.1 or Python 3.11 to 3.13. Two faults.
+  - **A descriptor left open by each gzip file pysam could not open** (gzip holding
+    gzip, zeros, a CRAM, a zip, text): pysam copies the descriptor it is given and does
+    not close its copy when the open fails. The challenge: 300 such files under a limit
+    of 256 open files, and the sound file after them is "cannot be read: Too many open
+    files"; on 4 workers it takes 1,100. pysam is now given the descriptor itself
+    (`duplicate_filehandle=False`) and closes it with the VCF; when the open fails, the
+    descriptor is closed here if it is still the file's (`_variant_file`). No row or
+    message changes (the challenge compared stdout and stderr with and without the fix).
+    Test: 5 runs over each of five such files, on each reader, leave no descriptor;
+    seen to fail with 5 lost in 5 runs.
+  - **`GZIP_END_ZEROS` was 8 and is 9.** A sound gzip file whose last member is empty
+    ends with nine zero bytes: the last byte of the empty data, the checksum, the length.
+    When its VCF was refused for a reason of its own, the row said "followed by zero
+    bytes" instead. Test: a REF that is not the rCRS's before an empty last member says
+    "was not called against rCRS"; seen to fail. The check stays on the file's end: one
+    made by decompressing would stop at 256 MiB.
+  - The reason `_close` has no trigger is corrected: no input was found whose error
+    shows only when pysam closes the file.
   _Rebased (a41-gzip-vcf, 2027-01-02):_ onto `c7e03d8` (A43's head on the stack), from
   `3545be0`, and then onto `515b789` (two commits of documents more on the stack). The
   commits named in this task and in A41 are named as they are now. Before the first and

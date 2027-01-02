@@ -474,6 +474,31 @@ def test_a_run_leaves_no_descriptor_open(tmp_path: Path, reader: str, spoil: str
     assert _open_descriptors() == before
 
 
+#: What a gzip file may hold that is no VCF: pysam fails to open each
+NOT_A_VCF = {
+    "a gzip VCF": lambda: gzip.compress(_text(2).encode()),
+    "zero bytes": lambda: bytes(5000),
+    "a CRAM's first bytes": lambda: b"CRAM\x03\x00" + bytes(100),
+    "a zip's first bytes": lambda: b"PK\x03\x04" + bytes(100),
+    "text": lambda: b"hello\n" * 50,
+}
+
+
+@pytest.mark.skipif(not os.path.isdir("/dev/fd"), reason="no /dev/fd to count in")
+@pytest.mark.parametrize("held", list(NOT_A_VCF))
+def test_a_gzip_file_that_cannot_be_opened_leaves_no_descriptor_open(
+    tmp_path: Path, reader: str, held: str
+) -> None:
+    """A run over many such files would otherwise run out of descriptors, and fail a
+    sound file that came after them with "Too many open files"."""
+    path = _written(tmp_path, "held", gzip.compress(NOT_A_VCF[held]()))
+    _run(path, "classify", NAME, "-q")
+    before = _open_descriptors()
+    for _ in range(5):
+        _run(path, "classify", NAME, "-q")
+    assert _open_descriptors() == before
+
+
 def test_the_file_is_named_as_given_to_what_reads_it(tmp_path: Path) -> None:
     path = _gzipped(tmp_path, _text(1))
     with vcf_records._open_vcf(str(path)) as vcf:
@@ -607,6 +632,18 @@ def test_info_gives_no_samples_of_a_file_gzipped_twice(tmp_path: Path, kind: str
     assert "Samples:" not in result.output
 
 
+def test_an_empty_last_member_is_not_taken_for_zero_bytes_after_the_data(
+    tmp_path: Path, reader: str
+) -> None:
+    """A sound gzip file whose last member is empty ends with nine zero bytes (the end of
+    its empty data, its checksum and its length). When the VCF in it is refused for a
+    reason of its own, here a REF that is not the rCRS's, the row says that reason."""
+    text = _text(1).replace("\t263\t.\tA\tG", "\t263\t.\tC\tG")
+    path = _written(tmp_path, "empty-last", gzip.compress(text.encode()) + gzip.compress(b""))
+    assert gzip.compress(b"").endswith(bytes(9))
+    assert "was not called against rCRS" in _classify(path).stdout
+
+
 def test_zero_bytes_after_a_large_file_are_said_too(tmp_path: Path, reader: str) -> None:
     """htslib reads every record of this one before it meets the zeros."""
     result = _rows(_written(tmp_path, "padded", _all_sites_gzip() + bytes(4096)))
@@ -639,8 +676,8 @@ def test_a_sound_gzip_file_of_an_unusual_make_gives_the_bgzipped_copys_rows(
 # --- a read that failed is said again when pysam closes the file ------------------------------
 
 #: pysam (0.23 on) raises TypeError from ``close()`` after a read through a descriptor
-#: failed, a disk error that happens once included: here every close of a VCF opened
-#: from a descriptor does, in every process of the run (a ``sitecustomize`` module, which
+#: failed. No file or read error was found that shows only there, so here every close
+#: of a VCF opened from a descriptor does, in every process of the run (a ``sitecustomize`` module, which
 #: each interpreter imports as it starts; workers import nothing of the command's own)
 _CLOSE_FAILS = """
 import pysam
