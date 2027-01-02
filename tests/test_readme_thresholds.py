@@ -93,6 +93,8 @@ THRESHOLDS: dict[str, tuple[Any, str | Callable[[Any], str]]] = {
     "adapters.fasta_placement.MAX_JUDGED_BASES": (2000, "| {:,} bases; 2 and 3 genomes |"),
     "adapters.fasta_placement.MAX_JUDGED_LENGTH": (33_138, "2 genomes ({:,})"),
     "adapters.fasta_placement.MAX_UNANCHORED_LENGTH": (49_707, "3 genomes ({:,})"),
+    "adapters.fasta_reference_coding.CODING_START": (577, "| positions {} to"),
+    "adapters.fasta_reference_coding.CODING_END": (16_023, "to {:,} | The coding region"),
     "core.roots.MAX_REDUNDANT_FRACTION": (0.005, "| {:.1%} |"),
     "core.roots.MIN_ROOT_VOTES": (10, "| {} substitutions, 20% |"),
     "core.roots.MAX_CONTRARY_VOTE_SHARE": (0.2, "| 10 substitutions, {:.0%} |"),

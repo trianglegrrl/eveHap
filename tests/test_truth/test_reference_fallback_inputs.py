@@ -108,8 +108,11 @@ def test_the_tsv_row_carries_the_warning(rows):
 
 @pytest.mark.parametrize(("fmt", "tree"), [run for run in RUNS if run[0] != "vcf"])
 def test_rcrs_itself_is_an_ordinary_h2a2a1(rows, fmt, tree):
+    """Ordinary in its call and score. As a FASTA record it is also told that its coding
+    region is the reference's, which an HSD line is not (TASKS.md A41)."""
     row = rows[fmt, tree]["rcrs"]
-    assert (row.haplogroup, row.confidence, row.warnings) == ("H2a2a1", 1.0, [])
+    noted = ["CODING_REGION_IS_REFERENCE"] if fmt == "fasta" else []
+    assert (row.haplogroup, row.confidence, row.warnings) == ("H2a2a1", 1.0, noted)
 
 
 @pytest.mark.parametrize("tree", ["rcrs", "rcrs17", "rsrs"])

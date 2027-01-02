@@ -54,6 +54,10 @@ from evehap.adapters.fasta_profile import (
     reads_reference,
 )
 from evehap.adapters.fasta_reading import _records, scan
+from evehap.adapters.fasta_reference_coding import (
+    CODING_REGION_IS_REFERENCE,
+    coding_region_is_reference,
+)
 from evehap.adapters.fasta_switch import FAST, default_engine
 from evehap.adapters.region_alleles import (
     EXTEND_GAP_SCORE,
@@ -517,6 +521,14 @@ class FASTAAdapter(InputAdapter):
             # Use fast naive extraction
             profile = self._extract_variants_naive(ref_sequence, sequence, sample_id)
         profile.input_warnings.extend(placement.warnings)
+        return self._coding_region_noted(profile)
+
+    def _coding_region_noted(self, profile: AlleleProfile) -> AlleleProfile:
+        """``profile`` with CODING_REGION_IS_REFERENCE added if the record's coding region
+        is the rCRS's, base for base (TASKS.md A41). Nothing else of it changes. A record
+        read against another reference sequence than the rCRS is not judged."""
+        if self._get_reference() == rcrs_sequence() and coding_region_is_reference(profile):
+            profile.input_warnings.append(CODING_REGION_IS_REFERENCE)
         return profile
 
     def _cut_genome_profile(self, sample_id: str, placement: Placement) -> AlleleProfile:
@@ -532,7 +544,7 @@ class FASTAAdapter(InputAdapter):
             aligned_ref, aligned_sample, sample_id, rotation, unknown=ends.insertions
         )
         profile.input_warnings.extend(placement.warnings + (ROTATED,) * ends.crosses)
-        return profile
+        return self._coding_region_noted(profile)
 
     def file_notes(self, file_path: str) -> list[str]:
         """A warning when the file has several records and every one is shorter than

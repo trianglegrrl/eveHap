@@ -59,6 +59,7 @@ Details:
 | local match 1, mismatch -1, gap -4, extension -1 | The scores of that local alignment; a pair with an N scores 0 |
 | 2,000 bases; 2 and 3 genomes | A record with fewer anchors is refused without that check when it has more than 2,000 bases in stretches long enough to hold an anchor, more than 2 genomes (33,138) of bases other than N, or is longer than 3 genomes (49,707) without its end Ns |
 | 10,000,000 bases | Longest record read; a longer one fails |
+| positions 577 to 16,023 | The coding region. A record that shows rCRS's own base at every one of these positions that has one, with no base inserted or deleted and none written at rCRS's placeholder (3107), carries `CODING_REGION_IS_REFERENCE`; with one difference it does not. No call or score changes |
 | 1,000,000 records | Most records read from one FASTA file; a file with more fails, naming the file and the cap |
 | 300,000,000 cells | Largest table aligned at once; a record with a larger piece fails |
 

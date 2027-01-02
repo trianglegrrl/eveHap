@@ -87,6 +87,18 @@ All notable changes to eveHap are written here. The format follows
   only to https; at most 64 MiB; the file name never comes from the server), with a manifest
   of the URL and sha256.
 
+- A FASTA record whose coding region is the reference's, base for base, now carries the
+  warning `CODING_REGION_IS_REFERENCE` (TASKS.md A41). Such a record is called the
+  reference's own haplogroup or near it (H2a2a1, H2a2a), often with high quality, and is
+  more often a copy of the reference, a consensus filled in from it, or a control-region
+  sequence padded with it, than a genome of that haplogroup. The rule is exact: every
+  position of 577-16023 read as the rCRS's base, with no base inserted or deleted; one
+  coding difference and the warning is not given. It is the same on every tree, and is
+  not given for HSD or VCF input, which list differences and do not show each base. No
+  call, score or quality changes: on the 2,534 records of the 1000 Genomes phase 3 FASTA
+  and the golden set's 129, on `rcrs` and `rsrs`, 0 rows differ and none warns; of 3,000
+  public GenBank records 16 gain the warning and differ in nothing else; of 64,581 public
+  GenBank records, 449 hold the rCRS coding region verbatim, and all 449 gain it.
 - `evehap classify --workers N` reads and classifies a multi-sample VCF's samples in N
   processes, 512 samples to a unit (64 until R17). The rows, their order and the text on
   stderr are those of one process; a VCF of 512 samples or fewer, and every other input, is

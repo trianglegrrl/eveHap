@@ -1020,8 +1020,8 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   low`). A fix changes the ranking, which moves calls and bears on A37: bring the owner the
   rule first.
 
-- [ ] **A41** Warn when a complete sequence's coding region is the reference's _(owner, 2026-12-30; found running 2.0.0rc1 beside Haplogrep 3 on the live registry)_  
-  Not worked. For 2.0.0 final. Of 73,163 public records called on mitoLeaf, 74 were placed on
+- [x] **A41** Warn when a complete sequence's coding region is the reference's _(owner, 2026-12-30; found running 2.0.0rc1 beside Haplogrep 3 on the live registry)_  
+  For 2.0.0 final. Of 73,163 public records called on mitoLeaf, 74 were placed on
   the reference's lineage (H2a2, H2a2a, H2a2a1) where Haplogrep 3 placed them outside R0.
   The other session's by-hand look found 62 of the 74 are not full genomes in substance: 54
   hold the rCRS coding region (577-16023) verbatim beside real control-region variants, and
@@ -1039,6 +1039,73 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   were sound reference-lineage genomes with 0 to 3 private coding changes. Prove on the
   golden set and the 3,000 GenBank records that no row but `warnings` differs, and list
   every row that gains the warning.
+  _Done (a41-gzip-vcf, 2027-01-02):_ built as scoped: a warning on FASTA records,
+  `CODING_REGION_IS_REFERENCE`, and no call, score, quality or other field moves
+  (`evehap/adapters/fasta_reference_coding.py`, added to the record's profile by
+  `FASTAAdapter._profile`, so both FASTA readers and any worker count give it).
+  **The rule, settled here (the lead's to confirm with the owner):**
+  - **Exact, not "fewer than about three".** Every position of 577-16023 at which the rCRS
+    has a base was read as that one base: no N, no ambiguity code, no deletion, no position
+    a fragment does not reach or does not read at its ends; no base written at the rCRS's
+    placeholder, 3107; no base inserted between two positions of the region. One coding
+    difference and it is not given: a sound H2a2a1 genome with a private change cannot be
+    told from a copy with a change written in, and the 12 sound genomes of the 74 had 0 to
+    3. So the 8 "reference with one or two changes written in" are not flagged, and a sound
+    H2a2a1 genome with no private coding change is: the text says it may be one.
+  - **No control-region variant is needed beside it.** A plain copy of the rCRS warns too
+    (J01415.2 does), and so does a record of the coding region alone.
+  - **A control-region-only record does not warn:** it shows no coding position. A record
+    with an unread coding base does not either; what was not read is not known to be the
+    reference's. A record written with gaps does not: its insertion columns may be gone.
+  - **The same on every tree.** A record is aligned to the rCRS on every tree, `rsrs`
+    too, and the rule reads the record, not the call. A copy of the RSRS is not looked for.
+  - **FASTA only.** An HSD line or a variant-only VCF with no coding variant lists what
+    differs; it does not show that each coding base was read. Not given for them.
+  - **The text** says what was seen and what it more often is, changes nothing, and tells
+    the user to check how the sequence was made (`docs/outputs.md`, the skill's table,
+    `docs/thresholds.md`).
+  **Proof, base `3545be0` against head, every field but provenance, on the laptop.**
+  Rows that differ do so in `warnings` alone, by gaining the code:
+
+  | Set | Rows | Differ, `rcrs` | Differ, `rsrs` |
+  |---|---|---|---|
+  | 1000 Genomes phase 3 FASTA, `kg2534.fasta` (sha256 `6df01302...`) | 2,534 | 0 | 0 |
+  | The same as HSD, `kg2534.hsd` (`e2122cd4...`) | 2,534 | 0 | 0 |
+  | Golden set, FASTA | 129 | 0 | 0 |
+  | 3,000 GenBank records of `validation/results/a35/sample.tsv` | 3,000 | 16 | 16 |
+  | GenBank records that hold the rCRS coding region verbatim | 449 | 449 | 449 |
+
+  No 1000 Genomes sample warns. The 16 of the 3,000: JX153746.1, KF162270.1, KU686490.1,
+  KU686495.1, KU686514.1, KU686549.1, KU686618.1, KU686676.1, MZ846423.1, ON983172.1,
+  ON983184.1, ON983223.1, ON983228.1, ON983252.1, ON983275.1, ON983281.1, the same on both
+  trees; on `rcrs` 12 are called H2a2a, 1 H2a2a1 (JX153746.1, the only `high`: a copy of
+  the reference but for two bases put in before 577), 2 R and 1 H, those three backed
+  off. The 449 were found by an independent test, not by eveHap: of the
+  64,581 public GenBank mitochondrial records in the local cache
+  (`mitoleaf-enrichment/data/genbank_cache`), those whose text holds rCRS 577-3106 and
+  3108-16023 verbatim, joined by the N or by nothing. Every one of the 449 warns and the 16
+  are exactly the 449's members among the 3,000, so the rule and the string test agree on
+  3,433 records. Two submissions hold 391 of the 449 (ON983..., 200; KU686..., 191). By
+  hand, by string comparison with the rCRS: KU686490.1 differs outside the coding region
+  at 16224C and 16311C, ON983184.1 at 16223T, MZ846423.1 at 16176T, and J01415.2 is the
+  rCRS itself. On `rcrs` the 449 are called H2a2a 361, H2a2a1 32, and 34 of them `high`:
+  the quality does not show the problem, as the task says. The 3,000 were put together
+  again from the cache in the order of `sample.tsv`: 49,742,903 bytes as A35's file, but
+  not its sha256, so the order differs. HQ610936.1 is not flagged: it is the rCRS with
+  8276.1C, a coding insertion.
+  Same bytes on `--workers` 1 and 4, on both scorers (`EVEHAP_SCORER`) and on both FASTA
+  readers (`EVEHAP_FASTA`), for each set on each tree.
+  Tests: `tests/test_adapters/test_fasta_coding_region_reference.py`, 27 cases on each
+  FASTA reader, expected values from records made by hand from the rCRS; 13 failed before
+  the code for want of the warning, and each "does not warn" case was seen to fail with its
+  part of the rule taken out (the ends 577 and 16023 and their neighbours 576 and 16024,
+  insertions, the placeholder, unread bases, gapped records).
+  `test_rcrs_itself_is_an_ordinary_h2a2a1` changed: the rCRS as a FASTA record now carries
+  the warning, which is the point of the task.
+  Cost: the positions are read in order and nearly every genome differs at 750, so the
+  answer comes within 200 lookups; not timed.
+  Not done: the fast tier and the whole suite (for the VM); the ten records re-run for
+  the task were not looked for by accession.
 
 - [x] **A42** On complete input a branch is supported when more sites are for it than against, and the contradicted-ancestor rule is not applied _(owner, 2026-12-30; measured)_  
   The owner's goal for 2.0, 2026-12-30: "The end goal for 2.0 should be that we meet or
