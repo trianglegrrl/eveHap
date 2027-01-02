@@ -282,8 +282,11 @@ def _calls(
     return out
 
 
-def _evehap_call(node: str, changes: dict[int, str], tree_type: str = "rcrs") -> str | None:
-    result = _classifier(tree_type).classify(_whole(node, changes, tree_type=tree_type))
+def _evehap_call(
+    node: str, changes: dict[int, str], tree_type: str = "rcrs", weights: str | None = None
+) -> str | None:
+    profile = _whole(node, changes, tree_type=tree_type)
+    result = _classifier(tree_type, weights).classify(profile)
     return None if result.haplogroup == NO_CALL else result.haplogroup
 
 
@@ -535,8 +538,16 @@ def test_h_with_182t_is_h_on_the_rcrs_tree_under_every_rule(rule):
 
 
 def test_the_control_walks_to_evehaps_own_node_on_the_rsrs_tree():
-    calls = _calls(*H_WITH_182T, tree_type="rsrs")
-    assert calls["current"] == _evehap_call(*H_WITH_182T, tree_type="rsrs")
+    """With Haplogrep's weights file, where the walk starts at H3am and the exception
+    below a contradicted ancestor decides it."""
+    calls = _calls(*H_WITH_182T, tree_type="rsrs", weights=HAPLOGREP_RSRS_WEIGHTS)
+    own = _evehap_call(*H_WITH_182T, tree_type="rsrs", weights=HAPLOGREP_RSRS_WEIGHTS)
+    assert calls["current"] == own
+
+
+def test_the_control_is_h_for_h_with_182t_with_haplogreps_rsrs_weights():
+    own = _evehap_call(*H_WITH_182T, tree_type="rsrs", weights=HAPLOGREP_RSRS_WEIGHTS)
+    assert own == "H"
 
 
 @pytest.mark.parametrize(

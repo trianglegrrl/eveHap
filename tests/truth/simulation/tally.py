@@ -9,9 +9,11 @@ from collections import Counter, defaultdict
 from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
 
+from evehap.core.weights import low_depth_weights_path
+from evehap.resources import TREE_TYPES as BUNDLED_TREE_TYPES
 from tests.truth.simulation.grid import ALL_CELLS, groups
 from tests.truth.simulation.run import SimRow
-from tests.truth.tree import DATA_DIR, TREE_TYPES
+from tests.truth.tree import TREE_TYPES
 
 RESULTS_DIR = Path(__file__).resolve().parent / "results"
 TABLE_PATH = RESULTS_DIR / "table.txt"
@@ -107,12 +109,15 @@ def read_calls(path: Path = CALLS_PATH) -> list[SimRow]:
 
 
 def data_checksums() -> dict[str, str]:
-    """``sha256 <file>`` -> digest of each bundled tree and weights file the run read."""
+    """``sha256 <file>`` -> digest of each bundled tree and weights file the run read: for
+    each tree its file, its own weights file and, where reads below the depth floor are
+    scored with another (the ``rsrs`` tree, TASKS.md A44), that one too."""
     out = {}
     for tree in TREE_TYPES:
-        for name in (f"tree-{tree}.xml", f"weights-{tree}.txt"):
-            digest = hashlib.sha256((DATA_DIR / "phylotree" / name).read_bytes()).hexdigest()
-            out[f"sha256 {name}"] = digest
+        weights = str(BUNDLED_TREE_TYPES[tree]["weights"])
+        paths = [str(BUNDLED_TREE_TYPES[tree]["tree"]), weights, low_depth_weights_path(weights)]
+        for path in filter(None, paths):
+            out[f"sha256 {Path(path).name}"] = hashlib.sha256(Path(path).read_bytes()).hexdigest()
     return out
 
 

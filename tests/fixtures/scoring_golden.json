@@ -1157,26 +1157,27 @@
   "warnings": [
    "LOW_COVERAGE",
    "LOW_DEPTH",
-   "BACKED_OFF"
+   "BACKED_OFF",
+   "LOW_DEPTH_WEIGHTS"
   ]
  },
  "rsrs/fasta": {
   "alternative_haplogroups": [
    [
     "B5a2a",
-    0.8129224820423082
+    0.8109238257303513
    ],
    [
     "B5a2a2",
-    0.7985464530294033
+    0.7958221071404946
    ],
    [
     "B5a2a1",
-    0.7863026827510278
+    0.7830169409772807
    ],
    [
     "B5a2a1+16129G!",
-    0.7813100211352578
+    0.7778102397941846
    ]
   ],
   "backed_off_from": null,
@@ -1187,7 +1188,7 @@
   "branch_sites": 3,
   "branch_supporting": 3,
   "call_status": "called",
-  "confidence": 0.869,
+  "confidence": 0.87,
   "coverage_fraction": 0.99988,
   "damage_filtered": false,
   "damage_masked_bases": null,
@@ -1287,7 +1288,7 @@
   "path_supporting": 44,
   "quality": "medium",
   "sample_id": "HG00543",
-  "score": 0.869,
+  "score": 0.87,
   "status": "ok",
   "tied_nodes": 1,
   "tree": "rsrs",

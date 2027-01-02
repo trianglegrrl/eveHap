@@ -58,7 +58,8 @@ The mechanism and the depth line are those of the mitoLeaf weights
 - A sample read from BAM or CRAM reads whose mean depth (the row's `depth`) is below 5
   (`WEIGHTS_MIN_READ_DEPTH`) is scored with `weights-rsrs.txt`, as before this change. Its
   row carries the warning `LOW_DEPTH_WEIGHTS` and that file's `weights_sha256`.
-- Everything else (FASTA, HSD, VCF whatever DP it states, an array, reads at 5x and above)
+- Everything else (FASTA, HSD, VCF whatever DP it states
+  ([a known limit](#known-limit-a-sparse-low-depth-vcf)), an array, reads at 5x and above)
   is scored with `weights-rsrs-branch-counts.txt`, and its row carries that file's
   `weights_sha256`, which is the run's.
 - A row no score decided (`TOO_FEW_SITES`, `NO_MATCH`, no data) carries no such warning and
@@ -106,3 +107,30 @@ cells of nominal depth 0.1x to 2x, where wrong calls went from 73 to 75. The flo
 those 17 as they were.
 
 `rcrs`, `rcrs17` and a mitoLeaf tree are untouched: none has a stand-in.
+
+## Known limit: a sparse, low-depth VCF
+
+As built, a VCF is scored with the new file whatever depth it states; only reads are asked
+their depth, as for the mitoLeaf weights. The measurement does not cover a sparse VCF: every
+simulated VCF cell (2,800 samples) is a whole sequence with at most three changes, and the
+phase 3 VCF is of complete sequences. The challenger of the review made the nearest thing
+(2027-01-01, its scratch, not in the repository): the base calls of the simulation's 0.5x,
+1x and 2x `rsrs` BAMs (clean, 2% error, 30% damage; 200 nodes, 18 cells) written as VCFs
+with DP, substitutions only, each scored with both files.
+
+| 3,600 made VCFs | Calls moved | Better, worse, neither | Wrong, Haplogrep's file to the new | Exact |
+|---|---|---|---|---|
+| Covered positions given as `--callable-bed` | 7 | 0, 6, 1 | 50 to 54 | 2,635 to 2,631 |
+| No BED, so unseen positions read as rCRS | 70 | 24, 31, 15 | 597 to 607 | 1,717 to 1,716 |
+
+Wrong calls labelled high: 1 with either file, in both rows. So on sparse, error-prone VCFs
+the new weights do slightly more harm than good, the direction seen in low-depth reads, and
+the effect is small: about 1 call in 500 with a BED. No clean sample moved with a BED.
+Without one the missing coverage does far more harm (597 wrong against 50) than either file.
+These VCFs hold calls from single reads, which a variant caller would mostly not emit, so
+this is not what a real caller's VCF would do.
+
+Whether a VCF that states a low depth should keep Haplogrep's file is the owner's to rule
+(asked 2027-01-02). The case against a DP gate: many VCFs state no DP, and one that lists
+only variants states it only there. If she rules for one, it is one more condition in
+`Classifier._scorer_for`, beside the one for reads, with the same floor and warning.

@@ -16,7 +16,7 @@ rsrs	HG00382	H1h	H1h1	descendant	D5	Haplogrep 3 calls it too on the tree with sa
 rsrs	HG00406	N9a10b	N9a10+16311T!	ancestor	D5	Haplogrep 3 calls it too on the tree with same-letter back mutations (validation/results/1kg-phase3/rsrs-same-letter)
 rsrs	HG00610	B5b1	B5b	ancestor	D5	Haplogrep 3 calls it too on the tree with same-letter back mutations (validation/results/1kg-phase3/rsrs-same-letter)
 rsrs	HG00675	F2a	F2a1	descendant	D5	Haplogrep 3 calls it too on the tree with same-letter back mutations (validation/results/1kg-phase3/rsrs-same-letter)
-rsrs	HG00844	C7a2	C7a	ancestor	D1	backed off from C7a2
+rsrs	HG00844	C7a2	C7a	ancestor	D17	C7a is eveHap's best-scoring node (0.978; C7a2 0.967), called outright: C7a2's sites are 2232.1A and 16189T!, and 16189C, reached on 110 branches of the tree, weighs 2.0 where Haplogrep's file gives it 8.8. With that file it was a back-off from C7a2 (D1). Haplogrep 3 calls C7a on rcrs
 rsrs	HG01051	K1a4a1e	K1a4a1h	other	D5	Haplogrep 3 calls it too on the tree with same-letter back mutations (validation/results/1kg-phase3/rsrs-same-letter)
 rsrs	HG01122	A2+(64T)	A2+(64T) +16111C!	descendant	D5	Haplogrep 3 calls it too on the tree with same-letter back mutations (validation/results/1kg-phase3/rsrs-same-letter)
 rsrs	HG01500	H3am	H3c	other	D5	Haplogrep 3 calls it too on the tree with same-letter back mutations (validation/results/1kg-phase3/rsrs-same-letter)

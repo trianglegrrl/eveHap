@@ -1464,7 +1464,30 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   rules' H3am case of `tests/test_truth/test_depth_rules.py` read `weights-rsrs.txt` by
   name (with the new weights H with 182T is H under every candidate: 182T weighs 6.1 and
   H scores best); the golden set's `rsrs` floor is 82 (HG03640 now agrees with Haplogrep
-  3; HG02419 and HG01515 are rows of the new deviation D17).
+  3; HG02419, HG01515 and HG00844 are rows of the new deviation D17).
+  _After the review (rsrs-weights, 2027-01-02):_ no scoring code changed. The proof above
+  ran the fast tier only; CI's whole-suite job also runs the tests marked slow, and 8 of
+  them failed at `7188550` on stale expectations. Fixed: `tests/test_tree_type_rcrs17.py`,
+  `tests/test_provenance.py` and `tests/test_equivalence_api.py` name the `rsrs` tree's
+  own weights file by its literal name; `tests/fixtures/scoring_golden.json` was recorded
+  again from a clean copy of `7188550` (2 of 10 rows differ: HG00543's `rsrs` score 0.869
+  to 0.870 with its alternatives' scores, and ERR1341839's `rsrs` row gains
+  `LOW_DEPTH_WEIGHTS`; `tests/fixtures/README.md` has the new size and sha256).
+  The exception of A42 had lost its tests: with the new weights the patterns of HGDP01386
+  and HG04182 make H and D4 score best, so they passed with `_outnumbered_below` returning
+  False. Now `tests/test_core/test_backoff_complete_input.py` runs both patterns with
+  `weights-rsrs.txt` given as well, and pins the exception on the shipped weights with
+  H2a5b1 without H2a5b's 8843C (H2a5, as Haplogrep 3 calls it); the control test of
+  `tests/test_truth/test_depth_rules.py` uses Haplogrep's file on both sides. With the
+  exception switched off, 8 of these fail (6 and 2); seen, and restored.
+  `tests/truth/simulation/tally.py` `data_checksums` now records both `rsrs` weights
+  files in a result's header (`tests/test_truth/test_simulation_checksums.py`); it named
+  `weights-rsrs.txt` alone. Text: `DEVIATIONS.md` D1 (2 golden `rsrs` rows), D4 (the
+  exception's two people are moved by the weights now) and D17 (three rows), and HG00844
+  in `explained.tsv`. The sparse-VCF numbers of the review's challenger are in
+  `docs/design/rsrs-weights.md` as a known limit; whether a low-depth VCF should keep
+  Haplogrep's weights is with the owner. The whole suite was not run on the laptop: only
+  the files touched and their neighbours, slow tests included (668 passed).
   In the measurement, with the new weights the exception of A42 (`EHCAW`) acted on 8 of
   5,432 made sequences in place of 32 and on none of the 2,534 real calls (HG04182 is D4
   outright); it is nearly idle on complete input and was left as it is.
