@@ -130,7 +130,7 @@ Without one the missing coverage does far more harm (597 wrong against 50) than 
 These VCFs hold calls from single reads, which a variant caller would mostly not emit, so
 this is not what a real caller's VCF would do.
 
-Whether a VCF that states a low depth should keep Haplogrep's file is the owner's to rule
-(asked 2027-01-02). The case against a DP gate: many VCFs state no DP, and one that lists
-only variants states it only there. If she rules for one, it is one more condition in
-`Classifier._scorer_for`, beside the one for reads, with the same floor and warning.
+The owner ruled on it (2027-01-02, coord ruling R-315: "Leave as built"): every VCF on the
+`rsrs` tree is scored with the new file whatever depth it states, and there is no gate for
+VCFs. A DP gate would also be unreliable: many VCFs state no DP, and one that lists only
+variants states it only there.

@@ -38,6 +38,15 @@ CRAM reads whose mean depth is below 5x are scored with Haplogrep's file, as bef
 their row carries `LOW_DEPTH_WEIGHTS`; everything else is scored with the new one. The row's
 `weights_sha256` names the file that scored it.
 
+A known limit: the floor asks only reads their depth, so a VCF is scored with the new file
+whatever depth it states (the owner's ruling of 2027-01-02). On 3,600 sparse VCFs made from the
+base calls of simulated 0.5x to 2x reads, some with errors or damage, the new file moved 7 calls
+and wrong calls went from 50 to 54 when the covered positions were given as `--callable-bed`;
+without one, 70 moved and wrong calls went from 597 to 607
+([design/rsrs-weights.md](design/rsrs-weights.md#known-limit-a-sparse-low-depth-vcf)). For a VCF
+called from shallow reads, give `--callable-bed`: the missing coverage costs far more than
+either weights file.
+
 The best-scoring haplogroup is not always the call. These rules decide what eveHap reports:
 
 - **Own sites.** eveHap reports a haplogroup only when it observed a defining site of the

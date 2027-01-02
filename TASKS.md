@@ -1485,8 +1485,13 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   `weights-rsrs.txt` alone. Text: `DEVIATIONS.md` D1 (2 golden `rsrs` rows), D4 (the
   exception's two people are moved by the weights now) and D17 (three rows), and HG00844
   in `explained.tsv`. The sparse-VCF numbers of the review's challenger are in
-  `docs/design/rsrs-weights.md` as a known limit; whether a low-depth VCF should keep
-  Haplogrep's weights is with the owner. The whole suite was not run on the laptop: only
+  `docs/design/rsrs-weights.md` as a known limit.
+  **Decision (owner, 2027-01-02, R-315): "Leave as built".** Every VCF on `rsrs` is
+  scored with the new weights whatever depth it states; there is no gate for VCFs. The
+  challenger's 3,600 made sparse VCFs (base calls of 0.5x to 2x reads): with a callable
+  BED 7 calls moved and wrong calls went from 50 to 54; without one 70 moved, 597 to 607.
+  It is recorded as a known limit in the design, `docs/method.md` and
+  `docs/thresholds.md`. The whole suite was not run on the laptop: only
   the files touched and their neighbours, slow tests included (668 passed).
   In the measurement, with the new weights the exception of A42 (`EHCAW`) acted on 8 of
   5,432 made sequences in place of 32 and on none of the 2,534 real calls (HG04182 is D4
