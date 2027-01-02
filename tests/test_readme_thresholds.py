@@ -193,6 +193,8 @@ NOT_THRESHOLDS = {
     "adapters.vcf_text.GZIP_HEAD_BYTES": "how much of a file is read to tell its compression",
     "adapters.vcf_text.LINE_LIMIT": "how long a line is read to say what is wrong with a VCF",
     "adapters.vcf_gunzip.FAULT": "an exit code of the process that decompresses a gzip VCF",
+    "adapters.vcf_gunzip.UNREADABLE": "an exit code of the process that decompresses a gzip VCF",
+    "adapters.vcf_gunzip.READER_LEFT": "an exit code of the process that decompresses a gzip VCF",
     "adapters.vcf_gunzip.DRAIN_BYTES": "how much text is dropped to name a gzip fault; no result",
     "adapters.vcf_gunzip.PIECE_BYTES": "how much of it is read at a time",
     "adapters.vcf_cells.FORMAT_COLUMN": "the VCF format",
