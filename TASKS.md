@@ -1106,6 +1106,12 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   answer comes within 200 lookups; not timed.
   Not done: the fast tier and the whole suite (for the VM); the ten records re-run for
   the task were not looked for by accession.
+  _Tests made quicker (a41-gzip-vcf, 2027-01-02):_ the file classified each record in a
+  run of its own, 54 runs and about 50 s of the fast tier. Its records now go in one FASTA,
+  classified once by each reader on `rcrs` and once on `rsrs`, and each test reads its own
+  record's row: 51 tests, one expectation each, 14 s on the laptop. One test still
+  classifies a record alone, since the others no longer show that. Seen to fail as before
+  with insertions not looked at and with the region started at 578.
 
 - [x] **A42** On complete input a branch is supported when more sites are for it than against, and the contradicted-ancestor rule is not applied _(owner, 2026-12-30; measured)_  
   The owner's goal for 2.0, 2026-12-30: "The end goal for 2.0 should be that we meet or
