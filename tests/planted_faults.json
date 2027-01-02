@@ -2953,6 +2953,17 @@
      "new": "    observations = profile.observations\n    insertions = profile.insertions\n"
     }
    ]
+  },
+  {
+   "id": "V24",
+   "what": "a spelling that does not give the record's own bases back is taken (an insertion at the position before a window written over)",
+   "edits": [
+    {
+     "file": "evehap/core/length_variants.py",
+     "old": "    if not _gives(window, new, bases, reference):\n        return old\n    return new\n",
+     "new": "    return new\n"
+    }
+   ]
   }
  ]
 }

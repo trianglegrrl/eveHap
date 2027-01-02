@@ -17,7 +17,9 @@ small, with rates counted on the tree in use:
 - a guard (``accepted``): the reader's spelling stands unless the new one has fewer
   steps (or as many, in the two C tracts with a T), or the reader's holds an indel nobody
   publishes, and never at the price of ``16189C`` or of ``310C`` turned into anything but
-  the rCRS's T. No more than ``MOST_INSERTED`` bases inserted are looked at.
+  the rCRS's T. No more than ``MOST_INSERTED`` bases inserted are looked at;
+- a last check (``_decided``): a spelling that does not give the record's own bases back
+  is refused, whatever the guard says of it.
 
 The spelling depends on the tree, as scoring does: ``310.1T`` is J2a1a1a's own mutation on
 one tree and ``311T 315.1C`` on another. ``read_in_tree_notation`` runs after this and
@@ -37,7 +39,7 @@ from itertools import product
 from types import MappingProxyType
 
 from evehap.core.polys import DELETED
-from evehap.core.tree_spellings import Combination, StateKey, indels_of
+from evehap.core.tree_spellings import Combination, StateKey, indels_of, local_sequence
 
 #: Costs are thousandths of SAM 2's log-likelihood ratio (Huber et al. 2018, 2.4)
 #: One unit added to or taken from a listed repeat (Huber works an example at 0.4), and a
@@ -465,11 +467,27 @@ def _at_the_edge(window: Window, spelling: Combination) -> bool:
 def _decided(
     window: Window, bases: str, old: Combination, rates: TreeRates, reference: str
 ) -> Combination:
-    """The model's spelling of ``bases`` if the guard takes it, else ``old``."""
+    """The model's spelling of ``bases`` if the guard takes it and it gives ``bases``
+    back, else ``old``.
+
+    The model may put an insertion of its own at the position before the window, where
+    ``old`` may hold one of the record's that is no part of ``bases``; written there it
+    would replace the record's. Such a spelling does not give the window's bases and the
+    reader's stands."""
     new = spell(window, bases, rates, reference)
     if new == old or not accepted(window, old, new, rates, reference):
         return old
+    if not _gives(window, new, bases, reference):
+        return old
     return new
+
+
+def _gives(window: Window, spelling: Combination, bases: str, reference: str) -> bool:
+    """Whether ``spelling`` within ``window`` is the sequence ``bases``."""
+    written = local_sequence(
+        window.first, window.last, dict(spelling.alleles), dict(spelling.insertions), reference
+    )
+    return written == bases
 
 
 def _completions(reading: Reading, reference: str) -> Iterator[tuple[str, Combination]]:

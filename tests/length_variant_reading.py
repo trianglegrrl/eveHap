@@ -17,6 +17,7 @@ from tests.empop_notation_forms import spelled
 
 DATA = Path(evehap.__file__).parent / "data"
 _INSERTED = re.compile(r"(\d+)\.(\d+)([ACGT]+)")
+UNREAD = "N"
 
 
 @lru_cache(maxsize=2)
@@ -32,9 +33,28 @@ def adapter() -> FASTAAdapter:
     return FASTAAdapter(reference_path=str(DATA / "reference" / "rCRS.fasta"))
 
 
+def plain(tokens: str) -> str:
+    """``tokens`` without those of an unread base (``514N``)."""
+    return " ".join(token for token in tokens.split() if not token.endswith(UNREAD))
+
+
+def sequence_given(tokens: str) -> str:
+    """The rCRS with ``tokens``, an N where a token says a base is unread (``514N``): the
+    sequence of the other tokens, and an N wherever putting another base at those
+    positions changes it."""
+    unread = [token[:-1] for token in tokens.split() if token.endswith(UNREAD)]
+    sequence = spelled(plain(tokens))
+    if not unread:
+        return sequence
+    other = {"A": "C", "C": "G", "G": "T", "T": "A"}
+    changed = [position + other[rcrs_sequence()[int(position) - 1]] for position in unread]
+    marked = spelled(" ".join([plain(tokens), *changed]))
+    return "".join(a if a == b else UNREAD for a, b in zip(sequence, marked, strict=True))
+
+
 def profile_of(tokens: str) -> AlleleProfile:
     """The FASTA reader's profile of the rCRS with ``tokens``."""
-    return adapter()._profile("sample", spelled(tokens))
+    return adapter()._profile("sample", sequence_given(tokens))
 
 
 def tokens_of(profile: AlleleProfile) -> list[str]:
@@ -72,3 +92,26 @@ def read(tokens: str, tree: str = "rcrs") -> list[str]:
 def aligned(tokens: str) -> list[str]:
     """What the FASTA reader alone writes for the sequence of ``tokens``."""
     return tokens_of(profile_of(tokens))
+
+
+def sequence_of(profile: AlleleProfile) -> str:
+    """The sequence a profile says: the rCRS with each state that is not its own, an N
+    where the profile has read nothing, and the bases inserted; made with no eveHap code
+    but the profile's own lists."""
+    bases = [
+        base if position in profile.observations else UNREAD
+        for position, base in enumerate(rcrs_sequence(), start=1)
+    ]
+    for position, _, allele in profile.get_variants():
+        bases[position - 1] = "" if allele == "-" else allele
+    for position, inserted in profile.insertions.items():
+        bases[position - 1] += inserted
+    return "".join(bases)
+
+
+def says(profile: AlleleProfile, sequence: str) -> bool:
+    """Whether ``profile`` says ``sequence``: the same bases, but where either is unread."""
+    mine = sequence_of(profile)
+    return len(mine) == len(sequence) and all(
+        UNREAD in (a, b) or a == b for a, b in zip(mine, sequence, strict=True)
+    )

@@ -18,7 +18,7 @@ from evehap.adapters.fasta_switch import FAST, REFERENCE
 from evehap.adapters.hsd import HSDAdapter
 from evehap.core.length_variants import MOST_INSERTED
 from evehap.core.profile import AlleleProfile
-from tests.empop_notation_forms import spelled
+from tests.empop_notation_forms import motif, spelled
 from tests.length_variant_reading import (
     DATA,
     aligned,
@@ -26,6 +26,7 @@ from tests.length_variant_reading import (
     joined,
     profile_of,
     read,
+    sequence_of,
     tokens_of,
 )
 
@@ -80,6 +81,67 @@ def test_that_insertion_is_one_run_of_bases() -> None:
     bases = ("ACGGT" * MOST_INSERTED)[: MOST_INSERTED + 6]
     tokens = " ".join(f"62.{i}{base}" for i, base in enumerate(bases, start=1))
     assert [len(token.partition(".1")[2]) for token in aligned(tokens)] == [len(bases)]
+
+
+# --- the profile still says the record's own bases (review of the build, 2027-01-02)
+
+#: Sequences that the step must hand back as the same bases, whatever it lists. The first
+#: has bases inserted at 301, the anchor before the 302-318 region, and one inside it: the
+#: model put its own insertion at 301 and wrote over the record's, so that the rCRS with
+#: them was listed ``301.1C 309d`` and fell from H2a2a1 1.000 to R 0.515, and J1c with them
+#: stayed J1c with the wrong list. The rest are controls: readings that change and keep
+#: their bases
+SAME_BASES = [
+    pytest.param("rcrs", "301.1G 303.1A", id="an insertion at the anchor before 302-318"),
+    pytest.param("rsrs", "301.1G 303.1A", id="the same on rsrs"),
+    pytest.param("rcrs", motif("J1c") + " 301.1G 303.1A", id="the same in J1c"),
+    pytest.param("rcrs", "309.1C 315.1C", id="A39's tract"),
+    pytest.param("rcrs", "310C 315d", id="SWGDAM example 27"),
+    pytest.param("rcrs", "513A 523d 524d", id="M30a's repeat"),
+    pytest.param("rcrs", "16183C 16188T 16189C 16193.1C", id="SWGDAM example 9"),
+]
+
+
+@pytest.mark.parametrize(("tree", "tokens"), SAME_BASES)
+def test_the_profile_read_anew_is_the_sequence_that_was_given(tree: str, tokens: str) -> None:
+    profile = classifier(tree).read_length_variants(profile_of(tokens))
+    assert sequence_of(profile) == spelled(tokens)
+
+
+@pytest.mark.parametrize(("tree", "tokens"), SAME_BASES)
+def test_the_reader_s_profile_is_that_sequence_too(tree: str, tokens: str) -> None:
+    """The check on ``sequence_of``: it rebuilds what the reader was given."""
+    assert sequence_of(profile_of(tokens)) == spelled(tokens)
+
+
+def test_a_spelling_that_is_not_the_record_s_bases_is_refused() -> None:
+    """The reader's own list stands (``301.1GA 302C 303A``)."""
+    assert read("301.1G 303.1A") == aligned("301.1G 303.1A")
+
+
+#: Six C inserted after 16195, past the tract's last C (MZ459839.1 and MZ460087.1): one
+#: event of the sequence, which no source writes in pieces
+SIX_C = " ".join(f"16195.{index}C" for index in range(1, 7))
+
+
+def test_the_reader_writes_six_inserted_c_as_one_insertion() -> None:
+    assert aligned(SIX_C) == ["16195.1CCCCCC"]
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="TASKS.md A45, a known issue: it comes out 16191.1CCA 16192T 16193.1CCC 16194C "
+    "16195C, five private variants for one, and the rCRS with it falls from 1.000 high to "
+    "0.500 low (MZ459839.1, MZ460087.1; the call, H2a2a1, stays)",
+)
+@pytest.mark.parametrize("tree", ["rcrs", "rsrs"])
+def test_an_insertion_no_source_publishes_is_not_cut_into_pieces(tree: str) -> None:
+    assert read(SIX_C, tree) == ["16195.1CCCCCC"]
+
+
+def test_cut_into_pieces_it_is_still_the_record_s_bases() -> None:
+    profile = classifier("rcrs").read_length_variants(profile_of(SIX_C))
+    assert sequence_of(profile) == spelled(SIX_C)
 
 
 # --- an unread base (TASKS.md A38)
