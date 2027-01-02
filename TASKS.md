@@ -1622,6 +1622,8 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   `mitoleaf` the same 27 calls, FASTA and HSD, each scorer the same bytes; GenBank 17 of
   3,000; golden set 1 of 129. The three rules move no call, score or quality in those
   sets (45 and 41 rows differ, in the observed and supporting counts only).
+  Rebased again onto `5118a81` (tests, documents and CI only below it; the package's
+  diff is the same bytes, `f2e2cdc` is now `6b80f9b`), the comparisons not repeated.
   **Not yet run:** the truth simulation, VCF and read input, the fast tier, the whole
   suite, the Mac fast tier, and the time on a quiet machine.
 

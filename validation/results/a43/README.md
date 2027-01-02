@@ -14,6 +14,12 @@ pinned tree, compared row by row on every field of the JSON rows but provenance 
 `tree`, `provenance`). The numbers below are the second run's; the first gave the same for
 every set it had.
 
+The branch was rebased once more afterwards, onto `5118a81`, which differs from `0ca4c01`
+in tests, documents and CI only: the package's diff from its base is the same, byte for
+byte, and the runs were not repeated. The commits named on this page are now `c9312f8`
+(the build, `8806e9d` here), `75bc75e` (the refactor, `96959bb`) and `6b80f9b` (the
+change as it stands, `f2e2cdc`).
+
 ## The data
 
 - **Tree.** The pinned mitoLeaf tree, sha256
