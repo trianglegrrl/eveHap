@@ -160,6 +160,10 @@ THRESHOLDS: dict[str, tuple[Any, str | Callable[[Any], str]]] = {
 
 #: Numeric constants that are not thresholds, and why
 NOT_THRESHOLDS = {
+    # A weights file someone gives (TASKS.md H12, docs/cli.md)
+    "tree_weights.LAST_POSITION": "the length of the rCRS",
+    "tree_weights.MAX_WEIGHTS_BYTES": "how much of a file is read",
+    "tree_weights.SHOWN": "printing",
     "adapters.microarray.NAMES_SHOWN": "printing",
     "adapters.hsd_notes.SKIPPED_SHOWN": "printing",
     "adapters.hsd_notes.PLACEHOLDER": "the rCRS's position without a base, not a limit",

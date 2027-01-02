@@ -24,7 +24,7 @@ evehap.classify(path, *, tree_type=None, input_format="auto", tree=None, root=No
                 damage_filter=False, library_type=None, method="auto", min_depth=None,
                 min_major_fraction=None, top_n=None, sample_id=None,
                 include_filtered=False, callable_bed=None,
-                notation=None) -> list[HaplogroupResult]
+                notation=None, weights=None) -> list[HaplogroupResult]
 ```
 
 Each keyword is the `evehap classify` option of its name (`input_format` is `--format`),
@@ -65,7 +65,16 @@ Weights:
   [method.md](method.md#scoring-and-back-off)). Pass `weights-rsrs.txt` yourself to score
   every sample with Haplogrep's file.
 - Any other XML tree is unweighted unless you pass its weights file, and says so with an
-  `UnweightedTreeWarning`. `evehap classify --tree` uses the weights of the `--tree-type`.
+  `UnweightedTreeWarning`. `evehap classify --tree` uses the weights of the `--tree-type`
+  unless the tree has its own: `evehap.classify(path, tree=..., weights=...)` is
+  `--weights`, a weights file's path or `"none"` ([cli.md](cli.md)), and checks the file as
+  the command does. `Phylotree.load(tree, weights_path)` and `Classifier(...,
+  weights_path=...)` do not check a file: they read it as they read the bundled ones,
+  skipping a line they cannot read. `evehap.tree_weights.checked_weights(path)` is the
+  check, and raises `WeightsRefused` (a `ValueError`) naming the line; its `.weights` is
+  the table, and `Classifier(phylotree, reference=..., weights=table)` scores with it
+  without reading a file, which is what the command does. Weights given so, or as a file,
+  score reads of any depth: the 5x floor is for the weights eveHap derives.
 - A mitoLeaf JSON tree has no weights file: loaded without one, it is scored with weights
   derived from its own branch counts (`Phylotree.derived_weights`,
   [method.md](method.md#scoring-and-back-off)), but for BAM or CRAM reads below 5x mean

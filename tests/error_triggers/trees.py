@@ -1,8 +1,10 @@
 """The errors that --tree, --tree-type and a tree file that cannot be read cause
-(TASKS.md M7)."""
+(TASKS.md M7), and a weights file given for a tree (H12)."""
 
 from __future__ import annotations
 
+import hashlib
+import json
 import os
 import shutil
 from pathlib import Path
@@ -69,11 +71,136 @@ def _tree_root_unknown(tmp: Path) -> list[str]:
     return _classify(_hsd(tmp), "--tree", tree)
 
 
+MADE = Path(__file__).resolve().parent.parent / "fixtures" / "own_weights"
+MADE_TREE = MADE / "tree.xml"
+WEIGHTS_FIX = "give the tree's own weights file with --weights, or --weights none"
+
+
+def _with_weights(tmp: Path, name: str, content: str | bytes | None) -> list[str]:
+    """The hand-written tree classified with a weights file of ``content`` (None: no file)."""
+    weights = tmp / name
+    if content is not None:
+        weights.write_bytes(content if isinstance(content, bytes) else content.encode())
+    return _classify(
+        _hsd(tmp), "--tree", str(MADE_TREE), "--root", "rcrs", "--weights", str(weights)
+    )
+
+
+def _weights_without_tree(tmp: Path) -> list[str]:
+    return _classify(_hsd(tmp), "--weights", str(MADE / "weights.txt"))
+
+
+def _weights_missing(tmp: Path) -> list[str]:
+    return _with_weights(tmp, "missing-weights.txt", None)
+
+
+def _weights_not_text(tmp: Path) -> list[str]:
+    return _with_weights(tmp, "binary-weights.txt", b"73G\t5.0\n\xff\xfe\n")
+
+
+def _weights_bad_line(tmp: Path) -> list[str]:
+    return _with_weights(tmp, "bad-weights.txt", "73G\t5.0\n263G\t-1\n")
+
+
+def _weights_twice(tmp: Path) -> list[str]:
+    return _with_weights(tmp, "twice-weights.txt", "73G\t5.0\n73G\t6.0\n")
+
+
+def _weights_of_another_tree(tmp: Path) -> list[str]:
+    return _with_weights(tmp, "other-weights.txt", "3A\t2.0\n5C\t3.0\n")
+
+
+def _recorded_weights_changed(tmp: Path) -> list[str]:
+    """A tree as ``evehap download`` saves one from an archive, its weights file edited
+    since."""
+    tree = tmp / "stored-tree.xml"
+    shutil.copy(MADE_TREE, tree)
+    _write(tmp / "stored-tree.weights.txt", "73G\t5.0\n")
+    manifest = {
+        "file": tree.name,
+        "sha256": hashlib.sha256(tree.read_bytes()).hexdigest(),
+        "weights_file": "stored-tree.weights.txt",
+        "weights_sha256": "0" * 64,
+    }
+    _write(tmp / "stored-tree.xml.manifest.json", json.dumps(manifest))
+    return _classify(_hsd(tmp), "--tree", str(tree), "--root", "rcrs")
+
+
 def _info_bad_tree(tmp: Path) -> list[str]:
     return ["info", _write(tmp / "bad-tree.xml", "not a tree")]
 
 
 TREE_TRIGGERS = [
+    Trigger(
+        "weights-without-tree",
+        _weights_without_tree,
+        2,
+        None,
+        None,
+        "--weights gives the weights of a --tree file",
+        "give --tree, or leave --weights out",
+        sites=("run.py:_check_weights",),
+    ),
+    Trigger(
+        "weights-missing",
+        _weights_missing,
+        3,
+        "missing-weights.txt",
+        None,
+        "no such file",
+        WEIGHTS_FIX,
+        sites=("tree_weights.py:_content", "tree_weights.py:_read_once"),
+    ),
+    Trigger(
+        "weights-not-text",
+        _weights_not_text,
+        3,
+        "binary-weights.txt",
+        None,
+        "not UTF-8 text",
+        WEIGHTS_FIX,
+        sites=("tree_weights.py:checked_text", "tree_weights.py:_read_once"),
+    ),
+    Trigger(
+        "weights-bad-line",
+        _weights_bad_line,
+        3,
+        "bad-weights.txt",
+        "line 2",
+        "a weight is a number from 1 to 10",
+        WEIGHTS_FIX,
+        sites=("tree_weights.py:_line_weight", "tree_weights.py:_read_once"),
+    ),
+    Trigger(
+        "weights-twice",
+        _weights_twice,
+        3,
+        "twice-weights.txt",
+        "line 2",
+        "73G has another weight on line 1",
+        WEIGHTS_FIX,
+        sites=("tree_weights.py:weights_of_text", "tree_weights.py:_read_once"),
+    ),
+    Trigger(
+        "weights-of-another-tree",
+        _weights_of_another_tree,
+        3,
+        "other-weights.txt",
+        None,
+        "names no mutation of the tree",
+        WEIGHTS_FIX,
+        sites=("tree_weights.py:check_fit", "cli.py:_exit_reference_data"),
+    ),
+    Trigger(
+        "recorded-weights-changed",
+        _recorded_weights_changed,
+        3,
+        "stored-tree.weights.txt",
+        None,
+        "is not the weights file downloaded with",
+        "run the evehap download command again with --force",
+        sites=("tree_weights.py:_read_once", "tree_weights.py:recorded_weights"),
+    ),
     Trigger(
         "tree-unreadable",
         _tree_unreadable,

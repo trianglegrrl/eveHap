@@ -61,6 +61,10 @@ Options:
   --tree TEXT                     Tree file to use in place of the bundled one: PhyloTree XML, or
                                   mitoLeaf JSON. A file name that is not a path here is looked for
                                   in the data directory (evehap download)
+  --weights TEXT                  With --tree: the tree's own weights file (Haplogrep's format: a
+                                  mutation, a tab and a weight from 1 to 10 on each line), or 'none'
+                                  to weigh every mutation the same. Default: the weights evehap
+                                  download saved with the tree, else those of --tree-type
   --root [rcrs|rsrs]              With an XML --tree: the root its polys are written against
                                   (default: inferred from the tree; a tree that does not show it is
                                   refused)
@@ -163,6 +167,32 @@ on rCRS) are bundled; `mitoleaf` reads a downloaded mitoLeaf tree: the `--tree` 
 tree, read as another `--tree-type`, is scored with that type's weights; eveHap warns and names
 `--tree-type rcrs17`, and the exit code does not change. [Phylogenetic trees](method.md#phylogenetic-trees) describes each tree and
 the names it produces.
+
+`--weights PATH` scores a PhyloTree XML `--tree` with its own weights file, as Haplogrep 3
+tree packages ship one (`weights.txt` beside `tree.xml`); `--weights none` scores it with
+every mutation weighing the same. Without `--weights`, a tree that `evehap download` saved
+from an archive together with its `weights.txt` is scored with those weights; any other tree
+file is scored with the weights of its `--tree-type`, which were made for another tree, and
+eveHap warns of that (a `weights.txt` lying beside the tree is named in the warning, not
+read). The file is checked before anything is scored, and a file that fails exits 3 with no
+row written:
+
+- at most 16 MiB of UTF-8 text; blank lines and lines starting `#` are skipped;
+- each other line is a mutation, a tab and a weight; further columns are ignored;
+- a mutation is spelled as Haplogrep's files spell one (`73G`, `8281d`, `573.XC`, `455.1T`,
+  `152C!`), at a position from 1 to 16569;
+- a weight is a number from 1 to 10; a mutation may not have two weights;
+- at least one line must name a mutation of the tree.
+
+A mutation of the tree without a line weighs 5.0. eveHap counts those, and the lines that
+name no mutation of the tree, in one warning on stderr, under `-q` too: a tree's own file has
+none of the first. The file scores every row, reads below 5x mean depth included: the 5x
+floor of the mitoLeaf and rsrs weights does not apply, because it was measured for weights
+eveHap makes itself and nothing is measured for a file it is given (Haplogrep's own files
+for the bundled trees score reads of any depth too). The file is read once: the check, the
+row's `weights_sha256` and the scores all come from the same bytes. The row's
+`weights_sha256` is the file's and its `options` holds `weights=` and the path (`none` for
+none). `--weights` without `--tree`, or with a mitoLeaf tree, is a usage error (exit 2).
 
 eveHap prints each error as one line on stderr. The line names the file, and the line, record
 or sample where one applies. It says what eveHap expected and what to do: where an option or
@@ -309,9 +339,15 @@ evehap classify sample.bam --tree tree.xml --tree-type rcrs
 - The file is saved as `--name`, else under the last part of the URL's path, with any character
   outside letters, digits, `.`, `_` and `-` made `_`. The name never comes from the server. It
   must end `.xml` or `.json`, and names starting `mitoleaf_` are eveHap's own.
-- At most 64 MiB (32 MiB for JSON). From an archive one file is read, in memory: `--member`,
+- At most 64 MiB (32 MiB for JSON). From an archive the tree is read, in memory: `--member`,
   else its only `tree.xml`, else its only `.xml` or `.json` file. Nothing is unpacked or run. A
   member compressed other than by deflate (bzip2, LZMA) is refused: unpack it yourself.
+- The `weights.txt` in the same directory of the archive as an XML tree, as Haplogrep 3 tree
+  packages have it, is saved beside the tree as `<tree name without .xml>.weights.txt`, and
+  the manifest records it (`weights_file`, `weights_member`, `weights_sha256`). It is checked
+  as `classify --weights` checks a file, and an archive whose weights fail is not saved.
+  `classify --tree` then scores the tree with it; if the file is gone or has another sha256
+  than the manifest records, `classify` exits 3 rather than score with other weights.
 - With `--sha256`, the downloaded file (the archive, if it is one) must have it, or nothing is
   saved. Without it, stderr says the file is not verified. The sha256 is printed either way and
   written to the manifest, with the URL (without its query string, which may hold a token).
@@ -319,9 +355,10 @@ evehap classify sample.bam --tree tree.xml --tree-type rcrs
   manifest records: the same URL, query string included (recorded as a hash), the same
   `--member` or none, and the same `--sha256` if one is given. Otherwise the download exits 1,
   says what is there, and replaces it only with `--force`.
-- An XML tree is scored with the weights of `--tree-type` (`rcrs`, `rsrs` or `rcrs17`), not
-  with any weights file published beside it, and `classify` warns of that on stderr, under
-  `-q` too; `--root rsrs` states an RSRS root eveHap cannot
+- An XML tree saved without weights (a `.xml` URL, or an archive with no `weights.txt`
+  beside the tree) is scored with the weights of `--tree-type` (`rcrs`, `rsrs` or `rcrs17`),
+  and `classify` warns of that on stderr, under `-q` too: give its weights file with
+  `--weights`. `--root rsrs` states an RSRS root eveHap cannot
   infer. eveHap has not measured its accuracy on any tree but the bundled ones and the pinned
   mitoLeaf tree.
 - The tree's licence is yours to keep: read it before you download, and before you share

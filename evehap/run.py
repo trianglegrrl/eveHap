@@ -31,7 +31,7 @@ from evehap.core.classifier import (
 from evehap.core.damage import DamageFilter
 from evehap.core.derived_weights import weights_sha256
 from evehap.core.library import DOUBLE_STRANDED, LIBRARY_TYPES
-from evehap.core.phylotree import Phylotree
+from evehap.core.phylotree import Phylotree, UnweightedTreeWarning
 from evehap.core.reported import DEFAULT_TOP_N
 from evehap.core.roots import (
     RootNotInferredError,
@@ -39,6 +39,7 @@ from evehap.core.roots import (
     rcrs_sequence,
     rsrs_root_sequence,
 )
+from evehap.core.scorer import KulczynskiScorer
 from evehap.core.weights import low_depth_weights_path
 from evehap.debug import echo_traceback
 from evehap.download_pins import DOWNLOAD_RESOURCES, pinned_mismatch
@@ -58,6 +59,16 @@ from evehap.output.result import HaplogroupResult, as_typed_line
 from evehap.reference_fasta import ReferenceRefused, rcrs_name
 from evehap.resources import TREE_TYPES
 from evehap.tree_store import looked_in, manifest_note, resolve_tree
+from evehap.tree_weights import (
+    BY_TYPE,
+    NONE,
+    PACKAGE_WEIGHTS_NAME,
+    RECORDED,
+    Weights,
+    check_fit,
+    given_weights,
+    recorded_weights,
+)
 
 BUNDLED_REFERENCE: Path = Path(TREE_TYPES["rcrs"]["reference"])
 #: How a row's provenance names it
@@ -175,6 +186,7 @@ class ClassifyOptions(NamedTuple):
     include_filtered: bool = False
     callable_bed: str | None = None
     notation: str | None = None
+    weights: str | None = None
 
 
 class CheckedOptions(NamedTuple):
@@ -241,11 +253,16 @@ def check_options(input_files: Sequence[str], options: ClassifyOptions) -> Check
         )
     tree_type = _tree_type_for(options.tree, options.tree_type)
     _check_root(options.root, options.tree, tree_type)
+    _check_weights(options.weights, options.tree, tree_type)
     return CheckedOptions(tree_type, bam_options, dmg_filter, callable_positions)
 
 
 def _recorded_options(
-    options: ClassifyOptions, checked: CheckedOptions, tree: str | None, tree_type: str
+    options: ClassifyOptions,
+    checked: CheckedOptions,
+    tree: str | None,
+    tree_type: str,
+    weights: Weights,
 ) -> tuple[tuple[str, object], ...]:
     """The options a row records in its ``options`` column, in order."""
     bam_options, dmg_filter, root = checked.bam_options, checked.dmg_filter, options.root
@@ -265,6 +282,8 @@ def _recorded_options(
         # Recorded only when given: rows read by a stated notation differ visibly from
         # those read by the default (TASKS.md B23)
         *((("notation", options.notation),) if options.notation else ()),
+        # A tree given weights of its own, or none: the file read (TASKS.md H12)
+        *((("weights", weights.path or NONE),) if weights.own else ()),
     )
 
 
@@ -279,16 +298,17 @@ def load_run(options: ClassifyOptions, checked: CheckedOptions, quiet: bool) -> 
     for note in () if quiet else found_notes:
         say(note)
     bam_options, dmg_filter = checked.bam_options, checked.dmg_filter
-    recorded = _recorded_options(options, checked, tree, tree_type)
+    weights = _weights(options.weights, tree, tree_type)
+    recorded = _recorded_options(options, checked, tree, tree_type, weights)
     # The reference is checked first, the quickest refusal; then the tree and weights
     # are hashed before anything is read, so the rows name the files as they were
     # loaded and a Ctrl-C here loses no finished row (TASKS.md G5)
     reference_path = _reference_path(tree_type)
     sequence = _check_reference(reference_path)
-    provenance = _provenance(tree, tree_type, sequence, recorded)
+    provenance = _provenance(tree, tree_type, sequence, recorded, weights)
     top_n = options.top_n or DEFAULT_TOP_N
     classifier = _load_classifier(
-        tree, tree_type, reference_path, options.method, quiet, top_n, root
+        tree, tree_type, reference_path, options.method, quiet, top_n, root, weights
     )
     adapter_args = (
         options.sample_id,
@@ -304,15 +324,16 @@ def load_run(options: ClassifyOptions, checked: CheckedOptions, quiet: bool) -> 
         adapter_args,
         tree or tree_type,
         provenance,
-        _low_depth_weights_sha256(tree_type),
+        _low_depth_weights_sha256(tree_type, weights),
     )
 
 
-def _low_depth_weights_sha256(tree_type: str) -> str | None:
+def _low_depth_weights_sha256(tree_type: str, weights: Weights) -> str | None:
     """sha256 of the weights file that scores reads below the depth floor in place of the
-    --tree-type's (TASKS.md A44); None for a tree type whose weights have no stand-in. The
-    classifier has read the file by now (``KulczynskiScorer.low_depth``)."""
-    weights_path = _weights_path(tree_type)
+    --tree-type's (TASKS.md A44); None for a tree type whose weights have no stand-in, and
+    for a tree scored with weights of its own, or none, which score reads of any depth
+    (H12). The classifier has read the file by now (``KulczynskiScorer.low_depth``)."""
+    weights_path = None if weights.own else _weights_path(tree_type)
     return file_sha256(low_depth_weights_path(weights_path) if weights_path else None)
 
 
@@ -332,15 +353,19 @@ def _provenance(
     tree_type: str,
     sequence: str,
     options: tuple[tuple[str, object], ...],
+    weights: Weights,
 ) -> Provenance:
     """The run's provenance (TASKS.md G5): the tree and weights ``_load_classifier``
     reads, hashed, the bundled rCRS and the name of its ``sequence``, and ``options``;
     ReferenceDataError (exit 3), as for a file that cannot be loaded, if one cannot be
     read."""
-    weights_path = _weights_path(tree_type)
+    # Weights of the tree's own were read once, when they were chosen: their sha256 is
+    # that of the bytes that score, and the file is not opened here (TASKS.md H12)
+    weights_path = None if weights.own else weights.path
     tree_path = _tree_path(tree, tree_type)
     try:
-        return run_provenance(tree_path, weights_path, BUNDLED_REFERENCE_NAME, sequence, options)
+        made = run_provenance(tree_path, weights_path, BUNDLED_REFERENCE_NAME, sequence, options)
+        return replace(made, weights_sha256=weights.sha256) if weights.own else made
     except OSError as e:
         unread = str(e.filename) if e.filename is not None else str(tree_path)
         given = tree is not None and unread == str(tree_path)
@@ -420,6 +445,41 @@ def _check_root(root: str | None, tree: str | None, tree_type: str) -> None:
         )
 
 
+def _check_weights(weights: str | None, tree: str | None, tree_type: str) -> None:
+    """Refuse --weights but with a PhyloTree XML --tree (TASKS.md H12): a bundled tree has
+    its weights, and a mitoLeaf tree is weighted by its own branch counts.
+
+    Raises:
+        OptionError: For --weights without --tree, with a mitoLeaf tree, or empty
+    """
+    if weights is None:
+        return
+    if weights == "":
+        raise OptionError(
+            "--weights is empty: give the tree's weights file, or none, or leave --weights out"
+        )
+    if not tree:
+        raise OptionError(
+            "--weights gives the weights of a --tree file; give --tree, or leave --weights "
+            "out (a bundled tree is scored with its own)"
+        )
+    if tree_type == MITOLEAF_TREE_TYPE:
+        raise OptionError(
+            "--weights applies to a PhyloTree XML --tree; a mitoLeaf tree is weighted by its "
+            "own branch counts; leave --weights out"
+        )
+
+
+def _weights(given: str | None, tree: str | None, tree_type: str) -> Weights:
+    """The weights the run scores its tree with (TASKS.md H12): --weights, a file or none;
+    else those a download saved with the --tree file; else the --tree-type's
+    (``_weights_path``). ReferenceDataError (exit 3) if the file chosen cannot be used."""
+    if given is not None:
+        return given_weights(given)
+    recorded = recorded_weights(tree) if tree and tree_type != MITOLEAF_TREE_TYPE else None
+    return recorded or Weights(_weights_path(tree_type))
+
+
 def _reference_path(tree_type: str) -> str:
     """The bundled reference of ``tree_type``, the rCRS every input is read against
     (--reference, which could name another file holding it, was removed in 2.0);
@@ -480,9 +540,15 @@ def _weights_path(tree_type: str) -> str | None:
     return weights_path
 
 
-def _tree_line(tree: str | None, tree_type: str) -> str:
+def _tree_line(tree: str | None, tree_type: str, weights: Weights = Weights(None)) -> str:
     """The progress line naming the tree used: the bundled one for --tree-type, or the
-    --tree file with the weights it is scored with (TASKS.md D1)."""
+    --tree file with the weights it is scored with (TASKS.md D1, H12)."""
+    if tree and weights.own:
+        how = {
+            NONE: "every mutation weighing the same",
+            RECORDED: f"with the weights downloaded with it, {as_typed_line(str(weights.path))}",
+        }.get(weights.how, f"with the weights of {as_typed_line(str(weights.path))}")
+        return f"Tree: {as_typed_line(tree)} (a custom tree, {how})"
     if tree and tree_type == MITOLEAF_TREE_TYPE:
         return (
             f"Tree: {as_typed_line(tree)} (a mitoLeaf tree, weighted by its own branch counts; "
@@ -519,13 +585,15 @@ def _load_phylotree(
     tree_line: str,
     quiet: bool,
     root: str | None = None,
+    ignore: tuple[type, ...] = (),
 ) -> Phylotree:
     """Load the tree, from the --root ``root`` if given, and, unless ``quiet``, say which
     tree and reference are used (``tree_line``); ReferenceDataError (exit 3) if the tree
-    cannot be read, its root cannot be inferred, or it has no haplogroup."""
+    cannot be read, its root cannot be inferred, or it has no haplogroup. A warning of
+    the ``ignore`` class is not said."""
     root_sequence = ROOT_CHOICES[root]() if root else None
     try:
-        with _tree_warnings(tree_path):
+        with _tree_warnings(tree_path, ignore):
             phylotree = Phylotree.load(tree_path, weights_path, root_sequence)
         if len(phylotree.nodes) <= 1:
             raise ReferenceDataError(
@@ -610,7 +678,18 @@ def _warn_of_another_trees_weights(tree_path: str, tree_type: str) -> None:
     say(
         f"Warning: {as_typed_line(tree_path)}: this is not the bundled {tree_type} tree, and "
         f"is scored with the weights of --tree-type {tree_type}, which were made for that tree"
+        f"{_weights_beside(tree_path)}"
     )
+
+
+def _weights_beside(tree_path: str) -> str:
+    """What to add to the warning above when a ``weights.txt`` lies beside the tree, as
+    in a Haplogrep 3 tree package: it is not read unless --weights gives it (TASKS.md
+    H12)."""
+    beside = Path(tree_path).with_name(PACKAGE_WEIGHTS_NAME)
+    if not beside.is_file():
+        return ""
+    return f"; a weights.txt lies beside it: give --weights {as_typed_line(str(beside))} to use it"
 
 
 def _warn_if_not_pinned(tree_path: str) -> None:
@@ -663,23 +742,38 @@ def _load_classifier(
     quiet: bool,
     top_n: int = DEFAULT_TOP_N,
     root: str | None = None,
+    weights: Weights | None = None,
 ) -> Classifier:
     """The classifier for the tree chosen (read from the --root ``root`` if given),
-    listing ``top_n`` alternatives. It is given the bundled rCRS; ``reference_path``,
-    already checked to hold it, is only named."""
+    listing ``top_n`` alternatives, scored with ``weights`` (default: the --tree-type's).
+    It is given the bundled rCRS; ``reference_path``, already checked to hold it, is only
+    named."""
     tree_path = _tree_path(tree, tree_type)
-    said = bool(tree) and _warn_if_build17_under_another_type(tree_path, tree_type)
-    # A custom --tree is scored with the --tree-type's weights; a missing file exits 3
-    weights_path = _weights_path(tree_type)
-    tree_line = _tree_line(tree, tree_type)
-    phylotree = _load_phylotree(tree_path, weights_path, reference_path, tree_line, quiet, root)
-    if tree and not said:  # once the tree has loaded: one that cannot gets its error alone
+    # A custom --tree is scored with the --tree-type's weights unless it has its own
+    # (TASKS.md H12); a missing file exits 3
+    weights = weights or Weights(_weights_path(tree_type))
+    by_type = bool(tree) and weights.how == BY_TYPE
+    said = by_type and _warn_if_build17_under_another_type(tree_path, tree_type)
+    tree_line = _tree_line(tree, tree_type, weights)
+    # Weights of the tree's own are a table already read and checked, or none: the tree
+    # is loaded without a weights file, its warning of that is not news, and a bundled
+    # tree's file given as --tree, which loads with its bundled weights, is cleared of them
+    type_path = None if weights.own else weights.path
+    ignore = (UnweightedTreeWarning,) if weights.own else ()
+    phylotree = _load_phylotree(
+        tree_path, type_path, reference_path, tree_line, quiet, root, ignore
+    )
+    if weights.own:
+        phylotree.weights_path = None
+    check_fit(weights, tree_path, phylotree, KulczynskiScorer.DEFAULT_WEIGHT)
+    if by_type and not said:  # once the tree has loaded: one that cannot gets its error alone
         _warn_of_another_trees_weights(tree_path, tree_type)
     return Classifier(
         phylotree,
         method=method,
         reference=rcrs_sequence(),
-        weights_path=weights_path,
+        weights_path=type_path,
+        weights=weights.checked.weights if weights.checked else None,
         top_n=top_n,
     )
 

@@ -20,7 +20,7 @@ HAS_GIT = shutil.which("git") is not None and (ROOT / ".git").exists()
 needs_git = pytest.mark.skipif(not HAS_GIT, reason="needs a git checkout")
 README = FIXTURES / "README.md"
 #: Directories whose own README records their files
-DOCUMENTED_DIRECTORIES = ("circularmapper", "golden", "mitoleaf")
+DOCUMENTED_DIRECTORIES = ("circularmapper", "golden", "mitoleaf", "own_weights")
 #: Directories whose files say in their header how they were made
 SELF_DESCRIBED_DIRECTORIES = ("arrays",)
 #: Directories the README's table records file by file

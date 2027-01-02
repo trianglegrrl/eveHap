@@ -40,18 +40,17 @@ def classify(
     include_filtered: bool = False,
     callable_bed: str | None = None,
     notation: str | None = None,
+    weights: str | None = None,
 ) -> list[HaplogroupResult]:
     """Classify every sample of one input file: the rows ``evehap classify PATH -q``
     writes, in file order, with the same ``tree`` and ``provenance``.
 
-    Each keyword is the ``evehap classify`` option of its name, with its default.
-    ``tree_type`` None is the option not given: rcrs, or mitoleaf for a .json ``tree``.
-    A sample or file that cannot be read gets a row with status ``error``, as on the
-    command line.
+    Each keyword is the ``evehap classify`` option of its name, with its default
+    (``tree_type`` None: rcrs, or mitoleaf for a .json ``tree``). A sample or file that
+    cannot be read gets a row with status ``error``, as on the command line.
 
     Raises:
-        FileNotFoundError: If there is no file at ``path``
-        PermissionError: If it cannot be read
+        FileNotFoundError, PermissionError: No file at ``path``, or one that cannot be read
         ValueError: For a keyword the command line refuses (exit 2 there)
         evehap.errors.ReferenceDataError: If the tree, its weights or the reference
             cannot be loaded (exit 3 there), with the command's message

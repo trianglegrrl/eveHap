@@ -93,8 +93,11 @@ resource; it never calls a resource current that it could not check.
   `mitoleaf_tree.json`, in the data directory. Any other downloaded tree is named to classify
   with `--tree NAME` or `--tree PATH`. The pipelines take a path.
 - A tree other than the bundled ones and the pinned mitoLeaf tree can move calls, and
-  eveHap's accuracy is not measured on it. classify scores an XML tree with the `--tree-type`
-  weights, not with weights published beside it.
+  eveHap's accuracy is not measured on it. From a `.zip` archive the `weights.txt` beside an
+  XML tree is saved too, as `<tree name without .xml>.weights.txt`, checked and recorded in
+  the manifest, and classify scores the tree with it (exit 3 if that file is gone or
+  changed). classify scores an XML tree saved without weights with the `--tree-type`
+  weights and warns of it: give its weights file with `classify --weights`.
 - The licence of a tree fetched with `--url` is the user's to keep; eveHap bundles none.
 - A second `--url` download to a name already taken is kept only when it asks for what the
   manifest records (URL with its query string, `--member`, `--sha256`); otherwise it exits 1,

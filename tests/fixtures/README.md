@@ -10,6 +10,7 @@ The other directories record their own files:
   README and `make.sh`).
 - `golden/`: 129 public 1000 Genomes phase 3 sequences and Haplogrep 3's calls (its README).
 - `mitoleaf/`: a 56-node fragment of the mitoLeaf tree, MPL-2.0 (its README).
+- `own_weights/`: a small tree, its weights file and five samples, written by hand (its README).
 - `arrays/`: two synthetic 23andMe-format files; each file's header says how it was made.
 
 ## Files

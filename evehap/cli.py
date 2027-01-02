@@ -198,6 +198,13 @@ def main(debug: bool) -> None:
     "(evehap download)",
 )
 @click.option(
+    "--weights",
+    required=False,
+    help="With --tree: the tree's own weights file (Haplogrep's format: a mutation, a tab "
+    "and a weight from 1 to 10 on each line), or 'none' to weigh every mutation the same. "
+    "Default: the weights evehap download saved with the tree, else those of --tree-type",
+)
+@click.option(
     "--root",
     type=click.Choice(sorted(OPTION_CHOICES["root"])),
     default=None,
@@ -308,6 +315,7 @@ def classify(
     output_format: str,
     json_output: str | None,
     tree: str | None,
+    weights: str | None,
     root: str | None,
     damage_filter: bool,
     library_type: str | None,
@@ -339,6 +347,7 @@ def classify(
         include_filtered=include_filtered,
         callable_bed=callable_bed,
         notation=notation,
+        weights=weights,
     )
     outputs = Outputs(output, output_format, json_output)
     checked = _checked_options(input_files, options, outputs)

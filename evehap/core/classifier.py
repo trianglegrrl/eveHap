@@ -127,18 +127,19 @@ class Classifier:
         reference: str | None = None,
         weights_path: str | None = None,
         top_n: int = DEFAULT_TOP_N,
+        weights: dict[str, float] | None = None,
     ) -> None:
         """Initialize classifier.
 
         Args:
             phylotree: Phylotree reference
             method: 'kulczynski', or 'auto' (the same); kept for compatibility
-            reference: Optional reference sequence (rCRS). If provided, missing
-                      positions in VCF profiles will be assumed to match reference.
+            reference: The reference sequence (rCRS); positions a VCF lacks match it
             weights_path: Weights file to score with instead of the tree's own
-                (``Phylotree.weights_path``); see ``KulczynskiScorer``.
-            top_n: How many alternatives a placed result lists
-                (``alternative_haplogroups``): the best-scoring nodes other than the call
+                (``Phylotree.weights_path``); ``weights``: a ready table in place of any
+                file. See ``KulczynskiScorer``.
+            top_n: How many alternatives a placed result lists: the best-scoring nodes
+                other than the call
 
         Raises:
             ValueError: If ``method`` is not one of METHODS (``traversal`` was removed),
@@ -152,8 +153,7 @@ class Classifier:
         self.phylotree = phylotree
         self.method = method
         self.reference = reference
-
-        self._scorer = KulczynskiScorer(phylotree, reference=reference, weights_path=weights_path)
+        self._scorer = KulczynskiScorer(phylotree, reference, weights_path, weights)
         # The same tree as reads below WEIGHTS_MIN_READ_DEPTH are scored, and the warning
         # their rows carry: with every mutation weighing the same where the weights are
         # derived from the tree (A35), with the stand-in of a bundled weights file that

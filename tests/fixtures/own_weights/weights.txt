@@ -1,0 +1,30 @@
+# Written by hand for eveHap's tests (TASKS.md H12): the weights of tree.xml.
+# The stem of P and the polys of Q weigh 5.0; of P1's three polys 8701G and 12705T are heavy
+# and 16223T light; of P2's four 10873C is heavy and the other three light.
+73G	5.0
+263G	5.0
+750G	5.0
+1438G	5.0
+2706G	5.0
+7028T	5.0
+11719A	5.0
+14766T	5.0
+8701G	10.0
+12705T	10.0
+16223T	1.0
+489C	1.0
+10398G	1.0
+10400T	1.0
+10873C	10.0
+1719A	5.0
+3010A	5.0
+4216C	5.0
+4769G	5.0
+8860G	5.0
+11251G	5.0
+12612G	5.0
+13708A	5.0
+15326G	5.0
+15452A	5.0
+16069T	5.0
+16126C	5.0
