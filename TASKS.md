@@ -6697,6 +6697,8 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
     workers; its cost is about 0.1 s of CPU a worker, against 0.01 to 0.05 s to unpickle,
     not the "about 1 s" this entry first gave; shared memory has a name in a shared
     namespace and a tracker to satisfy; an inherited descriptor does not survive `spawn`.
+    (That last is false, found in R30's review: multiprocessing passes on any descriptor
+    pickled with `multiprocessing.reduction.DupFd` while a worker is being started.)
   - **The file is unpickled, so:** `mkstemp` (mode 0600, a name not to be guessed) inside
     a `mkdtemp` directory (0700) of the pool's own; the worker is sent the SHA-256 and
     loads nothing without it; removed when the pool ends (done, a worker killed, the
@@ -6819,7 +6821,8 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
 
 - [x] **R30** A run whose parent is killed leaves its workers running _(lead, 2027-01-01 UTC, from the challenge of R29's review; older than R29; owner's R-316: "fix R30 for 2.0.0")_  
   As the task was written: with `--workers` above 1, a signal that ends the parent alone
-  (SIGTERM, SIGHUP or SIGKILL sent to its process id, as a scheduler or `kill PID` does)
+  (SIGTERM, SIGHUP or SIGKILL sent to its process id alone, as `kill PID` does; this
+  first named a scheduler, which was not tried)
   leaves the worker processes alive: on the base `21e6e63`, 4 workers, SIGTERM to the
   parent only, 5 processes were still alive after 60 s (543 MB resident at 3 s). A signal
   to the whole process group stops them, and Ctrl-C is handled. Since R29 such a parent
@@ -6910,6 +6913,14 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
     stderr and the test stops reading at the first row, so the parent waits in its
     write until the test reads on. Held up 8 s: exit 130. Alone, `-p no:randomly`: 20
     of 20, and 20 of 20 beside 24 busy loops.
+    **Corrected 2027-01-02: the VM's failure was not that race.** The suite there is
+    started as `(setsid nohup ... &)`, and a shell without job control starts a
+    background job with SIGINT ignored; pytest and the run it starts inherit that,
+    Python leaves an ignored SIGINT ignored, and the run ends well with exit 0 however
+    early the signal comes (the challenge of R30's review, on Linux). The race is real
+    (held up 8 s, exit 0) and the hold closes it, but the hold did not fix what failed
+    on the VM, and `7c79b5c`'s message says it did. What fixed it is in "Reviewed and
+    challenged" below, (3).
   - **Quick proof, laptop: base `3545be0` and the branch, 1 and 4 workers,** exit code,
     TSV, JSON, stdout and stderr against the base's one-worker run (`/tmp/r30/same.sh`):
 
@@ -6931,6 +6942,32 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
     passed, and 5 of 5 more, 3 of them beside 24 busy loops.
     `ruff`, `black`: clean; `mypy`: the 4 errors every base has. The fast tier and the
     whole suite were not run here.
+  - **Reviewed and challenged (2027-01-02; 2 findings hold, 2 corrected, 0 wrong, 1 not
+    required, 0 added; `/tmp/r30-review/report.md`, `/tmp/r30-challenge/report.md`).**
+    Changed for it here: (1) a directory made in a setgid one is 02700 on Linux and a
+    worker left it and its file; only the nine permission bits are compared now, with a
+    test at 02700 (failed first: the directory left). (2) The changelog and the module
+    named a scheduler's SIGTERM and a lost terminal's SIGHUP as kills of the parent
+    alone; a closed terminal and `timeout` reach the whole group, where the workers
+    ended already and the file stays. Now "`kill PID`, or anything that signals the
+    parent's process id alone", with `timeout` and a closed terminal under what is not
+    covered; schedulers are left out, none was tried. (3) The SIGHUP tests failed, or
+    passed on a run never killed, when pytest itself ran under `nohup`, which ignores
+    SIGHUP for all it starts (seen on the Linux box at `77571c6`:
+    `test_the_parent_dies_by_the_signal_as_before[SIGHUP]`, `assert 0 == -1`). The tests
+    now start a held run with SIGHUP, SIGINT and SIGTERM at their defaults
+    (`workers_held.with_default_signals`), so none is skipped; a test ignores SIGHUP in
+    pytest and kills a run with it (failed first: exit 0). The same for SIGINT, which a
+    job started as `(setsid nohup ... &)` ignores too: a test ignores it in pytest and
+    sends a run Ctrl-C (exit 0 where 130 is expected, without the default signals). On
+    Linux (`devnuc`), the two files, pytest started so in the background: at `77571c6` 3
+    failed, 78 passed (`test_the_parent_dies_by_the_signal_as_before[SIGHUP]`,
+    `test_ctrl_c_still_exits_130`, `test_workers_start.py::test_ctrl_c_leaves_no_file`,
+    each exit 0); at this commit 84 passed, and 84 in
+    the foreground. (4) The statement that a
+    descriptor does not survive `spawn` was false, corrected in R29's entry and in the
+    design; the hand-over by descriptor is the commit after this one. Not done: a timer
+    in `hold` for a run that says no row (not required).
   - **Left for the VM (Linux):** the kill tests there (`tests/test_workers_orphans.py`,
     slow ones included, and `/tmp/r30/repro.py` on 4 and 44 workers: every child ended
     and the directory gone, and how long after); the same under a job scheduler's kill

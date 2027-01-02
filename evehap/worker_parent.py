@@ -1,7 +1,7 @@
 """A worker process ends when the process that started it is gone (TASKS.md R30).
 
-A parent killed alone (SIGKILL, SIGTERM or SIGHUP sent to its process id, as a scheduler
-or ``kill PID`` does) cannot stop its workers: SIGKILL is not caught, and handlers for the
+A parent killed alone (SIGKILL, SIGTERM or SIGHUP sent to its process id alone, as
+``kill PID`` does) cannot stop its workers: SIGKILL is not caught, and handlers for the
 others were turned down in R29 (they stop a run under ``nohup`` and change the process of
 a caller of the Python API). The workers then waited for ever for a unit, on a queue
 whose writing end each of them holds too, and the hand-over file stayed.

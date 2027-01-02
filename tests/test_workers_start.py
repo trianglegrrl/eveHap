@@ -26,7 +26,7 @@ import pytest
 from evehap import worker_handover, workers
 from evehap.worker_handover import Filed, handed_bytes, handed_over
 from tests.test_workers import RUN, _InProcess
-from tests.workers_held import PIPE_HOLDS, ROW_SAID, write_held_hsd
+from tests.workers_held import PIPE_HOLDS, ROW_SAID, with_default_signals, write_held_hsd
 from tests.workers_inputs import Pools, classified, plain_records, run_command, write_fasta
 
 FROZEN = pickle.dumps({"a classifier": list(range(5000))})
@@ -291,7 +291,9 @@ def _running_with_its_file(source: str, tmp_path: Path) -> tuple[subprocess.Pope
     temp.mkdir()
     env = {**os.environ, "TMPDIR": str(temp)}
     command = _command(source, tmp_path / "o.tsv", "2")
-    running = subprocess.Popen(command, env=env, stderr=subprocess.PIPE, text=True)
+    running = subprocess.Popen(
+        with_default_signals(command), env=env, stderr=subprocess.PIPE, text=True
+    )
     assert running.stderr is not None
     for line in running.stderr:
         if ROW_SAID in line:

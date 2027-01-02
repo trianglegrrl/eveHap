@@ -113,7 +113,9 @@ def handed_bytes(handed: Filed | bytes) -> bytes:
 
 def _is_the_run_s(folder: str) -> bool:
     """Whether ``folder`` is a directory as ``handed_over`` makes one: a directory and
-    not a link to one, the user's own, entered by no one else, named as ours are."""
+    not a link to one, the user's own, entered by no one else, named as ours are. Only
+    the nine permission bits are looked at: made inside a setgid directory, as group
+    scratch often is, a directory takes that bit on Linux and is 02700."""
     try:
         found = os.lstat(folder)
     except OSError:
@@ -121,7 +123,7 @@ def _is_the_run_s(folder: str) -> bool:
     return (
         stat.S_ISDIR(found.st_mode)
         and found.st_uid == os.getuid()
-        and stat.S_IMODE(found.st_mode) == 0o700
+        and found.st_mode & 0o777 == 0o700
         and os.path.basename(folder).startswith(PREFIX)
     )
 

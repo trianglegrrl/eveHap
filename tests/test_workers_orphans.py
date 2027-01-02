@@ -212,6 +212,16 @@ def test_a_directory_others_can_enter_is_left(folder: Path) -> None:
         assert len(_all(folder)) == 2
 
 
+def test_a_directory_in_a_setgid_one_is_removed(folder: Path) -> None:
+    """A directory made in a setgid one (group scratch on a cluster) takes the bit on
+    Linux: 02700 is as private as 0700."""
+    with handed_over(FROZEN) as handed:
+        assert isinstance(handed, Filed)
+        os.chmod(os.path.dirname(handed.path), 0o2700)
+        remove_as_a_worker(handed)
+        assert _all(folder) == []
+
+
 def test_a_directory_of_another_user_is_left(folder: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     with handed_over(FROZEN) as handed:
         uid = os.getuid()
@@ -338,6 +348,51 @@ def test_the_parent_dies_by_the_signal_as_before(killed: Killed) -> None:
     """No handler: a caller sees the signal, not an exit code. (A detached run's end is
     not the test's to see.)"""
     assert killed.code == (None if killed.detached else -killed.sent)
+
+
+@pytest.fixture
+def interrupt_ignored() -> Iterator[None]:
+    """SIGINT ignored in the test's own process, as it is when a shell without job
+    control starts pytest in the background (``(setsid nohup pytest ... &)``, the way a
+    long job is started on a remote machine); what it starts inherits that."""
+    before = signal.signal(signal.SIGINT, signal.SIG_IGN)
+    yield
+    signal.signal(signal.SIGINT, before)
+
+
+@pytest.mark.slow
+def test_a_held_run_takes_ctrl_c_though_the_tests_ignore_it(
+    interrupt_ignored: None, held_file: str, tmp_path: Path
+) -> None:
+    """Python leaves an ignored SIGINT ignored, so such a run would end well, exit 0."""
+    run = hold(_command(held_file, tmp_path / "o.tsv", WORKERS), tmp_path, WORKERS)
+    try:
+        os.kill(run.pid, signal.SIGINT)
+        run.started.communicate(timeout=300)
+        assert run.started.returncode == 130
+    finally:
+        run.end()
+
+
+@pytest.fixture
+def hangup_ignored() -> Iterator[None]:
+    """SIGHUP ignored in the test's own process, as it is when pytest runs under
+    ``nohup``; what it starts inherits that."""
+    before = signal.signal(signal.SIGHUP, signal.SIG_IGN)
+    yield
+    signal.signal(signal.SIGHUP, before)
+
+
+@pytest.mark.slow
+def test_a_held_run_takes_a_hangup_though_the_tests_ignore_it(
+    hangup_ignored: None, held_file: str, tmp_path: Path
+) -> None:
+    """The kill tests mean a run that dies of its signal, wherever pytest is run."""
+    run = hold(_command(held_file, tmp_path / "o.tsv", WORKERS), tmp_path, WORKERS)
+    try:
+        assert _killed(run, signal.SIGHUP).code == -signal.SIGHUP
+    finally:
+        run.end()
 
 
 # --- the command: under fork ----------------------------------------------------------------------

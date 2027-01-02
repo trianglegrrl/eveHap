@@ -311,8 +311,11 @@ a test runs the command with `fork` as well.
   the parent hashed. For the path: no pickle on disk and nothing to clean up.
 - *Shared memory (`multiprocessing.shared_memory`):* a name in a shared namespace, a
   resource tracker to satisfy on every exit path, and no gain over a file read once.
-- *A file descriptor inherited by the workers:* `spawn` closes every descriptor but the
-  ones multiprocessing itself passes.
+- *A file descriptor inherited by the workers:* not taken, on a reason that was false.
+  This first said "`spawn` closes every descriptor but the ones multiprocessing itself
+  passes". It does, and multiprocessing passes any descriptor pickled with
+  `multiprocessing.reduction.DupFd` while a worker is being started (R30's review, which
+  ran it). A file with no name, handed over so, would leave nothing after any kill.
 
 **What is not fixed.** A worker still costs about 1 s of CPU to start (its interpreter,
 its imports, the classifier's tables): 0.9 to 1.2 s on a laptop, measured as the CPU of a
@@ -401,8 +404,10 @@ inside one long call that holds it (a C library) ends when that call returns.
 **Who removes the hand-over file.** Every worker that has proved its parent dead (step 2)
 tries, and it does not matter which gets there first. It removes only what it can check:
 
-- the directory, by `lstat`, is a directory and not a link, is the user's own, has mode
-  0700 and a name that starts `evehap-workers-`;
+- the directory, by `lstat`, is a directory and not a link, is the user's own, has the
+  permission bits 0700 (a setgid bit taken from the directory it was made in is not
+  looked at: R30's review found a worker leaving the file in group scratch at 02770 on
+  Linux) and a name that starts `evehap-workers-`;
 - the file at the path it was sent has the SHA-256 it was sent (R29's rule, the same
   function). It is then unlinked, and the directory removed with `rmdir`, which removes
   nothing that is not empty.
@@ -447,7 +452,9 @@ depend on it.
 
 - The parent and every worker killed at once (a signal to the process group, the machine
   going down, the out-of-memory killer taking all): nothing is left running, and the
-  directory and file stay, as R29 says.
+  directory and file stay, as R29 says. This is the ordinary kill, not the rare one:
+  `timeout` (without `--foreground`) and a closed terminal signal the whole group, seen
+  in R30's review, and each left the file.
 - The parent killed before any worker has started, or after the last one ended: no
   worker, and the file stays.
 - A parent that is stopped (SIGSTOP, a debugger) is alive: the workers wait, as they

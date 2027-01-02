@@ -68,6 +68,23 @@ def until(condition: Callable[[], bool], seconds: float) -> bool:
     return True
 
 
+#: Runs its arguments as a command, in this same process, with the signals the tests
+#: send at their defaults. pytest under ``nohup`` ignores SIGHUP, and a shell that
+#: starts it in the background without job control ignores SIGINT; a run would inherit
+#: either, and a test of what a signal does would be of a run that never got it
+DEFAULTS = (
+    "import os, signal, sys\n"
+    "for sent in (signal.SIGHUP, signal.SIGINT, signal.SIGTERM):\n"
+    "    signal.signal(sent, signal.SIG_DFL)\n"
+    "os.execv(sys.argv[1], sys.argv[1:])\n"
+)
+
+
+def with_default_signals(command: Sequence[str]) -> list[str]:
+    """``command``, a Python command, started so that it takes the signals a test sends."""
+    return [sys.executable, "-c", DEFAULTS, *command]
+
+
 #: Starts its arguments as a command that outlives it and says the command's process id:
 #: under ``nohup``, in a session of its own, stdin closed. This process then ends, so the
 #: command's parent is process 1 (or the machine's reaper of orphans)
@@ -145,7 +162,9 @@ def hold(command: Sequence[str], work: Path, workers: int, detached: bool = Fals
         pid = int(started.stdout.readline())
         started.stdout.close()
     else:
-        started = subprocess.Popen(command, env=env, stderr=subprocess.PIPE, text=True)
+        started = subprocess.Popen(
+            with_default_signals(command), env=env, stderr=subprocess.PIPE, text=True
+        )
         pid = started.pid
     assert started.stderr is not None
     for line in started.stderr:

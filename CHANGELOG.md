@@ -716,8 +716,8 @@ All notable changes to eveHap are written here. The format follows
 
 ### Fixed
 
-- `--workers N`, N above 1: a run whose parent process alone was killed (`kill PID`, a
-  scheduler's SIGTERM, a lost terminal's SIGHUP, SIGKILL) left its N worker processes and
+- `--workers N`, N above 1: a run whose parent process alone was killed (`kill PID`, or
+  anything that signals the parent's process id alone) left its N worker processes and
   the pool's tracker process running for good, about 150 MB each, and its hand-over file
   in the temporary directory (TASKS.md R30). Each worker now notices that its parent is
   gone, removes the file if it is the run's own (its directory the user's, mode 0700, and
@@ -728,9 +728,10 @@ All notable changes to eveHap are written here. The format follows
   2,534-record FASTA and the 2,534-row HSD on 1 and 4 workers against the commit before,
   0 of 6 runs differ (TSV, JSON, stdout, stderr, exit code). After such a kill Python's
   resource tracker may say one line on stderr as it removes the semaphores the parent
-  left ("resource_tracker: There appear to be 5 leaked semaphore objects"). Not covered: the parent and
-  every worker killed at once still leaves the file, and a stopped parent (SIGSTOP) is
-  alive, so its workers wait.
+  left ("resource_tracker: There appear to be 5 leaked semaphore objects"). Not covered:
+  a kill that reaches the parent and every worker at once (`timeout`, a closed terminal,
+  a signal to the process group) ends them all as before and still leaves the file; and
+  a stopped parent (SIGSTOP) is alive, so its workers wait.
 - `--workers` on a multi-sample VCF: a worker process that stopped (killed for memory, a
   crash in a library) while the run was handing over the next batch ended the file with
   "unexpected error BrokenProcessPool ... (a bug in eveHap ...)" and dropped the rows of up
