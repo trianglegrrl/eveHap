@@ -48,12 +48,17 @@ SAMPLES = (
 )
 
 
+#: Each tree type's own weights file; the rsrs tree's is the one made from Haplogrep's
+#: (TASKS.md A44)
+WEIGHTS = {"rcrs": "weights-rcrs.txt", "rsrs": "weights-rsrs-branch-counts.txt"}
+
+
 @cache
 def _classifier(tree_type: str) -> Classifier:
     """The classifier docs/python-api.md builds: the bundled tree with its own weights and
     the bundled rCRS."""
     tree_file = DATA / "phylotree" / f"tree-{tree_type}.xml"
-    weights_file = DATA / "phylotree" / f"weights-{tree_type}.txt"
+    weights_file = DATA / "phylotree" / WEIGHTS[tree_type]
     phylotree = Phylotree.load(str(tree_file), str(weights_file))
     with pysam.FastaFile(str(REFERENCE)) as fasta:
         reference = fasta.fetch(fasta.references[0])

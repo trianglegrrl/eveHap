@@ -102,6 +102,16 @@ MIN_INFORMATIVE_SITES = 20
 WEIGHTS_MIN_READ_DEPTH = 5.0
 #: Warning on a result scored unweighted for that reason
 UNWEIGHTED_LOW_DEPTH = "UNWEIGHTED_LOW_DEPTH"
+#: Warning on a result of reads below the same floor on a tree whose bundled weights file
+#: has a stand-in there (``evehap.resources.LOW_DEPTH_WEIGHTS``): the ``rsrs`` tree, whose
+#: reads below the floor are scored with Haplogrep's weights file as it is distributed, not
+#: with the one that follows the tree's branch counts (TASKS.md A44). Owner ruling R-312
+#: (2027-01-01): the branch-count weights for VCF, FASTA, HSD and full-depth reads;
+#: "low-coverage reads keep today's weights, as ruled for the mitoLeaf weights". On the
+#: 40,000-sample ``rsrs`` simulation the branch-count weights moved 17 read calls, all in
+#: cells of nominal depth 0.1x to 2x, and wrong calls there went from 73 to 75
+#: (``docs/design/rsrs-weights.md``).
+LOW_DEPTH_WEIGHTS = "LOW_DEPTH_WEIGHTS"
 #: Warnings of a no-call made before any score is used (``_classify_kulczynski``): such a
 #: row was not scored, with weights or without
 NOT_SCORED = frozenset({"NO_MATCH", "TOO_FEW_SITES"})
@@ -144,9 +154,14 @@ class Classifier:
         self.reference = reference
 
         self._scorer = KulczynskiScorer(phylotree, reference=reference, weights_path=weights_path)
-        # The same tree with every mutation weighing the same, for reads below
-        # WEIGHTS_MIN_READ_DEPTH; None unless the weights are derived from the tree
-        self._unweighted = self._scorer.unweighted() if self._scorer.weights_derived else None
+        # The same tree as reads below WEIGHTS_MIN_READ_DEPTH are scored, and the warning
+        # their rows carry: with every mutation weighing the same where the weights are
+        # derived from the tree (A35), with the stand-in of a bundled weights file that
+        # has one (A44); None where reads of any depth are scored as everything else is
+        self._low_depth = self._scorer.low_depth()
+        self._low_depth_warning = (
+            UNWEIGHTED_LOW_DEPTH if self._scorer.weights_derived else LOW_DEPTH_WEIGHTS
+        )
         # The tree rooted at its common ancestor, with the root's kept sites; on first use
         self._rooting: Rooting | None = None
         # Where the tree's indels cluster, and its spellings there; on first use
@@ -220,17 +235,17 @@ class Classifier:
     def _scorer_for(
         self, profile: AlleleProfile, facts: ProfileFacts | None = None
     ) -> KulczynskiScorer:
-        """The scorer for ``profile`` as it is scored: the unweighted one for reads whose
-        mean depth, the row's ``depth``, is below WEIGHTS_MIN_READ_DEPTH on a tree whose
-        weights are derived from it (TASKS.md A35); else the tree's own. Input that is not
-        reads is never below the floor, whatever depth it states (a VCF's DP). ``facts``
-        is ``profile_facts(profile)`` if the caller has it."""
-        if self._unweighted is None or profile.source_format != READS_FORMAT:
+        """The scorer for ``profile`` as it is scored: the low-depth one for reads whose
+        mean depth, the row's ``depth``, is below WEIGHTS_MIN_READ_DEPTH on a tree that
+        has one (``KulczynskiScorer.low_depth``, TASKS.md A35, A44); else the tree's own.
+        Input that is not reads is never below the floor, whatever depth it states (a
+        VCF's DP). ``facts`` is ``profile_facts(profile)`` if the caller has it."""
+        if self._low_depth is None or profile.source_format != READS_FORMAT:
             return self._scorer
         depth = mean_depth_of(profile, facts)
         if depth is None or depth >= WEIGHTS_MIN_READ_DEPTH:
             return self._scorer
-        return self._unweighted
+        return self._low_depth
 
     def _call(
         self, profile: AlleleProfile, scorer: KulczynskiScorer | None = None
@@ -253,10 +268,10 @@ class Classifier:
         else:
             scorer = scorer or self._scorer_for(profile, facts)
             result = self._classify_kulczynski(profile, scorer, facts)
-            # A row no score decided was not scored unweighted: no warning, and its
-            # weights_sha256 stays the run's, as on a bundled tree
-            if scorer is self._unweighted and not NOT_SCORED & set(result.warnings):
-                result = replace(result, warnings=[*result.warnings, UNWEIGHTED_LOW_DEPTH])
+            # A row no score decided was not scored by the low-depth scorer: no warning,
+            # and its weights_sha256 stays the run's
+            if scorer is self._low_depth and not NOT_SCORED & set(result.warnings):
+                result = replace(result, warnings=[*result.warnings, self._low_depth_warning])
         mixed = mixed_site_counts(profile, facts)
         # Damage is filtered on reads, by the BAM adapter (TASKS.md A7, A15)
         result = replace(

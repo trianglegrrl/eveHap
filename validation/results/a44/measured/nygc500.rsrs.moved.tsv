@@ -1,0 +1,4 @@
+sample	bundled_call	bundled_score	bundled_quality	bundled_call_status	new_call	new_score	new_quality	new_call_status
+HG02031	M7b1a1a	0.899	medium	called	M7b1a1f	0.977	high	called
+HG02419	L2a1+143A +16189T! (16192T) +16309A!	0.939	high	called	L2a1+143A +16309A!	0.939	high	called
+NA07051	H2+152C! 16311T!	0.726	medium	called	H+152C!	0.724	medium	called

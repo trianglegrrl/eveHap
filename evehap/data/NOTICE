@@ -3,7 +3,9 @@ evehap/data, where it came from, and the notice its licence requires.
 
 The trees and weights are the work of the Institute of Genetic Epidemiology,
 taken unchanged from the three repositories
-below. All three are released under the MIT licence, whose text and copyright
+below, but for phylotree/weights-rsrs-branch-counts.txt, which eveHap makes
+from two of those files (its record says how). All three are released under
+the MIT licence, whose text and copyright
 notice follow. The notice applies to the files that name it in "Licence".
 
   https://github.com/genepi/phylotree-fu-rcrs   (commit 75fde97f82642daf1c7e619a643eaa94dd6b98ca)
@@ -75,6 +77,14 @@ SHA-256: c58538f6cb76cf5359833336c46f7a973cb8600ee5eaf185fe016bf742686164
 Licence: MIT (Copyright (c) 2022 Institute of Genetic Epidemiology)
 Citation: van Oven M, Kayser M. Updated comprehensive phylogenetic tree of global human mitochondrial DNA variation. Hum Mutat 2009;30(2):E386-E394. doi:10.1002/humu.20921; Behar DM, van Oven M, Rosset S, et al. A "Copernican" reassessment of the human mitochondrial DNA tree from its root. Am J Hum Genet 2012;90(4):675-684. doi:10.1016/j.ajhg.2012.03.002; Schönherr S, Weissensteiner H, Kronenberg F, Forer L. Haplogrep 3 - an interactive haplogroup classification and analysis platform. Nucleic Acids Res 2023;51(W1):W263-W268. doi:10.1093/nar/gkad284
 Note: Byte-identical to the upstream file.
+
+File: phylotree/weights-rsrs-branch-counts.txt
+Source: made by eveHap (scripts/make_rsrs_weights.py) from phylotree/weights-rsrs.txt and phylotree/tree-rsrs.xml
+Commit: 1b6e6778b836ec2dacceb03c8322f24e8dcca6d9
+SHA-256: 4bfe3fc781679b566aebfd69bec7c8f3627ed51f715b8709dd1c7620092af0ce
+Licence: MIT (Copyright (c) 2022 Institute of Genetic Epidemiology)
+Citation: van Oven M, Kayser M. Updated comprehensive phylogenetic tree of global human mitochondrial DNA variation. Hum Mutat 2009;30(2):E386-E394. doi:10.1002/humu.20921; Behar DM, van Oven M, Rosset S, et al. A "Copernican" reassessment of the human mitochondrial DNA tree from its root. Am J Hum Genet 2012;90(4):675-684. doi:10.1016/j.ajhg.2012.03.002; Schönherr S, Weissensteiner H, Kronenberg F, Forer L. Haplogrep 3 - an interactive haplogroup classification and analysis platform. Nucleic Acids Res 2023;51(W1):W263-W268. doi:10.1093/nar/gkad284
+Note: Not an upstream file. It is phylotree/weights-rsrs.txt with the lines of eight states (103A, 182T, 195C, 10398G, 13650T, 16189C, 16278T, 16311C) replaced: each weighs what the rule of the file gives for the number of branches on which the tree reaches the state. The rsrs tree is scored with it; reads below 5x mean depth are scored with phylotree/weights-rsrs.txt.
 
 File: phylotree/tree-rcrs.yaml
 Source: https://github.com/genepi/phylotree-fu-rcrs/blob/75fde97f82642daf1c7e619a643eaa94dd6b98ca/src/tree.yaml

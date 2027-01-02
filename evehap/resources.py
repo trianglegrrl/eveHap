@@ -20,12 +20,20 @@ RSRS_FASTA = DATA_DIR / "reference" / "RSRS.fasta"
 #: The provenance of the bundled data (TASKS.md E1)
 NOTICE_FILE = DATA_DIR / "NOTICE"
 
-#: Each bundled tree file's weights file, both in PHYLOTREE_DIR
+#: Each bundled tree file's weights file, both in PHYLOTREE_DIR. The ``rsrs`` tree's is
+#: Haplogrep's ``weights-rsrs.txt`` with eight states re-weighed by the branches on which
+#: the tree reaches them (``scripts/make_rsrs_weights.py``, TASKS.md A44)
 BUNDLED_TREE_WEIGHTS = {
     "tree-rcrs.xml": "weights-rcrs.txt",
-    "tree-rsrs.xml": "weights-rsrs.txt",
+    "tree-rsrs.xml": "weights-rsrs-branch-counts.txt",
     "tree-rcrs17.xml": "weights-rcrs17.txt",
 }
+
+
+#: The weights file that scores reads below the depth floor in place of a bundled one, both
+#: in PHYLOTREE_DIR (``evehap.core.classifier.WEIGHTS_MIN_READ_DEPTH``, TASKS.md A44):
+#: Haplogrep's own file for the ``rsrs`` tree, as before 2.0
+LOW_DEPTH_WEIGHTS = {"weights-rsrs-branch-counts.txt": "weights-rsrs.txt"}
 
 
 def _bundled(tree_name: str, description: str) -> dict[str, Path | str]:

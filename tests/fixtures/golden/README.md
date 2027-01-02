@@ -55,14 +55,16 @@ python scripts/build_golden_set.py chrMT_sequences_2534.20160505.fasta.gz
    eveHap's call).
 
 Within each group, samples are taken in order of the sha256 of their id. The set is weighted
-towards disagreements. Its agreement rates (rcrs 119 of 129, rsrs 81 of 129) are therefore far
+towards disagreements. Its agreement rates (rcrs 119 of 129, rsrs 82 of 129) are therefore far
 below the C3 rates (93.0% and 91.7%). The records were chosen before `rcrs17` was added (from
 the rcrs and rsrs calls only); on it, 122 of 129 agree. When the set was built the three were
 110, 70 and 116; counting a multi-base indel once moved four records on each tree, to 108, 74
 and 114 (TASKS.md A34, DEVIATIONS.md D16); testing a branch of a complete sequence by count
 gave 7, 4 and 5 records Haplogrep 3's call (to 115, 78 and 119), and not holding a complete
 sequence back below a contradicted ancestor, away from the reference, 4, 3 and 3 more (TASKS.md
-A42, DEVIATIONS.md D1 and D4).
+A42, DEVIATIONS.md D1 and D4). Weighing eight states of the RSRS tree by the branches that
+reach them gave one more rsrs record Haplogrep 3's call, HG03640 (to 82; TASKS.md A44,
+DEVIATIONS.md D17).
 
 ## What the test requires
 

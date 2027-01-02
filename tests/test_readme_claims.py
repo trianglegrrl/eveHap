@@ -55,12 +55,16 @@ def test_the_root_distance_limit_is_the_longest_branch_of_either_tree() -> None:
     ) in METHOD
 
 
-@pytest.mark.parametrize("tree_type", ["rcrs", "rsrs"])
-def test_a_bundled_tree_loaded_without_weights_gets_its_own(tree_type: str) -> None:
+# The rsrs tree's own is the file made from Haplogrep's (TASKS.md A44)
+@pytest.mark.parametrize(
+    ("tree_type", "weights"),
+    [("rcrs", "weights-rcrs.txt"), ("rsrs", "weights-rsrs-branch-counts.txt")],
+)
+def test_a_bundled_tree_loaded_without_weights_gets_its_own(tree_type: str, weights: str) -> None:
     with warnings.catch_warnings():
         warnings.simplefilter("error", UnweightedTreeWarning)
         tree = Phylotree.load(str(PHYLOTREE / f"tree-{tree_type}.xml"))
-    assert tree.weights_path == str(PHYLOTREE / f"weights-{tree_type}.txt")
+    assert tree.weights_path == str(PHYLOTREE / weights)
     assert "A bundled tree loaded without a weights file gets its own." in PYTHON_API
 
 

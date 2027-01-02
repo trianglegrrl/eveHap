@@ -1,0 +1,4 @@
+sample	base_call	base_score	base_quality	base_call_status	head_call	head_score	head_quality	head_call_status	depth	columns_differing
+HG02031	M7b1a1a	0.899	medium	called	M7b1a1f	0.977	high	called	10492.16	haplogroup,score,quality,path_sites,path_observed,path_supporting,path_conflicting
+HG02419	L2a1+143A +16189T! (16192T) +16309A!	0.939	high	called	L2a1+143A +16309A!	0.939	high	called	8412.57	haplogroup
+NA07051	H2+152C! 16311T!	0.726	medium	called	H+152C!	0.724	medium	called	12060.06	haplogroup,score,branch_sites,branch_observed,branch_supporting

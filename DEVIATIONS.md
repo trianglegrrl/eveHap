@@ -26,7 +26,8 @@ TASKS.md calls C3 (`b9cabb9`). Both earlier runs are in those files' git history
 
 These are the same in both tools:
 
-- The trees and weights (byte-identical files; see the validation README).
+- The trees, and the weights of the `rcrs` and `rcrs17` trees (byte-identical files; see the
+  validation README). The `rsrs` tree's weights differ in eight lines (D17).
 - The Kulczynski score.
 - Haplogrep's 13 hotspot polys (`315.1C`, `16519C` and others), which both tools leave out of
   every sample. eveHap adds the warning `HOTSPOT_VARIANT`.
@@ -83,11 +84,10 @@ at `20131fb` (the other 2 now agree, D16); `backed_off_from` was not read again 
 `331e8ff`.
 Golden set, at `20131fb`: 18 rcrs rows (17 back-offs from Haplogrep 3's call, and HG00543), 10
 rsrs rows and 12 rcrs17 rows (11 back-offs from Haplogrep 3's call, and HG00543).
-Golden set now: 5 rcrs rows, 3 rsrs rows and 2 rcrs17 rows, each a back-off from Haplogrep 3's
-call; HG00543 is no longer one (its call is B5a2, eveHap's best-scoring node; TASKS.md A42).
-Two more rsrs rows back off but are put down to other entries: HG01323 backs off from Haplogrep
-3's call, which Haplogrep 3 itself drops on the same-letter tree (D5), and HG01515 backs off from
-another best-scoring node (D6).
+Golden set now: 5 rcrs rows, 2 rsrs rows (HG02397, HG03354) and 2 rcrs17 rows, each a back-off
+from Haplogrep 3's call; HG00543 is no longer one (its call is B5a2, eveHap's best-scoring node;
+TASKS.md A42), and nor is HG00844 on rsrs, whose call, C7a, is eveHap's best-scoring node since
+the RSRS tree's weights changed (D17).
 
 **Pinned by.**
 
@@ -180,13 +180,23 @@ One exception keeps the back-off for such a sample (TASKS.md A42, owner decision
 2026-12-31, coord ruling R-247, "fourth candidate"). The node is refused when both hold: no
 site for it below the contradicted ancestor, on its own branch or one between the two, is at
 a state the tree changes to on fewer than 10 branches; and the sites for it do not outnumber
-the sites against over the stretch the rule would have backed off. HGDP01386, from reads on
-`rsrs`, shows H's sites and 182T (H3am's one site, on 10 branches) and lacks 6776C (H3's one
-site, on 3): it is H, as Haplogrep 3 calls it, not H3am. The twenty-fourth `rsrs` row is
-HG04182, which has 16311C (on 138 branches) and lacks D4j's 11696A (on 6): it is D4 again,
-where Haplogrep 3 calls `D4j+16311T!` from the FASTA on `rsrs` and D4 on `rcrs`. Against
-the rule without the exception, 3 of 18,347 real calls and 0 of 80,000 simulated ones differ
-(`validation/results/a42/cumulative/README.md`).
+the sites against over the stretch the rule would have backed off. It was made for two people,
+on `rsrs` scored with Haplogrep's weights file. HGDP01386, from reads, shows H's sites and 182T
+(H3am's one site, on 10 branches) and lacks 6776C (H3's one site, on 3): the exception made it
+H, as Haplogrep 3 calls it, not H3am. The twenty-fourth `rsrs` row was HG04182, which has
+16311C (on 138 branches) and lacks D4j's 11696A (on 6): the exception made it D4 again, where
+Haplogrep 3 calls `D4j+16311T!` from the FASTA on `rsrs` and D4 on `rcrs`. Against the rule
+without the exception, 3 of 18,347 real calls and 0 of 80,000 simulated ones differed, with
+those weights (`validation/results/a42/cumulative/README.md`).
+
+With the RSRS tree's own weights (D17) neither reaches the exception: 182T and 16311C no longer
+weigh as rare changes, so D4 scores best for HG04182 and H for HGDP01386's pattern (H's sequence
+with 182T; its reads have not been run again). The exception now changes none of the 2,534
+phase 3 FASTA calls on `rcrs`, `rsrs` or `rcrs17`. It still acts on made sequences, each node
+with its parent's branch put back: 8 of 5,432 on `rsrs`, 1 of 6,378 on `rcrs` and 2 of 5,433 on
+`rcrs17` (the review of TASKS.md A44). One of the 8 is pinned on the tree's own weights:
+H2a5b1's sequence without H2a5b's 8843C is H2a5, as Haplogrep 3 calls it, where H2a5b1 scores
+best. The two people's patterns are pinned with Haplogrep's file given.
 
 The owner chose on 2026-12-30 to drop the rule on complete input, and approved a guard for
 samples beside the reference as a count: at most three private variants at the reference's
@@ -207,6 +217,9 @@ calls it moves are as built, with no cap and no new warning (her ruling R-145: "
   - `::test_a_sequence_under_the_coverage_floor_keeps_the_contradicted_ancestor_rule`
   - `::test_h_with_h3ams_site_and_without_h3s_is_h`
   - `::test_d4j_with_16311c_and_without_d4js_site_is_d4`
+  - `::test_h_with_h3ams_site_is_h_with_haplogreps_rsrs_weights`
+  - `::test_d4j_with_16311c_is_d4_with_haplogreps_rsrs_weights`
+  - `::test_one_recurrent_site_below_a_contradicted_ancestor_is_not_the_node`
   - `::test_a_stable_site_on_a_branch_between_keeps_the_node`
   - `::test_two_recurrent_sites_below_a_contradicted_ancestor_are_the_node`
 
@@ -232,8 +245,8 @@ disagreements. Before the count rule on complete input (TASKS.md A42) they were 
 12. Against C3's calls, before D16, they were 68 of 211, and 6: for six samples
 moved by D16 (HG01073, HG01323, HG01326, HG01369, NA18541, NA19732) eveHap's call was the
 rewritten tree's and is now the bundled tree's. The script, the commands and Haplogrep 3's calls
-are in `validation/results/1kg-phase3/rsrs-same-letter/`. Golden set: 39 rsrs rows, each one of
-the 63 (`explained.tsv` notes it).
+are in `validation/results/1kg-phase3/rsrs-same-letter/`. Golden set: 38 rsrs rows, each one of
+the 63 (`explained.tsv` notes it); HG02419 was a 39th and is now a row of D17.
 
 **Pinned by.**
 
@@ -258,13 +271,12 @@ score. In Haplogrep 3, a node state equal to the RSRS weighs nothing instead.
 **Why.** One reference for every input format and both trees (the adapters, the back-off and the
 evidence counts all work in rCRS coordinates and states).
 
-**Effect.** It moves near ties. Golden set: 6 rsrs rows, in all of which eveHap calls an
-ancestor of Haplogrep 3's call. In 5, eveHap does not back off: its best-scoring node is the
-call. For 4 of those, Haplogrep 3 scores eveHap's call within 0.003 of its own, and calls it on
-the rcrs tree. In the sixth (HG01515), eveHap's best-scoring node is another one
-(`H2+152C! 16311T!`, 0.766 against 0.759 for Haplogrep 3's `H1+16189!`), and the call backs off
-from there to `H` (D1). This attribution comes from Haplogrep 3's
-extended report. No rerun was made to confirm it, as there was for D5.
+**Effect.** It moves near ties. Golden set: 4 rsrs rows, in all of which eveHap calls an
+ancestor of Haplogrep 3's call and does not back off: its best-scoring node is the call.
+Haplogrep 3 scores eveHap's call within 0.003 of its own, and calls it on the rcrs tree. This
+attribution comes from Haplogrep 3's extended report. No rerun was made to confirm it, as there
+was for D5. Two more rows were put down to this entry until the RSRS tree's weights changed
+(D17): HG03640, which now agrees with Haplogrep 3, and HG01515, now a row of D17.
 
 **Pinned by.**
 
@@ -567,5 +579,50 @@ B4i1) and NA19732 (C to C1c). On `rcrs` and `rcrs17` the last three now differ f
   - `::test_a_deletion_with_one_base_undeleted_still_supports`
 - `tests/test_core/test_indel_events_bundled.py`
   - `::test_every_node_with_a_multi_base_indel_scores_one_from_its_own_states`
+- `tests/test_golden_haplogrep3.py`
+  - `::test_calls_agree_with_haplogrep3_or_are_explained`
+
+### D17. On the RSRS tree, eight states are weighed by the branches that reach them
+
+**What differs.** Haplogrep 3 scores the RSRS tree with its `weights.txt`, which eveHap bundles
+unchanged as `weights-rsrs.txt`. eveHap scores it with `weights-rsrs-branch-counts.txt`, the same
+file with eight lines replaced (103A, 182T, 195C, 10398G, 13650T, 16189C, 16278T, 16311C; from
+8.1 to 10.0 each, to between 1.6 and 7.6). BAM or CRAM reads whose mean depth is below 5x are
+still scored with Haplogrep's file, and their row carries `LOW_DEPTH_WEIGHTS`. On the `rcrs`
+and `rcrs17` trees the weights are Haplogrep's for every input.
+
+**Why.** Haplogrep's file weighs a poly by how often the tree writes it. The RSRS tree reaches
+these states mostly through back mutations written another way: `16311C` is written twice and
+reached on 138 branches, 136 of them written `16311T!`, and weighed 8.8. eveHap scores
+differences from rCRS (D6), where `16311C` is a site of the sample, so one of the tree's most
+recurrent states counted as one of its rarest: a sample that lacks H1's only site and has
+16311C was called `H1+16311T!`. Each of the eight now weighs what the file's own rule gives for
+the branches on which the tree reaches it (`docs/design/rsrs-weights.md`, TASKS.md A44; the
+owner's ruling of 2027-01-01). Reads below 5x keep Haplogrep's file because on the 40,000-sample
+truth simulation of the tree the new weights moved 17 read calls, all at a nominal 0.1x to 2x,
+and wrong calls there went from 73 to 75, while on complete input they took 10 wrong VCF calls
+to exact and made none worse.
+
+**Effect.** On the 1000 Genomes phase 3 sequences (2,534 people, FASTA, HSD and VCF alike) 20
+`rsrs` calls move, listed in `validation/results/a44/`: 14 leave Haplogrep 3's `rsrs` call and 3
+reach it, so exact agreement with it goes from 2,394 to 2,383; none leaves Haplogrep 3's call
+on its `rcrs` tree, whose weights follow the counts, and 11 reach it. By hand, 16 of the 20 new
+calls are better supported by the sample's own variants, 3 lose a level to the parent of two
+rival nodes (L3d2b to L3d2) and 1 is a toss-up. Of read sets, 2 of 828 HGDP and 3 of 500 NYGC
+calls move and 0 of 100 AADR, 27 of which are below 5x; on the 40,000-sample truth simulation
+12 VCF calls move, all to the exact node, and no other (`validation/results/a44/README.md`, on
+the VM, 2027-01-02). In the golden set two `rsrs` calls move: HG03640
+now agrees with Haplogrep 3 (M45), and HG02419 moves from a descendant of Haplogrep 3's call to
+its sister `L2a1+143A +16309A!`. Three rows of `explained.tsv` name this entry: HG02419, and
+HG01515 and HG00844, whose calls (H, an ancestor of Haplogrep 3's `H1+16189!`, and C7a, an
+ancestor of its C7a2) are now eveHap's best-scoring nodes where they were back-offs.
+
+**Pinned by.**
+
+- `tests/test_core/test_rsrs_branch_weights.py`
+  - `::test_only_the_eight_lines_differ_from_haplogreps`
+  - `::test_the_tree_reaches_the_state_on_that_many_branches`
+  - `::test_a_complete_sequence_gets_the_hand_checked_call`
+  - `::test_reads_below_the_floor_keep_the_call_they_had`
 - `tests/test_golden_haplogrep3.py`
   - `::test_calls_agree_with_haplogrep3_or_are_explained`

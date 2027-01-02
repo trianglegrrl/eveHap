@@ -46,11 +46,12 @@ RECORDS = 129
 #: for the tree. This bound, the count at the last change that moved calls (TASKS.md A42:
 #: 7, 4 and 5 records that backed off from Haplogrep 3's call for a site against its branch
 #: now have it, and 4, 3 and 3 that were held back below a contradicted ancestor; 108, 74
-#: and 114 after A34; 110, 70 and 116 when the set was built), stops that list from growing
+#: and 114 after A34; 110, 70 and 116 when the set was built; one more rsrs record by A44,
+#: HG03640), stops that list from growing
 #: unseen:
 #: a new explained disagreement needs it lowered too. The set is weighted towards
 #: disagreements (see the README), so these are not the C3 rates.
-EXACT_FLOOR = {"rcrs": 119, "rsrs": 81, "rcrs17": 122}
+EXACT_FLOOR = {"rcrs": 119, "rsrs": 82, "rcrs17": 122}
 DEVIATION_ID = re.compile(r"^### (D\d+)\. ", re.MULTILINE)
 
 

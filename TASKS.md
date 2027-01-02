@@ -1398,7 +1398,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   and with them the stored results made again; `scripts/compare_scorer_engines.py`;
   Linux; the slow tier. Not run, as before: CRAM input, the mitoLeaf tree.
 
-- [ ] **A44** On `rsrs`, common back-mutated states carry a rare change's weight _(review of A42, 2026-12-31; not worked; for the owner's rule)_  
+- [x] **A44** On `rsrs`, common back-mutated states carry a rare change's weight _(review of A42, 2026-12-31; measured and ruled 2027-01-01)_  
   `evehap/data/phylotree/weights-rsrs.txt` gives 16311C a weight of 8.8 and 182T 10.0,
   though the `rsrs` tree gains those states on 138 and 10 branches: a state the tree
   returns to has the weight of the rare change, not of the recurrent one. eveHap reads the
@@ -1421,6 +1421,117 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   results change, and it trades agreement with Haplogrep 3 on `rsrs` for agreement on
   `rcrs`. It does not block A42. If the weights change, the exception of A42 may become
   nearly idle: both people it moves (HGDP01386, HG04182) reach it through such a state.
+  **Measured (2027-01-01, `validation/results/a44/README.md`).** Three candidate files,
+  each scoring every input. The narrow one (8 lines of Haplogrep's file replaced: a state
+  with a plain line of its own that the tree reaches on more branches than it writes the
+  poly) moved 20 of 2,534 phase 3 calls from VCF, FASTA and HSD alike, 2 of 828 HGDP, 3
+  of 500 NYGC and 1 of 100 AADR read sets, and 29 of the 40,000 simulated `rsrs` samples:
+  12 VCF calls to exact (10 of them from wrong) and 17 read calls, all at a nominal 0.1x
+  to 2x, where wrong calls went from 73 to 75. The two wider candidates moved one more
+  real call and raised nearly every score.
+  **Decision (owner, 2027-01-01, R-312): "In, complete input only".** The narrow weights
+  go into 2.0.0 for VCF, FASTA, HSD and full-depth reads on `rsrs`; low-coverage reads
+  keep today's weights, as ruled for the mitoLeaf weights (A35, R-39: "ship weights only
+  for complete, high-coverage input and keep unweighted scoring for low-coverage reads").
+  _Done (rsrs-weights, 2027-01-01):_ `evehap/data/phylotree/weights-rsrs-branch-counts.txt`
+  (sha256 `4bfe3fc7...`, the measured narrow candidate) is the `rsrs` tree's weights file;
+  `scripts/make_rsrs_weights.py` makes it from `tree-rsrs.xml` and Haplogrep's
+  `weights-rsrs.txt`, which stays byte-identical to upstream, and a test makes it again.
+  The rule of A35 chooses, with its own floor (`WEIGHTS_MIN_READ_DEPTH`, mean read depth
+  5): BAM or CRAM reads below it are scored with `weights-rsrs.txt` by a second scorer of
+  the same tree, and their row carries `LOW_DEPTH_WEIGHTS` and that file's
+  `weights_sha256`; everything else, a VCF of any DP included, is scored with the new
+  file (`KulczynskiScorer.low_depth`, `evehap.resources.LOW_DEPTH_WEIGHTS`;
+  `docs/design/rsrs-weights.md`). The depth rule's "complete input" (A42: 99% of
+  positions, reads at 15x) is not used: the ruling names the mitoLeaf rule. A weights file
+  given in Python is used at any depth, `weights-rsrs.txt` included.
+  Proved on a Mac, base `3545be0` against the change, every column but the provenance:
+  the 2,534 phase 3 sequences as FASTA and as HSD, the golden set (129), the HSD fixture
+  (4) and the fixture reads (5), each on `rsrs`, `rcrs` and `rcrs17`: 15,618 rows, 43
+  calls moved, all on `rsrs` (FASTA 20, HSD the same 20, golden 2, HSD fixture 1, fixture
+  reads 0), every one in `validation/results/a44/moved.tsv`; the lists equal the
+  measurement's row for row. 10,412 rows on `rcrs` and `rcrs17`: 0 differ. The 5 fixture
+  read rows (1x to 2x) differ from the base in the new warning alone. With
+  `EVEHAP_SCORER=python`, and with `--workers 4`: the same bytes. The truth simulation's `rsrs`
+  slice (every 20th node of all 100 cells, 2,000 samples), call, label and outcome: 2 VCF
+  calls moved, wrong to exact, the 2 of the measurement; 3 more VCF rows medium to high;
+  0 of 1,680 read rows differ. Fast tier on the Mac, 9,375 passed, with the default
+  engines and again with the Python scorer and the reference FASTA and VCF readers; ruff
+  and black clean; mypy reports the 4 errors it reports at `3545be0` (`no-any-return`,
+  in three test files), none in a file of the package.
+  Tests that changed, each because the `rsrs` tree type now names another file: the
+  Haplogrep-file tests of `tests/test_core/test_derived_weights.py` and the candidate
+  rules' H3am case of `tests/test_truth/test_depth_rules.py` read `weights-rsrs.txt` by
+  name (with the new weights H with 182T is H under every candidate: 182T weighs 6.1 and
+  H scores best); the golden set's `rsrs` floor is 82 (HG03640 now agrees with Haplogrep
+  3; HG02419, HG01515 and HG00844 are rows of the new deviation D17).
+  _After the review (rsrs-weights, 2027-01-02):_ no scoring code changed. The proof above
+  ran the fast tier only; CI's whole-suite job also runs the tests marked slow, and 8 of
+  them failed at `7188550` on stale expectations. Fixed: `tests/test_tree_type_rcrs17.py`,
+  `tests/test_provenance.py` and `tests/test_equivalence_api.py` name the `rsrs` tree's
+  own weights file by its literal name; `tests/fixtures/scoring_golden.json` was recorded
+  again from a clean copy of `7188550` (2 of 10 rows differ: HG00543's `rsrs` score 0.869
+  to 0.870 with its alternatives' scores, and ERR1341839's `rsrs` row gains
+  `LOW_DEPTH_WEIGHTS`; `tests/fixtures/README.md` has the new size and sha256).
+  The exception of A42 had lost its tests: with the new weights the patterns of HGDP01386
+  and HG04182 make H and D4 score best, so they passed with `_outnumbered_below` returning
+  False. Now `tests/test_core/test_backoff_complete_input.py` runs both patterns with
+  `weights-rsrs.txt` given as well, and pins the exception on the shipped weights with
+  H2a5b1 without H2a5b's 8843C (H2a5, as Haplogrep 3 calls it); the control test of
+  `tests/test_truth/test_depth_rules.py` uses Haplogrep's file on both sides. With the
+  exception switched off, 8 of these fail (6 and 2); seen, and restored.
+  `tests/truth/simulation/tally.py` `data_checksums` now records both `rsrs` weights
+  files in a result's header (`tests/test_truth/test_simulation_checksums.py`); it named
+  `weights-rsrs.txt` alone. Text: `DEVIATIONS.md` D1 (2 golden `rsrs` rows), D4 (the
+  exception's two people are moved by the weights now) and D17 (three rows), and HG00844
+  in `explained.tsv`. The sparse-VCF numbers of the review's challenger are in
+  `docs/design/rsrs-weights.md` as a known limit.
+  **Decision (owner, 2027-01-02, R-315): "Leave as built".** Every VCF on `rsrs` is
+  scored with the new weights whatever depth it states; there is no gate for VCFs. The
+  challenger's 3,600 made sparse VCFs (base calls of 0.5x to 2x reads): with a callable
+  BED 7 calls moved and wrong calls went from 50 to 54; without one 70 moved, 597 to 607.
+  It is recorded as a known limit in the design, `docs/method.md` and
+  `docs/thresholds.md`. The whole suite was not run on the laptop: only
+  the files touched and their neighbours, slow tests included (668 passed).
+  In the measurement, with the new weights the exception of A42 (`EHCAW`) acted on 8 of
+  5,432 made sequences in place of 32 and on none of the 2,534 real calls (HG04182 is D4
+  outright); it is nearly idle on complete input and was left as it is.
+  _On the VM, with the floor (rsrs-weights, 2027-01-02):_ base `3545be0` against
+  `940b52f`, two builds, `rsrs`, 48 minutes on 44 cores
+  (`validation/results/a44/README.md`, lists in `validation/results/a44/vm/`). Moved: 20
+  of 2,534 from the phase 3 VCF and the same 20 from FASTA, 2 of 828 HGDP (HGDP00601,
+  HGDP00688), 3 of 500 NYGC (HG02031, HG02419, NA07051), 0 of 100 AADR with or without
+  the damage filter, and 12 of the 40,000 simulated samples, all VCF and all to the exact
+  node (exact 27,243 to 27,255, ancestor 11,295 to 11,293, NA 1,378, wrong 84 to 74,
+  wrong and high 7). Rows gaining `LOW_DEPTH_WEIGHTS`: AADR 27 of 100, 28 of 74 and 1 of
+  26; each is below 5x and differs from the base in the warning alone. All as predicted
+  but two. I1723 (AADR) was predicted to move and does not: the prediction took AADR's
+  listed 21x, and the BAM read has a mean depth of 2.74, so the floor holds it; the
+  prediction was wrong, not the code. And one simulated read row differs in its label
+  alone (`d_e2_5x_50`, X2d2, depth 5.08, scored with the new file: 0.901 to 0.892, high
+  to medium, the same exact call). Concordance with Haplogrep 3's stored calls: VCF 1,430
+  to 1,434 on `rsrs`; FASTA 2,394 to 2,383; HGDP 761 to 761; NYGC 467 to 465; AADR
+  unchanged. Not done: the stored `rsrs` results of `validation/results/` and
+  `tests/truth/simulation/results/` made again; Haplogrep 3 itself with the new file;
+  CRAM input beyond the fixture.
+  _Rebased onto `empop-notation` (rsrs-weights, 2027-01-02):_ onto `eeda120` (B21, B23),
+  no conflict. `load_run` had grown past 50 lines with both branches' lines, so the tuple
+  of recorded options moved to `_recorded_options`; the rows are the same bytes. Proved on
+  a Mac, base `eeda120` against the rebased head, every column but the provenance, the
+  2,534 phase 3 sequences as FASTA and as HSD: on `rsrs` the same 20 calls move from each,
+  with the calls, scores and labels of `validation/results/a44/moved.tsv`, and 1,402 rows
+  differ (1,396 in score, 51 in label, 21 in `warnings` and `call_status`, where
+  `BACKED_OFF` goes from 42 rows to 31), as before the rebase; on `rcrs` and `rcrs17`, 0
+  of 10,136 rows differ. The HSD file again with `--notation empop` and with `--notation
+  phylotree` on `rsrs`: the same 20 move under each; on `rcrs`, 0 rows differ. The HSD
+  warnings are the same on both sides in every run (`HSD_UNALIGNED_INDEL` 1 row;
+  `AMBIGUOUS_BASE` 512 rows under `empop`), and so is what is printed to stderr. A made
+  HSD file of 600 of those lines, each with one token rewritten (a lower-case base, a
+  second base at the position, `D`, `d`): `HSD_LOWER_CASE`, `HSD_TWO_BASES` and
+  `HSD_CAPITAL_D` on 150 rows each on both sides, under the default and both notations;
+  2 calls move on `rsrs`, 0 rows differ on `rcrs`. `tests/test_planted_faults.py` and the
+  test files either branch touched, slow tests included: 3,768 passed, 1 skipped, 108
+  expected failures (B23's). The fast tier and the whole suite were not run on the Mac.
 
 - [ ] **A43** An ambiguous symbol in a mitoLeaf motif is read as "nothing here", not "either state" _(owner, 2026-12-30, R-162; found reading the papers against the loader; lead's helper reproduced on `depth-rule` 331e8ff)_  
   Not worked. For 2.0.0 final; design first, and the owner's rule before building, since it

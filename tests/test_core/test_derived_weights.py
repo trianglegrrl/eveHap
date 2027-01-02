@@ -29,7 +29,7 @@ from evehap.core.phylotree import Phylotree, UnweightedTreeWarning
 from evehap.core.roots import rcrs_sequence
 from evehap.core.scorer import KulczynskiScorer
 from evehap.core.weights import load_mutation_weights
-from evehap.resources import TREE_TYPES
+from evehap.resources import PHYLOTREE_DIR, TREE_TYPES
 from tests.reference_fastas import write_fasta
 
 #: The top node's eleven differences from rCRS, each written once in the tree
@@ -106,7 +106,14 @@ INSERTED_AFTER = 5899
 #: lines naming a poly the tree does not write and 18 whose weight follows no count of it
 #: (the file was made from the rCRS tree's and renamed)
 BUNDLED_FIT = {"rcrs": (5269, 5270), "rcrs17": (4560, 4560), "rsrs": (4555, 4588)}
-#: sha256 of the bundled weights files, as ``evehap/data/NOTICE`` records them
+#: Haplogrep's weights file of each bundled tree. The rsrs tree is scored with another,
+#: made from Haplogrep's (TASKS.md A44, tests/test_core/test_rsrs_branch_weights.py)
+HAPLOGREP_WEIGHTS = {
+    "rcrs": Path(TREE_TYPES["rcrs"]["weights"]),
+    "rcrs17": Path(TREE_TYPES["rcrs17"]["weights"]),
+    "rsrs": PHYLOTREE_DIR / "weights-rsrs.txt",
+}
+#: sha256 of Haplogrep's weights files, as ``evehap/data/NOTICE`` records them
 BUNDLED_SHA256 = {
     "rcrs": "5328a963015f17156754b38acc319ad1d3afdb63e83fbe50e44ebf616412cd23",
     "rcrs17": "d0962699365c7fe6f0b41f7c1793513fa950597c971c859beeb7dc0e3f8ab92a",
@@ -296,7 +303,7 @@ def test_a_bundled_tree_is_scored_with_its_file(tree_type: str) -> None:
 
 @pytest.mark.parametrize("tree_type", sorted(BUNDLED_SHA256))
 def test_a_bundled_weights_file_is_unchanged(tree_type: str) -> None:
-    content = Path(TREE_TYPES[tree_type]["weights"]).read_bytes()
+    content = HAPLOGREP_WEIGHTS[tree_type].read_bytes()
     assert hashlib.sha256(content).hexdigest() == BUNDLED_SHA256[tree_type]
 
 
@@ -324,7 +331,7 @@ def _reproduced(tree_type: str) -> tuple[int, int]:
     polys = ET.parse(config["tree"]).getroot().iter("poly")
     counts = Counter((poly.text or "").strip() for poly in polys)
     most = max(counts.values())
-    lines = [line.split("\t") for line in Path(config["weights"]).read_text().splitlines()]
+    lines = [line.split("\t") for line in HAPLOGREP_WEIGHTS[tree_type].read_text().splitlines()]
     same = sum(
         name in counts and math.isclose(weight_of(counts[name], most), float(weight))
         for name, weight, *_ in lines

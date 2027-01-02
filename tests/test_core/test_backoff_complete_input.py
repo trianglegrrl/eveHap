@@ -76,6 +76,7 @@ from evehap.core.phylotree import Phylotree
 from evehap.core.polys import DELETED
 from evehap.core.profile import AlleleObservation, AlleleProfile
 from evehap.core.roots import rcrs_sequence
+from evehap.resources import PHYLOTREE_DIR
 from tests.truth.haplotype import all_haplotypes
 from tests.truth.tree import load_tree
 
@@ -123,13 +124,23 @@ NO_CALL = "NA"
 RCRS_NODE = "H2a2a1"
 
 
+#: Haplogrep's weights file for the rsrs tree, which scored it when the exception below a
+#: contradicted ancestor was made (TASKS.md A42); the tree's own is now another (A44), with
+#: which the patterns of HGDP01386 and HG04182 no longer reach the exception
+HAPLOGREP_RSRS_WEIGHTS = str(PHYLOTREE_DIR / "weights-rsrs.txt")
+#: H2a5b1's sequence off H2a5b's branch: 8843 at rCRS's base
+H2A5B1_OFF_H2A5B = {8843: "T"}
+
+
 @cache
-def _classifier(tree_type: str) -> Classifier:
+def _classifier(tree_type: str, weights: str | None = None) -> Classifier:
+    """The tree scored with its own weights file, or with ``weights``."""
     config = TREE_TYPES[tree_type]
+    weights = weights or str(config["weights"])
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        tree = Phylotree.load(str(config["tree"]), str(config["weights"]))
-    return Classifier(tree, reference=rcrs_sequence(), weights_path=str(config["weights"]))
+        tree = Phylotree.load(str(config["tree"]), weights)
+    return Classifier(tree, reference=rcrs_sequence(), weights_path=weights)
 
 
 def _sequence(
@@ -158,8 +169,11 @@ def _sequence(
     return profile
 
 
-def _call(tree_type: str, node: str, changes: dict[int, str], **how) -> str:
-    return _classifier(tree_type).classify(_sequence(tree_type, node, changes, **how)).haplogroup
+def _call(
+    tree_type: str, node: str, changes: dict[int, str], weights: str | None = None, **how
+) -> str:
+    profile = _sequence(tree_type, node, changes, **how)
+    return _classifier(tree_type, weights).classify(profile).haplogroup
 
 
 def test_the_changes_put_rcrs_bases_back():
@@ -286,6 +300,15 @@ def test_h_with_h3ams_site_and_without_h3s_is_h(tree_type, depth):
     assert _call(tree_type, "H", H_WITH_182T, depth=depth) == "H"
 
 
+@pytest.mark.parametrize("depth", [None, 30], ids=["FASTA", "reads"])
+def test_h_with_h3ams_site_is_h_with_haplogreps_rsrs_weights(depth):
+    """The same pattern scored with Haplogrep's file, in which 182T weighs 10 and H3am
+    scores best: the exception below a contradicted ancestor takes the call back to H.
+    With the tree's own weights (182T 6.1, TASKS.md A44) H scores best outright."""
+    call = _call("rsrs", "H", H_WITH_182T, weights=HAPLOGREP_RSRS_WEIGHTS, depth=depth)
+    assert call == "H"
+
+
 @pytest.mark.parametrize("tree_type", TREES)
 def test_h3_with_h3ams_site_is_h3am(tree_type):
     assert _call(tree_type, "H3", H_WITH_182T) == "H3am"
@@ -341,6 +364,34 @@ def test_d4j_with_16311c_and_without_d4js_site_is_d4(depth):
     state on 138 branches of tree-rsrs.xml; D4j's one site, 11696A, is on 6. Without
     11696A the one site for is not stable and does not outnumber the one against."""
     assert _call("rsrs", "D4j+16311T!", D4J_16311_OFF_D4J, depth=depth) == "D4"
+
+
+@pytest.mark.parametrize("depth", [None, 30], ids=["FASTA", "reads"])
+def test_d4j_with_16311c_is_d4_with_haplogreps_rsrs_weights(depth):
+    """The same pattern scored with Haplogrep's file, in which 16311C weighs 8.8 and
+    ``D4j+16311T!`` scores best: the exception takes the call back to D4. With the
+    tree's own weights (16311C 1.6, TASKS.md A44) D4 scores best outright. Haplogrep 3
+    calls the real HG04182 D4 on its rcrs tree."""
+    call = _call(
+        "rsrs", "D4j+16311T!", D4J_16311_OFF_D4J, weights=HAPLOGREP_RSRS_WEIGHTS, depth=depth
+    )
+    assert call == "D4"
+
+
+def test_8843t_is_rcrs_base():
+    assert rcrs_sequence()[8842] == "T"
+
+
+@pytest.mark.parametrize("depth", [None, 30], ids=["FASTA", "reads"])
+def test_one_recurrent_site_below_a_contradicted_ancestor_is_not_the_node(depth):
+    """The exception on the tree's own weights. Read from tree-rsrs.xml: H2a5b's branch
+    from H2a5 is 8843C (on 9 branches, a stable site); H2a5b1's from H2a5b is 249d (on
+    15, so not a stable site for). H2a5b1's sequence with 8843 at rCRS's base is off
+    H2a5b's branch: below H2a5 one site for and one against, and the site for is not
+    stable, so the call is H2a5. H2a5b1 scores best; without the exception it would be
+    the call. Haplogrep 3 calls the sequence H2a5
+    (``validation/results/a42/cumulative/census_where_rules_part.tsv``)."""
+    assert _call("rsrs", "H2a5b1", H2A5B1_OFF_H2A5B, depth=depth) == "H2a5"
 
 
 @pytest.mark.parametrize("tree_type", TREES)

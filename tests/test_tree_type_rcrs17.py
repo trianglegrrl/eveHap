@@ -71,8 +71,10 @@ def test_version_lists_it() -> None:
 
 
 def test_the_existing_types_are_unchanged_by_it() -> None:
-    """rcrs and rsrs still read the bundled trees and their own weights."""
-    for tree_type, weights in (("rcrs", "weights-rcrs.txt"), ("rsrs", "weights-rsrs.txt")):
+    """rcrs and rsrs still read the bundled trees and their own weights (the rsrs tree's
+    own is the file made from Haplogrep's, TASKS.md A44)."""
+    own = (("rcrs", "weights-rcrs.txt"), ("rsrs", "weights-rsrs-branch-counts.txt"))
+    for tree_type, weights in own:
         row = json.loads(_classify("--tree-type", tree_type).stdout)[0]
         expected = _sha256(BUNDLED_PHYLOTREE_DIR / weights)
         assert row["provenance"]["weights_sha256"] == expected, tree_type

@@ -59,7 +59,11 @@ an adapter (`evehap.adapters`) into an `AlleleProfile` and classifies it with a
 
 Weights:
 
-- A bundled tree loaded without a weights file gets its own.
+- A bundled tree loaded without a weights file gets its own. The `rsrs` tree's is
+  `weights-rsrs-branch-counts.txt`, but for BAM or CRAM reads below 5x mean depth, which are
+  scored with Haplogrep's `weights-rsrs.txt` (`LOW_DEPTH_WEIGHTS`,
+  [method.md](method.md#scoring-and-back-off)). Pass `weights-rsrs.txt` yourself to score
+  every sample with Haplogrep's file.
 - Any other XML tree is unweighted unless you pass its weights file, and says so with an
   `UnweightedTreeWarning`. `evehap classify --tree` uses the weights of the `--tree-type`.
 - A mitoLeaf JSON tree has no weights file: loaded without one, it is scored with weights

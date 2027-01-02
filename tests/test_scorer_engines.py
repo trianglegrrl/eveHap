@@ -127,7 +127,7 @@ def test_the_unweighted_scorer_has_its_weighted_one_s_engine(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     monkeypatch.setenv(ENGINE_ENV, "python")
-    unweighted = _mitoleaf(tmp_path)._unweighted
+    unweighted = _mitoleaf(tmp_path)._low_depth
     assert unweighted is not None and unweighted.engine == PYTHON
 
 
@@ -343,7 +343,7 @@ def test_a_run_of_golden_records_compares_the_lists_it_was_returned(tmp_path: Pa
     assert _compared(tmp_path, "rcrs", STEP).returned > 0
 
 
-@pytest.mark.parametrize("which", ["_scorer", "_unweighted"])
+@pytest.mark.parametrize("which", ["_scorer", pytest.param("_low_depth", id="_unweighted")])
 def test_both_scorers_of_a_mitoleaf_tree_are_equal_between_the_engines(
     tmp_path: Path, which: str
 ) -> None:
@@ -549,7 +549,7 @@ def test_a_node_outside_the_ranking_has_no_score_by_its_name(tmp_path: Path) -> 
 def _scored(tmp_path: Path) -> Classifier:
     """A mitoLeaf classifier both of whose scorers have scored a sample."""
     classifier = _mitoleaf(tmp_path)
-    for scorer in (classifier._scorer, classifier._unweighted):
+    for scorer in (classifier._scorer, classifier._low_depth):
         assert scorer is not None
         scorer.score_all(_reads(30))
     return classifier
@@ -577,8 +577,8 @@ def test_a_classifier_that_has_scored_can_be_pickled(tmp_path: Path) -> None:
 
 def test_the_pickled_copy_holds_no_rust_object(tmp_path: Path) -> None:
     copy = _copy(_scored(tmp_path))
-    assert copy._unweighted is not None
-    assert (copy._scorer._native, copy._unweighted._native) == (None, None)
+    assert copy._low_depth is not None
+    assert (copy._scorer._native, copy._low_depth._native) == (None, None)
 
 
 def test_pickling_leaves_the_classifier_its_own_rust_object(tmp_path: Path) -> None:
@@ -588,7 +588,7 @@ def test_pickling_leaves_the_classifier_its_own_rust_object(tmp_path: Path) -> N
     assert classifier._scorer._native is native
 
 
-@pytest.mark.parametrize("which", ["_scorer", "_unweighted"])
+@pytest.mark.parametrize("which", ["_scorer", pytest.param("_low_depth", id="_unweighted")])
 def test_the_pickled_copy_of_a_classifier_that_has_scored_scores_the_same(
     tmp_path: Path, which: str
 ) -> None:
@@ -616,8 +616,8 @@ def test_the_unweighted_scorer_builds_its_own_rust_object(tmp_path: Path) -> Non
     classifier = _mitoleaf(tmp_path)
     classifier.classify(_reads(30))
     classifier.classify(_reads(2))
-    assert classifier._unweighted is not None
-    assert classifier._unweighted._native is not classifier._scorer._native
+    assert classifier._low_depth is not None
+    assert classifier._low_depth._native is not classifier._scorer._native
 
 
 def test_the_module_under_test_is_the_one_the_scorer_uses() -> None:

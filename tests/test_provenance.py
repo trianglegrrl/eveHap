@@ -36,15 +36,21 @@ def _json_rows(*args: str) -> list:
     return rows
 
 
-@pytest.mark.parametrize("tree_type", ["rcrs", "rsrs"])
-def test_a_row_names_the_version_and_the_bundled_files(tmp_path: Path, tree_type: str) -> None:
+# The rsrs tree's own weights are the file made from Haplogrep's (TASKS.md A44)
+@pytest.mark.parametrize(
+    ("tree_type", "weights"),
+    [("rcrs", "weights-rcrs.txt"), ("rsrs", "weights-rsrs-branch-counts.txt")],
+)
+def test_a_row_names_the_version_and_the_bundled_files(
+    tmp_path: Path, tree_type: str, weights: str
+) -> None:
     hsd = write_hsd(tmp_path / "a.hsd", [("s1", haplotype("rcrs", "H1"))])
     (row,) = _json_rows(str(hsd), "--tree-type", tree_type)
     provenance = row["provenance"]
     assert provenance == {
         "evehap_version": __version__,
         "tree_sha256": _notice_sha256(f"phylotree/tree-{tree_type}.xml"),
-        "weights_sha256": _notice_sha256(f"phylotree/weights-{tree_type}.txt"),
+        "weights_sha256": _notice_sha256(f"phylotree/{weights}"),
         "reference": "rcrs",
         "reference_sequence": "rCRS",
         "reference_md5": RCRS_MD5,

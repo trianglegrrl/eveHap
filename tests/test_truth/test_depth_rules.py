@@ -26,6 +26,7 @@ from evehap.core.polys import DELETED
 from evehap.core.profile import AlleleObservation, AlleleProfile
 from evehap.core.roots import rcrs_sequence
 from evehap.output.result import NO_CALL
+from evehap.resources import PHYLOTREE_DIR
 from tests.truth.haplotype import all_haplotypes
 from tests.truth.simulation import depth_rules
 from tests.truth.simulation.depth_rules import (
@@ -227,13 +228,19 @@ def test_the_floors_are_the_stated_ones():
 # The walks, on the rCRS tree
 
 
+#: Haplogrep's weights file for the rsrs tree, which scored it when the candidates were
+#: compared (TASKS.md A42); the tree is now scored with another (A44)
+HAPLOGREP_RSRS_WEIGHTS = str(PHYLOTREE_DIR / "weights-rsrs.txt")
+
+
 @cache
-def _classifier(tree_type: str = "rcrs") -> Classifier:
+def _classifier(tree_type: str = "rcrs", weights: str | None = None) -> Classifier:
     config = TREE_TYPES[tree_type]
+    weights = weights or str(config["weights"])
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        tree = Phylotree.load(str(config["tree"]), str(config["weights"]))
-    return Classifier(tree, reference=rcrs_sequence(), weights_path=str(config["weights"]))
+        tree = Phylotree.load(str(config["tree"]), weights)
+    return Classifier(tree, reference=rcrs_sequence(), weights_path=weights)
 
 
 def _whole(
@@ -257,9 +264,12 @@ def _whole(
     return profile
 
 
-def _calls(node: str, changes: dict[int, str], tree_type: str = "rcrs") -> dict[str, str | None]:
-    """Each candidate's node for ``node``'s sequence with ``changes``."""
-    classifier = _classifier(tree_type)
+def _calls(
+    node: str, changes: dict[int, str], tree_type: str = "rcrs", weights: str | None = None
+) -> dict[str, str | None]:
+    """Each candidate's node for ``node``'s sequence with ``changes``, scored with the
+    tree type's weights file or with ``weights``."""
+    classifier = _classifier(tree_type, weights)
     profile = _whole(node, changes, tree_type=tree_type)
     scorer = classifier._scorer
     scores = scorer.score_all(profile, top_n=len(classifier.phylotree.nodes))
@@ -272,8 +282,11 @@ def _calls(node: str, changes: dict[int, str], tree_type: str = "rcrs") -> dict[
     return out
 
 
-def _evehap_call(node: str, changes: dict[int, str], tree_type: str = "rcrs") -> str | None:
-    result = _classifier(tree_type).classify(_whole(node, changes, tree_type=tree_type))
+def _evehap_call(
+    node: str, changes: dict[int, str], tree_type: str = "rcrs", weights: str | None = None
+) -> str | None:
+    profile = _whole(node, changes, tree_type=tree_type)
+    result = _classifier(tree_type, weights).classify(profile)
     return None if result.haplogroup == NO_CALL else result.haplogroup
 
 
@@ -504,7 +517,17 @@ def test_1462g_is_rcrs_base():
     ],
 )
 def test_one_recurrent_site_below_a_contradicted_ancestor_on_the_rsrs_tree(rule, node):
-    assert _calls(*H_WITH_182T, tree_type="rsrs")[rule] == node
+    """With Haplogrep's weights file, which gives 182T a weight of 10 and so makes H3am
+    the best-scoring node: the weights the candidates were compared on."""
+    calls = _calls(*H_WITH_182T, tree_type="rsrs", weights=HAPLOGREP_RSRS_WEIGHTS)
+    assert calls[rule] == node
+
+
+@pytest.mark.parametrize("rule", sorted(RULES))
+def test_h_with_182t_is_h_under_every_rule_with_the_branch_count_weights(rule):
+    """182T is reached on 10 branches of the RSRS tree and now weighs 6.1 (TASKS.md A44):
+    H scores best outright, and no rule has a contradicted ancestor to walk below."""
+    assert _calls(*H_WITH_182T, tree_type="rsrs")[rule] == "H"
 
 
 @pytest.mark.parametrize(
@@ -515,8 +538,16 @@ def test_h_with_182t_is_h_on_the_rcrs_tree_under_every_rule(rule):
 
 
 def test_the_control_walks_to_evehaps_own_node_on_the_rsrs_tree():
-    calls = _calls(*H_WITH_182T, tree_type="rsrs")
-    assert calls["current"] == _evehap_call(*H_WITH_182T, tree_type="rsrs")
+    """With Haplogrep's weights file, where the walk starts at H3am and the exception
+    below a contradicted ancestor decides it."""
+    calls = _calls(*H_WITH_182T, tree_type="rsrs", weights=HAPLOGREP_RSRS_WEIGHTS)
+    own = _evehap_call(*H_WITH_182T, tree_type="rsrs", weights=HAPLOGREP_RSRS_WEIGHTS)
+    assert calls["current"] == own
+
+
+def test_the_control_is_h_for_h_with_182t_with_haplogreps_rsrs_weights():
+    own = _evehap_call(*H_WITH_182T, tree_type="rsrs", weights=HAPLOGREP_RSRS_WEIGHTS)
+    assert own == "H"
 
 
 @pytest.mark.parametrize(
