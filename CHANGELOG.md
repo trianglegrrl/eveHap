@@ -129,13 +129,14 @@ All notable changes to eveHap are written here. The format follows
   wrong calls 84 to 74, exact 27,243 to 27,255. Scored with the new file at every depth,
   17 read calls of the simulation moved, all at a nominal 0.1x to 2x, where wrong calls
   went from 73 to 75, and 1 AADR call (I1723, 2.7x); the floor keeps those as they were.
-  Of the 20, 14 leave
-  simulation are still to be run again with the floor in place. Of the 20, 14 leave
-  Haplogrep 3's `rsrs` call and 3 reach it (exact agreement 2,394 to 2,383), and 11 reach
-  its call on the `rcrs` tree; 7 move to an ancestor of the old call and 3 to a
-  descendant. Agreement with Haplogrep 3 is concordance, not accuracy (`DEVIATIONS.md`
-  D17). Every `rsrs` row not below the floor changes in `weights_sha256`, and 1,402 of the
-  2,534 in their score.
+  Of the 20 from FASTA, 14 leave Haplogrep 3's `rsrs` call and 3 reach it (exact agreement
+  2,394 to 2,383), and 11 reach its call on the `rcrs` tree; 7 move to an ancestor of the
+  old call and 3 to a descendant. Agreement with Haplogrep 3 is concordance, not accuracy
+  (`DEVIATIONS.md` D17). Every `rsrs` row not below the floor changes in `weights_sha256`;
+  1,402 of the 2,534 differ in another column, 1,396 of them in their score.
+  Not made again with the new weights: the stored `rsrs` results of `validation/results/`
+  (1000 Genomes phase 3 and NYGC, HGDP, AADR) and of `tests/truth/simulation/results/`,
+  which are still those of Haplogrep's file.
   From Python, `Phylotree.load` of the bundled `rsrs` tree and
   `TREE_TYPES["rsrs"]["weights"]` give the new file; pass `weights-rsrs.txt` to score
   every sample with Haplogrep's.
