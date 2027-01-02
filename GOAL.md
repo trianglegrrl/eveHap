@@ -129,9 +129,11 @@ has seen the shortfall and decided.
      want R-16 lifted, so eveHap's user docs may name Mitotree, link to its repository and
      cite it as the README asks?", the owner: "Yes."
    - Still in force: eveHap does not bundle, mirror or convert the tree (the licence allows
-     no derivatives), and nothing built from it is published, committed or in a test. No
-     Mitotree file has been downloaded or measured by this project, so no document says
-     eveHap was tested on it or gives a result on it.
+     no derivatives), and nothing built from it is published, committed or in a test. The
+     archive's `tree.xml` is PhyloTree-style XML, the format eveHap reads: one trial on
+     2026-12-29 loaded it in a scratch folder, since deleted, to see that it reads. No
+     result on Mitotree is kept or published, and eveHap's calls on it have not been
+     measured or compared with any tool's, so no document gives a result on it.
 4. **Web-only tools** are left out, each with its reason. No sample is uploaded to a
    third-party site.
 5. **Reads.** A tool that cannot read BAM or CRAM is run by the route its own authors

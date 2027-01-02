@@ -254,8 +254,9 @@ recorded sha256, and eveHap's accuracy is measured on neither, so calls can diff
   reads a PhyloTree XML tree, so a tree file you have obtained in that format can be named
   with `--tree`, and its weights file with `--weights`; `evehap download --url` takes one
   from a Haplogrep 3 tree package, a `.zip` with `tree.xml` and `weights.txt`
-  ([A tree from a URL](cli.md#a-tree-from-a-url)). eveHap has not been run or measured on
-  Mitotree: nothing here says that it loads, or how its calls compare.
+  ([A tree from a URL](cli.md#a-tree-from-a-url)). Its published `tree.xml` is
+  PhyloTree-style XML, a format eveHap reads. eveHap's calls on Mitotree have not been
+  measured or compared with any tool's, and no result on it is published.
 - A tree file that is not a bundled tree is scored with its own weights
   file when it has one (`--weights`, or the `weights.txt` downloaded with it), else with the
   weights of its `--tree-type`, and eveHap says so. The hotspot list of a tree's own yaml and
@@ -306,7 +307,7 @@ A call can be one of these names: each is a node of the tree like any other.
   Mitotree: The universal human mitochondrial reference phylogeny at 10x the resolution.
   bioRxiv preprint. doi:10.64898/2026.05.28.728540 (Mitotree, in the wording its repository
   asks for: <https://github.com/genebygene/mitotree>, CC BY-NC-ND 4.0; not bundled, and
-  eveHap is not measured on it).
+  eveHap's calls on it are not measured).
 - The `rcrs17` tree: van Oven and Kayser 2009 (above), as published by genepi/phylotree-rcrs-17
   (<https://github.com/genepi/phylotree-rcrs-17>, MIT, Copyright (c) 2022 Institute of Genetic
   Epidemiology).

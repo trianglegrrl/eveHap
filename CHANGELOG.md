@@ -549,8 +549,8 @@ All notable changes to eveHap are written here. The format follows
 
 - `docs/method.md` names Mitotree, links to its repository and cites its preprint, as its
   README asks (owner, R-342, 2027-01-02). It is not bundled, redistributed or converted (CC
-  BY-NC-ND 4.0), and eveHap has not been run or measured on it. Documentation only: no call
-  changes.
+  BY-NC-ND 4.0), and eveHap's calls on it have not been measured; no result on it is
+  published. Documentation only: no call changes.
 - eveHap now holds a compiled module, `evehap._core`, written in Rust (TASKS.md R11). It
   does nothing yet: no call changes (the golden FASTA's 129 records on three trees, 387
   rows, 0 differ from the wheel before). What changes is how eveHap is installed:
