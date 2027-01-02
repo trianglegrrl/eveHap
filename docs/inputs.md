@@ -21,7 +21,15 @@ by its decompressed content.
 eveHap reads a VCF compressed with `bgzip` or with plain `gzip`, with the same calls, rows and
 warnings as the uncompressed file. It reads a gzip file from start to end as it is decompressed,
 without writing a copy of it, and does not use an index found beside one. If the gzip data is
-cut short or damaged, the file gets one failed row that says so, and the run exits 1.
+cut short or damaged, the file gets one failed row that says so, and the run exits 1: no
+sample of it is called from the part that could be read.
+
+One cut cannot be seen. A gzip file may hold several members one after another (`cat a.gz b.gz`,
+or a tool that compresses in pieces), and nothing in it says how many there should be. A file
+cut exactly where one member ends is a whole gzip file to every tool, `gzip -t` included, and
+eveHap reads it as the shorter VCF it holds. A file `bgzip` wrote ends with an empty block, so
+eveHap refuses it when its end is missing: compress with `bgzip` where a transfer may be cut,
+and check a download against its checksum.
 
 ## Consumer-array exports
 

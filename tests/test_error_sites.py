@@ -92,6 +92,7 @@ SITES = {
     "adapters/vcf.py:VCFAdapter._refuse_no_mtdna": 1,
     "adapters/vcf_records.py:_every_record": 1,
     "adapters/vcf_records.py:_open_vcf": 3,
+    "adapters/vcf_records.py:_opened": 4,
     "adapters/vcf_records.py:_check_contig_length": 1,
     "adapters/vcf_records.py:_ref": 1,
     "adapters/vcf_coverage.py:block_end": 1,

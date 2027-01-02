@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import gzip
 from pathlib import Path
 
 from tests.error_triggers.base import VCF_COLUMNS, VCF_HEADER, Trigger, _classify, _vcf, _write
@@ -45,6 +46,14 @@ def _vcf_duplicate_sample(tmp: Path) -> list[str]:
     return _classify(_write(tmp / "sample.vcf", text))
 
 
+def _vcf_gzip_cut(tmp: Path) -> list[str]:
+    """A VCF compressed with plain gzip whose last bytes are missing (TASKS.md B26)."""
+    data = gzip.compress(Path(_vcf(tmp)).read_bytes())
+    path = tmp / "sample.vcf.gz"
+    path.write_bytes(data[:-4])
+    return _classify(str(path))
+
+
 def _vcf_bad_end(tmp: Path) -> list[str]:
     head = '##INFO=<ID=END,Number=1,Type=Integer,Description="End">\n'
     body = (
@@ -73,6 +82,16 @@ VCF_TRIGGERS = [
         None,
         "not a VCF or BCF file",
         "bcftools view",
+        sites=("adapters/vcf_records.py:_opened", "cli.py:_write_results"),
+    ),
+    Trigger(
+        "vcf-gzip-cut",
+        _vcf_gzip_cut,
+        1,
+        "sample.vcf.gz",
+        None,
+        "the gzip data ends early",
+        "gzip -t $TMP/sample.vcf.gz",
         sites=("adapters/vcf_records.py:_open_vcf", "cli.py:_write_results"),
     ),
     Trigger(
@@ -103,7 +122,7 @@ VCF_TRIGGERS = [
         "line 6",
         "is not a whole number",
         "bcftools view $TMP/sample.vcf > /dev/null",
-        sites=("adapters/vcf_records.py:_open_vcf", "cli.py:_write_results"),
+        sites=("adapters/vcf_records.py:_opened", "cli.py:_write_results"),
     ),
     Trigger(
         "vcf-sample-not-found",
@@ -133,7 +152,7 @@ VCF_TRIGGERS = [
         "'S1'",
         "more than once",
         "bcftools reheader",
-        sites=("adapters/vcf_records.py:_open_vcf", "cli.py:_write_results"),
+        sites=("adapters/vcf_records.py:_opened", "cli.py:_write_results"),
     ),
     Trigger(
         "vcf-bad-end",

@@ -189,7 +189,7 @@ NOT_THRESHOLDS = {
     "adapters.vcf_text.VCF_FIXED_COLUMNS": "the VCF format",
     "adapters.vcf_text.GZIP_FLAGS_AT": "the gzip format",
     "adapters.vcf_text.GZIP_EXTRA_FLAG": "the gzip format",
-    "adapters.vcf_text.GZIP_FIXED_BYTES": "the gzip format",
+    "adapters.vcf_text.GZIP_EXTRA_AT": "the gzip format",
     "adapters.vcf_text.GZIP_HEAD_BYTES": "how much of a file is read to tell its compression",
     "adapters.vcf_text.LINE_LIMIT": "how long a line is read to say what is wrong with a VCF",
     "adapters.vcf_gunzip.FAULT": "an exit code of the process that decompresses a gzip VCF",

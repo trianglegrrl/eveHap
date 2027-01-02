@@ -13,6 +13,7 @@ same bytes on stdout. Damaged gzip data is one failed row that says what is wron
 
 from __future__ import annotations
 
+import functools
 import gzip
 import os
 import subprocess
@@ -27,9 +28,13 @@ from click.testing import CliRunner, Result
 
 from evehap.adapters import vcf_gunzip, vcf_records
 from evehap.adapters.vcf_switch import ENGINE_ENV, ENGINES
-from evehap.adapters.vcf_text import GZIP_FIXED_BYTES, LINE_LIMIT, is_plain_gzip, record_fault
+from evehap.adapters.vcf_text import GZIP_EXTRA_AT, LINE_LIMIT, is_plain_gzip, record_fault
 from evehap.cli import main
+from evehap.core.roots import rcrs_sequence
 from evehap.errors import InputError
+
+#: The ten fixed bytes of a gzip member's header (RFC 1952); compressed data follows them
+GZIP_FIXED_BYTES = 10
 
 HEADER = (
     "##fileformat=VCFv4.2\n"
@@ -306,6 +311,127 @@ def test_gzip_data_cut_where_a_record_ends_is_still_an_error(
     assert "the gzip data ends early" in _error(_gzipped(tmp_path, _text(2)))
 
 
+# --- a cut at any point of the gzip data gives no call --------------------------------------
+
+
+@functools.cache
+def _all_sites() -> str:
+    """A VCF of one sample with a record for every position of the rCRS, VARIANTS as the
+    variants: a cut copy of its text that still parses is a sample seen over less of the
+    genome, which would be called, and called something else."""
+    alts = {position: alt for position, _, alt in VARIANTS}
+    records = "".join(
+        f"chrM\t{position}\t.\t{base}\t{alts.get(position, '.')}\t.\tPASS\t.\tGT\t"
+        f"{1 if position in alts else 0}\n"
+        for position, base in enumerate(rcrs_sequence(), start=1)
+        if base != "N"
+    )
+    return HEADER + "\tS1\n" + records
+
+
+@functools.cache
+def _all_sites_gzip() -> bytes:
+    return gzip.compress(_all_sites().encode())
+
+
+def _written(tmp_path: Path, name: str, data: bytes) -> Path:
+    path = _directory(tmp_path, name) / NAME
+    path.write_bytes(data)
+    return path
+
+
+def _rows(path: Path) -> Result:
+    return _run(path, "classify", path.name, "--tree-type", "rcrs", "-q")
+
+
+def test_the_whole_all_sites_file_is_called(tmp_path: Path, reader: str) -> None:
+    result = _rows(_written(tmp_path, "whole", _all_sites_gzip()))
+    assert result.exit_code == 0
+    assert result.stdout == _rows(_bgzipped(tmp_path, _all_sites())).stdout
+
+
+#: Where the gzip data is cut: fractions of it from its start, and bytes from its end
+#: (the last eight are the member's checksum and length, RFC 1952)
+CUTS = [0.02, 0.1, 0.25, 0.4, 0.5, 0.6, 0.75, 0.9, 0.98, 0.999, -9, -8, -5, -4, -1]
+
+
+def _cut(data: bytes, cut: float) -> bytes:
+    return data[: int(len(data) * cut) if cut > 0 else len(data) + int(cut)]
+
+
+@pytest.mark.parametrize("cut", CUTS)
+def test_gzip_data_cut_anywhere_is_one_failed_row(tmp_path: Path, reader: str, cut: float) -> None:
+    result = _rows(_written(tmp_path, "cut", _cut(_all_sites_gzip(), cut)))
+    assert result.exit_code == 1
+    assert result.stdout.count("\n") == 2  # the header and the one failed row
+    assert "the gzip data ends early (the file is cut short)" in result.stdout
+
+
+def _last_bytes_changed(data: bytes, first: int, last: int) -> bytes:
+    """``data`` with the bytes ``first`` to ``last`` from its end inverted."""
+    start, end = len(data) - first, len(data) - last
+    return data[:start] + bytes(byte ^ 0xFF for byte in data[start:end]) + data[end:]
+
+
+@pytest.mark.parametrize(("first", "last"), [(8, 4), (4, 0)], ids=["checksum", "length"])
+def test_gzip_data_whose_checksum_or_length_is_wrong_is_one_failed_row(
+    tmp_path: Path, reader: str, first: int, last: int
+) -> None:
+    """Every record was decompressed and read before the member's last bytes were."""
+    data = _last_bytes_changed(_all_sites_gzip(), first, last)
+    result = _rows(_written(tmp_path, "wrong", data))
+    assert result.exit_code == 1
+    assert result.stdout.count("\n") == 2
+    assert "the gzip data is damaged" in result.stdout
+
+
+def _members(lines_in_first: int) -> tuple[bytes, bytes]:
+    """The all-sites VCF as a gzip file of two members, the first holding that many
+    lines, and the first member alone."""
+    lines = _all_sites().splitlines(keepends=True)
+    first = gzip.compress("".join(lines[:lines_in_first]).encode())
+    return first + gzip.compress("".join(lines[lines_in_first:]).encode()), first
+
+
+ENDS_EARLY = "the gzip data ends early (the file is cut short)"
+
+
+@pytest.mark.parametrize(
+    ("into_second", "words"),
+    [
+        # one byte is not the two every member starts with
+        (1, "the gzip data has bytes after the compressed data"),
+        (2, ENDS_EARLY),
+        (10, ENDS_EARLY),
+        (500, ENDS_EARLY),
+        (-8, ENDS_EARLY),
+        (-1, ENDS_EARLY),
+    ],
+)
+def test_a_file_of_two_members_cut_in_the_second_is_one_failed_row(
+    tmp_path: Path, reader: str, into_second: int, words: str
+) -> None:
+    both, first = _members(8000)
+    end = len(first) + into_second if into_second > 0 else len(both) + into_second
+    result = _rows(_written(tmp_path, "second", both[:end]))
+    assert result.exit_code == 1
+    assert result.stdout.count("\n") == 2
+    assert words in result.stdout
+
+
+def test_a_file_cut_between_two_members_reads_as_the_first_member(
+    tmp_path: Path, reader: str
+) -> None:
+    """Nothing in gzip data says how many members there should be, so a file cut exactly
+    where one member ends and the next would begin is a whole gzip file to every tool
+    (``gzip -t`` passes it), and eveHap reads it as the shorter VCF it holds
+    (docs/inputs.md says so). bgzip ends a file with an empty block for this reason."""
+    _, first = _members(8000)
+    shorter = "".join(_all_sites().splitlines(keepends=True)[:8000])
+    expected = _rows(_uncompressed(tmp_path, shorter)).stdout.replace("calls.vcf", NAME)
+    assert _rows(_written(tmp_path, "between", first)).stdout == expected
+
+
 def test_a_gzip_file_that_is_no_vcf_is_said_to_be_no_vcf(tmp_path: Path, reader: str) -> None:
     path = _directory(tmp_path, "junk") / NAME
     path.write_bytes(gzip.compress(b"garbage\n"))
@@ -420,12 +546,35 @@ def test_without_a_python_to_run_the_file_is_refused_with_what_to_do(
 
 
 def _member(extra: bytes) -> bytes:
-    """The start of a gzip member whose extra field is ``extra`` (RFC 1952)."""
-    return b"\x1f\x8b\x08\x04" + bytes(6) + len(extra).to_bytes(2, "little") + extra
+    """The start of a gzip member whose extra field is ``extra`` (RFC 1952), its other
+    bytes as bgzip writes them: htslib knows bgzip's empty last block by its bytes."""
+    start = b"\x1f\x8b\x08\x04" + bytes(5) + b"\xff"
+    return start + len(extra).to_bytes(2, "little") + extra
 
 
 BGZF = b"BC\x02\x00\x1b\x00"
 OTHER = b"XY\x03\x00abc"
+
+
+def _block(text: bytes, layout: str) -> bytes:
+    """``text`` as one whole gzip member with an extra field: BGZF's subfield, holding
+    the block's true size, alone (``bc``, what bgzip writes), after another subfield
+    (``other-bc``) or before one (``bc-other``)."""
+    deflate = zlib.compressobj(6, zlib.DEFLATED, -zlib.MAX_WBITS)
+    body = deflate.compress(text) + deflate.flush()
+    length = {"bc": 6, "other-bc": 6 + len(OTHER), "bc-other": 6 + len(OTHER)}[layout]
+    size = GZIP_EXTRA_AT + length + len(body) + 8
+    subfield = b"BC\x02\x00" + (size - 1).to_bytes(2, "little")
+    extra = {"bc": subfield, "other-bc": OTHER + subfield, "bc-other": subfield + OTHER}[layout]
+    tail = zlib.crc32(text).to_bytes(4, "little") + len(text).to_bytes(4, "little")
+    return _member(extra) + body + tail
+
+
+def _blocks(tmp_path: Path, layout: str) -> Path:
+    """A VCF as one block of ``layout`` and bgzip's empty last block."""
+    path = _directory(tmp_path, layout) / NAME
+    path.write_bytes(_block(_text(2).encode(), layout) + _block(b"", "bc"))
+    return path
 
 
 def test_a_file_gzip_wrote_is_plain_gzip(tmp_path: Path) -> None:
@@ -450,10 +599,29 @@ def test_a_gzip_member_with_another_extra_field_is_plain_gzip(tmp_path: Path) ->
     assert is_plain_gzip(str(path))
 
 
-def test_a_bgzf_block_with_another_subfield_first_is_not_plain_gzip(tmp_path: Path) -> None:
-    path = tmp_path / "both.gz"
-    path.write_bytes(_member(OTHER + BGZF))
-    assert not is_plain_gzip(str(path))
+def test_a_block_with_another_subfield_before_bgzfs_is_plain_gzip(tmp_path: Path) -> None:
+    """htslib takes a member for a BGZF block only if BGZF's subfield is the first of
+    its extra field (pysam 0.24.1 refuses this file as it refuses one gzip wrote)."""
+    assert is_plain_gzip(str(_blocks(tmp_path, "other-bc")))
+
+
+def test_a_block_with_another_subfield_after_bgzfs_is_not_plain_gzip(tmp_path: Path) -> None:
+    assert not is_plain_gzip(str(_blocks(tmp_path, "bc-other")))
+
+
+def test_the_hand_made_block_is_what_htslib_reads_as_bgzf(tmp_path: Path) -> None:
+    """The blocks these tests make by hand are BGZF to htslib when laid out as bgzip's."""
+    with pysam.VariantFile(str(_blocks(tmp_path, "bc"))) as vcf:
+        assert vcf.compression == "BGZF"
+
+
+@pytest.mark.parametrize("layout", ["other-bc", "bc-other"])
+def test_a_block_with_another_subfield_gives_the_bgzipped_copys_rows(
+    tmp_path: Path, reader: str, layout: str
+) -> None:
+    """Whichever way htslib takes the file, it is read: not "a bug in eveHap"."""
+    expected = _classify(_bgzipped(tmp_path, _text(2))).stdout
+    assert _classify(_blocks(tmp_path, layout)).stdout == expected
 
 
 # --- the text read again when pysam refuses a file ---------------------------------------------

@@ -19,13 +19,15 @@ from typing import Any
 # The first bytes of a gzip (and so a bgzip) file
 GZIP_MAGIC = b"\x1f\x8b"
 
-# A gzip member's header: its flag byte, the flag that says an extra field follows the
-# ten fixed bytes, and the length of those bytes (RFC 1952)
+# A gzip member's header: its flag byte and the flag that says an extra field follows the
+# ten fixed bytes and the field's two length bytes (RFC 1952)
 GZIP_FLAGS_AT = 3
 GZIP_EXTRA_FLAG = 4
-GZIP_FIXED_BYTES = 10
-# The subfield of the extra field that makes a gzip member a BGZF block, with its two
-# length bytes (the SAM specification, section 4.1)
+GZIP_EXTRA_AT = 12
+# What the extra field of a BGZF block starts with: the subfield BC and its two length
+# bytes (the SAM specification, section 4.1). htslib takes a gzip member for a BGZF block
+# only if these are the field's first bytes, whatever follows them (pysam 0.24.1, htslib
+# 1.24, probed: tests/test_vcf_plain_gzip.py)
 BGZF_SUBFIELD = b"BC\x02\x00"
 # More of a file's start than a BGZF block's header needs
 GZIP_HEAD_BYTES = 64
@@ -58,10 +60,10 @@ HTSLIB_PLACEHOLDER = "Dummy"
 
 
 def is_plain_gzip(file_path: str) -> bool:
-    """Whether the file is compressed with gzip and does not start with a BGZF block, as
-    ``bgzip`` writes: a gzip member whose extra field holds the subfield ``BC``. htslib
-    reads a compressed VCF only from such blocks (TASKS.md B26). False for a file that
-    cannot be read."""
+    """Whether the file is compressed with gzip and does not start with a BGZF block as
+    htslib knows one: a gzip member whose extra field starts with the subfield ``BC``.
+    htslib reads a compressed VCF by its path only from such blocks (TASKS.md B26).
+    False for a file that cannot be read."""
     try:
         with open(file_path, "rb") as handle:
             head = handle.read(GZIP_HEAD_BYTES)
@@ -71,19 +73,7 @@ def is_plain_gzip(file_path: str) -> bool:
         return False
     if not head[GZIP_FLAGS_AT] & GZIP_EXTRA_FLAG:
         return True
-    length = int.from_bytes(head[GZIP_FIXED_BYTES : GZIP_FIXED_BYTES + 2], "little")
-    extra = head[GZIP_FIXED_BYTES + 2 : GZIP_FIXED_BYTES + 2 + length]
-    return not _has_bgzf_subfield(extra)
-
-
-def _has_bgzf_subfield(extra: bytes) -> bool:
-    """Whether a gzip extra field holds BGZF's subfield, among any others."""
-    at = 0
-    while at + len(BGZF_SUBFIELD) <= len(extra):
-        if extra[at : at + len(BGZF_SUBFIELD)] == BGZF_SUBFIELD:
-            return True
-        at += len(BGZF_SUBFIELD) + int.from_bytes(extra[at + 2 : at + 4], "little")
-    return False
+    return not head.startswith(BGZF_SUBFIELD, GZIP_EXTRA_AT)
 
 
 def text_lines(file_path: str, limit: int | None = None) -> Iterator[str]:
