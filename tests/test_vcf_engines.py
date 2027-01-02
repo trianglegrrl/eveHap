@@ -421,6 +421,19 @@ def test_comparing_puts_the_reader_back() -> None:
     assert VCFAdapter._read_profiles is before
 
 
+def test_comparing_puts_back_the_reader_it_found(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The reader that was there, not the module's copy of it: a test that patches that
+    copy (the one below) would otherwise leave its patch as the adapter's reader for
+    every test after it on the worker."""
+    before = VCFAdapter._read_profiles
+    # put back when the test ends, whatever comparing() leaves
+    monkeypatch.setattr(VCFAdapter, "_read_profiles", before)
+    monkeypatch.setattr(vcf_engines, "_unwrapped_profiles", lambda self, vcf, targets: [])
+    with comparing():
+        pass
+    assert VCFAdapter._read_profiles is before
+
+
 def test_a_refusal_in_other_words_is_caught(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

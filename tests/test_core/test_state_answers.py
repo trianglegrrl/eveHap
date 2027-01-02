@@ -9,6 +9,9 @@ state's answer, the count of positions shown, and the reference evidence as a lo
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from functools import partial
+
 import pytest
 
 from evehap.core.classifier import Classifier
@@ -40,8 +43,8 @@ def _unknown_insertions(tree_type: str) -> AlleleProfile:
     return profile
 
 
-PROFILES = {
-    **{sample[0]: (lambda tree, s=sample: _profile(tree, s)) for sample in SAMPLES},
+PROFILES: dict[str, Callable[[str], AlleleProfile]] = {
+    **{sample[0]: partial(_profile, sample=sample) for sample in SAMPLES},
     "unobserved positions": _unobserved,
     "unknown insertions": _unknown_insertions,
 }
