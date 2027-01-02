@@ -3338,9 +3338,14 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   _Done (a41-gzip-vcf, 2027-01-02):_ `pysam>=0.23.0` in `pyproject.toml`,
   `requirements.txt` and `packaging/bioconda/meta.yaml`; the minimum is written nowhere
   else (the pipelines' environments and the skill install eveHap and take its
-  requirement; `.github/tool-versions.txt` pins tools, not pysam). **The lead has asked
-  the owner to confirm the raise; it is one line in each of the three files to take
-  back.** What it costs (the challenge's table): no Python from 3.11 or platform loses
+  requirement; `.github/tool-versions.txt` pins tools, not pysam). **The owner confirmed
+  the raise (R-344, 2027-01-02).** Asked "Do you want the minimum raised to
+  pysam>=0.23.0 in 2.0.0?" and offered a task to measure noodles after 2.0.0, she said:
+  "Yeah, that's great. Uh, if we could add a task and in the meantime, just pin the
+  version and move on, that would be great." The lead reads "pin the version" as the
+  minimum she was asked about, `pysam>=0.23.0`, not `pysam==0.23.0`: an exact version
+  would keep every install off 0.24 and later, which read these files rightly too. The
+  task is R31. What it costs (the challenge's table): no Python from 3.11 or platform loses
   its last pysam (0.23.0 has PyPI wheels for 3.11 to 3.13 on Linux and macOS arm64 and is
   on bioconda for 3.11 and 3.12; 0.24.1 covers the rest); a new install takes 0.24.1
   already; an environment that holds pysam at 0.21 or 0.22 must move, and those are the
@@ -8026,6 +8031,29 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
 
   The synthetic reads hold no soft clip and few indels, so the indel passes' share here (13%)
   is below the real BAM's (38% of the profiled time at R9). **Depends on:** the VM.
+
+- [ ] **R31** Measure noodles as the reader inside `evehap._core`, in place of pysam _(owner, 2027-01-02, R-344; from B26's reviews and B29)_  
+  After 2.0.0, not for it. B29 found that what eveHap does with a malformed VCF record
+  is whatever the installed htslib does, and B26 that a damaged gzip file is refused
+  only where htslib refuses it. The owner (R-344): "if we could add a task and in the
+  meantime, just pin the version and move on, that would be great." noodles is a reader
+  written in Rust alone, with no htslib. **cyvcf2 and rust-htslib are not a fix for
+  lenient parsing:** both read through htslib's parser, as pysam does. Measure, then
+  decide from the numbers:
+  1. **Damaged and malformed files.** The damaged-file sets of B26's reviews (gzip cut at
+     each kind of place, a bad checksum or length, zero bytes after, compressed twice,
+     a cut bgzip file compressed again, a cut between members or blocks: B27) and the
+     malformed-record files of B29's challenge (a letter, a sign or a space in POS,
+     spaces for tabs, a NUL byte first, a blank or junk line, an empty CHROM or POS:
+     B31; a header byte that is not UTF-8: B30). Does noodles refuse each, and can
+     eveHap decide what a malformed record does, not the library?
+  2. **The same rows as pysam** on the validation inputs: CRAM with eveHap's handling of
+     the reference, BAM, BCF, and VCF bgzipped and plainly gzipped. Every row compared
+     on every field but provenance, the counts stated.
+  3. **Speed and memory** on the speed gate's inputs (R16), against pysam.
+  4. **The wheel:** its size, and whether it builds on Linux, macOS and Windows.
+
+  **Depends on:** 2.0.0 released; the VM for 2 and 3.
 
 - [x] **L16** CI time _(lead, 2026-12-12)_  
   CI run 48914512489 (1.4-work, green) took about 13 minutes: suite shards 373-760 s, test jobs
