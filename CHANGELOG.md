@@ -87,6 +87,20 @@ All notable changes to eveHap are written here. The format follows
   only to https; at most 64 MiB; the file name never comes from the server), with a manifest
   of the URL and sha256.
 
+- A FASTA record whose coding region is the reference's, base for base, now carries the
+  warning `CODING_REGION_IS_REFERENCE` (TASKS.md A41). Such a record is called the
+  reference's own haplogroup or near it (H2a2a1, H2a2a), sometimes with high quality (34
+  of the 449 below; 65 medium, 350 low), and may be a copy of the reference, a consensus
+  filled in from it, or a control-region sequence padded with it. The warning says to
+  check how the sequence was made and, if any part was filled in, to classify it again
+  with every base that was not sequenced written as N. The rule is exact: every
+  position of 577-16023 read as the rCRS's base, with no base inserted or deleted; one
+  coding difference and the warning is not given. It is the same on every tree, and is
+  not given for HSD or VCF input, which list differences and do not show each base. No
+  call, score or quality changes: on the 2,534 records of the 1000 Genomes phase 3 FASTA
+  and the golden set's 129, on `rcrs` and `rsrs`, 0 rows differ and none warns; of 3,000
+  public GenBank records 16 gain the warning and differ in nothing else; of 64,581 public
+  GenBank records, 449 hold the rCRS coding region verbatim, and all 449 gain it.
 - `evehap classify --workers N` reads and classifies a multi-sample VCF's samples in N
   processes, 512 samples to a unit (64 until R17). The rows, their order and the text on
   stderr are those of one process; a VCF of 512 samples or fewer, and every other input, is
@@ -763,6 +777,17 @@ All notable changes to eveHap are written here. The format follows
 
 ### Fixed
 
+- eveHap now requires pysam 0.23.0 or later; it asked for 0.21.0 (TASKS.md B29). **With an
+  older pysam, every eveHap up to and including 1.3.2 can call a sample wrongly from a
+  malformed VCF, with exit 0 and no warning.** pysam 0.21.0 reads a POS such as `3x97` as
+  position 3, and pysam 0.21 and 0.22 read a record line that has spaces for tabs, or
+  starts with a NUL byte, as another contig's and pass over it: a one-sample VCF that is
+  `U5a'b 1.000 high` was called `U 1.000 high` when the five records that decide U5 were
+  written so, uncompressed, bgzipped or gzipped. pysam 0.23.0 refuses these records, and
+  the file is then one failed row. A sound VCF is read the same by every version. If you
+  run eveHap 1.3.2 or earlier, check `python -c "import pysam; print(pysam.__version__)"`
+  and upgrade pysam if it prints less than 0.23.0. Tests now hold that such records are
+  refused, so a later pysam that read them again would fail them.
 - `--workers N`, N above 1: a run whose parent process alone was killed (`kill PID`, or
   anything that signals the parent's process id alone) left its N worker processes and
   the pool's tracker process running for good, about 150 MB each (TASKS.md R30). Each
@@ -776,6 +801,25 @@ All notable changes to eveHap are written here. The format follows
   one line on stderr as it removes the semaphores the parent left ("resource_tracker:
   There appear to be 5 leaked semaphore objects"). Not covered: a stopped parent
   (SIGSTOP) is alive, so its workers wait.
+- A VCF compressed with plain `gzip` rather than `bgzip` is now read (TASKS.md B26; owner
+  decision of 2027-01-02). It was one failed row that said "unexpected error
+  NotImplementedError: seek not implemented in files compressed by method 1 (a bug in
+  eveHap ...)". It now gives the rows of the same VCF bgzipped or uncompressed, byte for
+  byte, from `classify` and `info`, on any number of workers: compared on VCFs of 1, 2
+  and 1,100 samples and on the 1000 Genomes phase 3 chrMT VCF (2,534 samples), 0 rows
+  differ. The file is decompressed as it is read (htslib reads it from an open
+  descriptor), so no copy of it is written; an index left beside it is not used. Gzip data
+  that is cut short or damaged is one failed row that says which, and exit 1, never a
+  call from the part that could be read: 54 cut and damaged copies of a one-sample
+  all-sites VCF, both readers, 108 runs, 0 calls. One cut cannot be seen by any tool, a
+  file of several gzip members cut exactly between two (`docs/inputs.md`). A few gzip
+  files that `gzip -dc` reads are refused with one failed row in plain words: zero bytes
+  after the data, a VCF gzipped twice, a gzip header of thousands of bytes
+  (`docs/inputs.md`). Refusing a file gzipped twice closes a wrong call that an earlier
+  build of this change made and no release had: a bgzipped VCF cut between two blocks and
+  then gzipped was called from what was left with exit 0 (in the review's case `HV+73
+  0.864 medium` for a sample that is `U5a'b 0.981 high`). A bgzipped
+  VCF is read as before: 1,100 and 2,534 rows compared with the version before, 0 differ.
 - `--workers` on a multi-sample VCF: a worker process that stopped (killed for memory, a
   crash in a library) while the run was handing over the next batch ended the file with
   "unexpected error BrokenProcessPool ... (a bug in eveHap ...)" and dropped the rows of up

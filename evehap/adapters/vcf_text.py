@@ -12,11 +12,29 @@ meets one (``undeclared_formats``).
 
 import gzip
 import re
+import zlib
 from collections.abc import Iterator
 from typing import Any
 
 # The first bytes of a gzip (and so a bgzip) file
 GZIP_MAGIC = b"\x1f\x8b"
+
+# A gzip member's header: its flag byte and the flag that says an extra field follows the
+# ten fixed bytes and the field's two length bytes (RFC 1952)
+GZIP_FLAGS_AT = 3
+GZIP_EXTRA_FLAG = 4
+GZIP_EXTRA_AT = 12
+# What the extra field of a BGZF block starts with: the subfield BC and its two length
+# bytes (the SAM specification, section 4.1). htslib takes a gzip member for a BGZF block
+# only if these are the field's first bytes, whatever follows them (pysam 0.24.1, htslib
+# 1.24, probed: tests/test_vcf_plain_gzip.py)
+BGZF_SUBFIELD = b"BC\x02\x00"
+# More of a file's start than a BGZF block's header needs
+GZIP_HEAD_BYTES = 64
+
+# The longest line looked at when a VCF's text is read again to say what is wrong with it
+# (characters): a #CHROM line of a million samples is shorter. A longer line ends the look
+LINE_LIMIT = 1 << 24
 
 # Columns of a VCF's #CHROM line before the first sample: CHROM to FORMAT
 VCF_FIXED_COLUMNS = 9
@@ -41,17 +59,44 @@ GT_ALLELE_WRAP = 2**32
 HTSLIB_PLACEHOLDER = "Dummy"
 
 
-def text_lines(file_path: str) -> Iterator[str]:
-    """The lines of a plain or gzipped text file, undecodable bytes replaced.
+def is_plain_gzip(file_path: str) -> bool:
+    """Whether the file is compressed with gzip and does not start with a BGZF block as
+    htslib knows one: a gzip member whose extra field starts with the subfield ``BC``.
+    htslib reads a compressed VCF by its path only from such blocks (TASKS.md B26).
+    False for a file that cannot be read."""
+    try:
+        with open(file_path, "rb") as handle:
+            head = handle.read(GZIP_HEAD_BYTES)
+    except OSError:
+        return False
+    if not head.startswith(GZIP_MAGIC) or len(head) <= GZIP_FLAGS_AT:
+        return False
+    if not head[GZIP_FLAGS_AT] & GZIP_EXTRA_FLAG:
+        return True
+    return not head.startswith(BGZF_SUBFIELD, GZIP_EXTRA_AT)
+
+
+def text_lines(file_path: str, limit: int | None = None) -> Iterator[str]:
+    """The lines of a plain or gzipped text file, undecodable bytes replaced. With
+    ``limit``, a line of more characters ends them: it is not read whole, so a file
+    with no line end (gigabytes of one byte, compressed small) is not held in memory.
 
     Raises:
-        OSError: If the file cannot be read; EOFError if a gzip stream is truncated
+        OSError: If the file cannot be read; EOFError if a gzip stream is truncated;
+            zlib.error if its data is damaged
     """
     with open(file_path, "rb") as probe:
         gzipped = probe.read(len(GZIP_MAGIC)) == GZIP_MAGIC
     opener = gzip.open if gzipped else open
     with opener(file_path, "rt", errors="replace") as handle:
-        yield from handle
+        if limit is None:
+            yield from handle
+            return
+        while True:
+            line = handle.readline(limit + 1)
+            if not line or len(line) > limit:
+                return
+            yield line
 
 
 def record_fault(file_path: str, contig: str | None = None) -> str | None:
@@ -65,7 +110,7 @@ def record_fault(file_path: str, contig: str | None = None) -> str | None:
     """
     samples: list[str] | None = None
     try:
-        for number, line in enumerate(text_lines(file_path), start=1):
+        for number, line in enumerate(text_lines(file_path, LINE_LIMIT), start=1):
             if line.startswith("##"):
                 continue
             columns = line.rstrip("\r\n").split("\t")
@@ -79,7 +124,7 @@ def record_fault(file_path: str, contig: str | None = None) -> str | None:
             fault = _fault(columns, samples)
             if fault is not None:
                 return f"line {number}{fault}"
-    except (OSError, EOFError):
+    except (OSError, EOFError, zlib.error):
         return None
     return None
 

@@ -54,6 +54,14 @@ QC_WARNINGS = {
     "REVERSE_COMPLEMENTED": (
         "The FASTA record is the reverse complement of the genome; it was read turned"
     ),
+    "CODING_REGION_IS_REFERENCE": (
+        "Every base of the FASTA record's coding region (577-16023) is the reference's "
+        "(rCRS), as in a true genome of H2a2a, H2a2a1 or one of its branches, but also in "
+        "a copy of the reference or a partial sequence filled in with it, where the call "
+        "can be wrong even at high quality. Check how the sequence was made: if any part "
+        "was filled in from the reference, do not use this call, and classify the record "
+        "again with every base that was not sequenced written as N"
+    ),
     "ROTATED": (
         "The FASTA record starts elsewhere than rCRS position 1 and runs past 16569; it "
         "was read around the origin"

@@ -8,6 +8,7 @@ positions observed, and a position in neither is unobserved, not the reference.
 
 from __future__ import annotations
 
+import gzip
 import os
 import threading
 from pathlib import Path
@@ -423,6 +424,15 @@ def test_a_record_before_the_first_block_of_a_bgzipped_gvcf_is_noted(
     pysam.tabix_compress(str(plain), str(path))
     if indexed:
         pysam.tabix_index(str(path), preset="vcf", keep_original=True)
+    assert _profile(path).reported_coverage() == pytest.approx(7902 / MTDNA_LENGTH)
+
+
+def test_a_record_before_the_first_block_of_a_gzipped_gvcf_is_noted(tmp_path: Path) -> None:
+    """Plain gzip is read from a descriptor, which is not read twice: the records are
+    read again from the file, opened anew (TASKS.md B26)."""
+    plain = _gvcf(tmp_path, [VARIANT, block(100, 8000)])
+    path = tmp_path / "s.g.vcf.gz"
+    path.write_bytes(gzip.compress(plain.read_bytes()))
     assert _profile(path).reported_coverage() == pytest.approx(7902 / MTDNA_LENGTH)
 
 

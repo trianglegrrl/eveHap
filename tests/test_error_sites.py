@@ -91,7 +91,9 @@ SITES = {
     "adapters/vcf.py:VCFAdapter._mtdna_records": 1,
     "adapters/vcf.py:VCFAdapter._refuse_no_mtdna": 1,
     "adapters/vcf_records.py:_every_record": 1,
-    "adapters/vcf_records.py:_open_vcf": 3,
+    "adapters/vcf_records.py:_open_vcf": 2,
+    "adapters/vcf_records.py:_opened": 4,
+    "adapters/vcf_records.py:_close": 1,
     "adapters/vcf_records.py:_check_contig_length": 1,
     "adapters/vcf_records.py:_ref": 1,
     "adapters/vcf_coverage.py:block_end": 1,
@@ -306,6 +308,11 @@ EXEMPT = {
         "an internal signal (_UnreadableRecord), as vcf-bad-record raises for an unindexed VCF; no "
         "trigger yet for a bad record in an indexed one"
     ),
+    "adapters/vcf_records.py:_close": NO_TRIGGER
+    + "pysam raising when it closes a file whose block read without an error. No input "
+    "was found that does: a read error met once at 19 points of a file on four pysam "
+    "versions showed while reading or opening, never only at close "
+    "(tests/test_vcf_plain_gzip.py makes close raise)",
     "adapters/vcf_records.py:_ref": NO_TRIGGER + "a record with no REF that htslib reads",
     "adapters/vcf_coverage.py:callable_regions": API_ONLY,
     "api.py:_checked_path": API_ONLY,

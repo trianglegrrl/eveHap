@@ -1020,8 +1020,8 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   low`). A fix changes the ranking, which moves calls and bears on A37: bring the owner the
   rule first.
 
-- [ ] **A41** Warn when a complete sequence's coding region is the reference's _(owner, 2026-12-30; found running 2.0.0rc1 beside Haplogrep 3 on the live registry)_  
-  Not worked. For 2.0.0 final. Of 73,163 public records called on mitoLeaf, 74 were placed on
+- [x] **A41** Warn when a complete sequence's coding region is the reference's _(owner, 2026-12-30; found running 2.0.0rc1 beside Haplogrep 3 on the live registry)_  
+  For 2.0.0 final. Of 73,163 public records called on mitoLeaf, 74 were placed on
   the reference's lineage (H2a2, H2a2a, H2a2a1) where Haplogrep 3 placed them outside R0.
   The other session's by-hand look found 62 of the 74 are not full genomes in substance: 54
   hold the rCRS coding region (577-16023) verbatim beside real control-region variants, and
@@ -1039,6 +1039,103 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   were sound reference-lineage genomes with 0 to 3 private coding changes. Prove on the
   golden set and the 3,000 GenBank records that no row but `warnings` differs, and list
   every row that gains the warning.
+  _Done (a41-gzip-vcf, 2027-01-02):_ built as scoped: a warning on FASTA records,
+  `CODING_REGION_IS_REFERENCE`, and no call, score, quality or other field moves
+  (`evehap/adapters/fasta_reference_coding.py`, added to the record's profile by
+  `FASTAAdapter._profile`, so both FASTA readers and any worker count give it).
+  **The rule, settled here (the lead's to confirm with the owner):**
+  - **Exact, not "fewer than about three".** Every position of 577-16023 at which the rCRS
+    has a base was read as that one base: no N, no ambiguity code, no deletion, no position
+    a fragment does not reach or does not read at its ends; no base written at the rCRS's
+    placeholder, 3107; no base inserted between two positions of the region. One coding
+    difference and it is not given: a sound H2a2a1 genome with a private change cannot be
+    told from a copy with a change written in, and the 12 sound genomes of the 74 had 0 to
+    3. So the 8 "reference with one or two changes written in" are not flagged, and a sound
+    H2a2a1 genome with no private coding change is: the text says it may be one.
+  - **No control-region variant is needed beside it.** A plain copy of the rCRS warns too
+    (J01415.2 does), and so does a fragment that runs at least 40 bases past each end of
+    the coding region; one of exactly 577-16023 does not, since a fragment's ends are not
+    read.
+  - **A control-region-only record does not warn:** it shows no coding position. A record
+    with an unread coding base does not either; what was not read is not known to be the
+    reference's. A record written with gaps does not: its insertion columns may be gone.
+  - **The same on every tree.** A record is aligned to the rCRS on every tree, `rsrs`
+    too, and the rule reads the record, not the call. A copy of the RSRS is not looked for.
+  - **FASTA only.** An HSD line or a variant-only VCF with no coding variant lists what
+    differs; it does not show that each coding base was read. Not given for them.
+  - **The text** says what was seen and what it more often is, changes nothing, and tells
+    the user to check how the sequence was made (`docs/outputs.md`, the skill's table,
+    `docs/thresholds.md`).
+  **Proof, base `3545be0` against head, every field but provenance, on the laptop.**
+  Rows that differ do so in `warnings` alone, by gaining the code:
+
+  | Set | Rows | Differ, `rcrs` | Differ, `rsrs` |
+  |---|---|---|---|
+  | 1000 Genomes phase 3 FASTA, `kg2534.fasta` (sha256 `6df01302...`) | 2,534 | 0 | 0 |
+  | The same as HSD, `kg2534.hsd` (`e2122cd4...`) | 2,534 | 0 | 0 |
+  | Golden set, FASTA | 129 | 0 | 0 |
+  | 3,000 GenBank records of `validation/results/a35/sample.tsv` | 3,000 | 16 | 16 |
+  | GenBank records that hold the rCRS coding region verbatim | 449 | 449 | 449 |
+
+  No 1000 Genomes sample warns. The 16 of the 3,000: JX153746.1, KF162270.1, KU686490.1,
+  KU686495.1, KU686514.1, KU686549.1, KU686618.1, KU686676.1, MZ846423.1, ON983172.1,
+  ON983184.1, ON983223.1, ON983228.1, ON983252.1, ON983275.1, ON983281.1, the same on both
+  trees; on `rcrs` 12 are called H2a2a, 1 H2a2a1 (JX153746.1, the only `high`: a copy of
+  the reference but for two bases put in before 577), 2 R and 1 H, those three backed
+  off. The 449 were found by an independent test, not by eveHap: of the
+  64,581 public GenBank mitochondrial records in the local cache
+  (`mitoleaf-enrichment/data/genbank_cache`), those whose text holds rCRS 577-3106 and
+  3108-16023 verbatim, joined by the N or by nothing. Every one of the 449 warns and the 16
+  are exactly the 449's members among the 3,000, so the rule and the string test agree on
+  3,433 records. Two submissions hold 391 of the 449 (ON983..., 200; KU686..., 191). By
+  hand, by string comparison with the rCRS: KU686490.1 differs outside the coding region
+  at 16224C and 16311C, ON983184.1 at 16223T, MZ846423.1 at 16176T, and J01415.2 is the
+  rCRS itself. On `rcrs` the 449 are called H2a2a 361, H2a2a1 32, and 34 of them `high`:
+  the quality does not show the problem, as the task says. The 3,000 were put together
+  again from the cache in the order of `sample.tsv`: 49,742,903 bytes as A35's file, but
+  not its sha256, so the order differs. HQ610936.1 is not flagged: it is the rCRS with
+  8276.1C, a coding insertion.
+  Same bytes on `--workers` 1 and 4, on both scorers (`EVEHAP_SCORER`) and on both FASTA
+  readers (`EVEHAP_FASTA`), for each set on each tree.
+  Tests: `tests/test_adapters/test_fasta_coding_region_reference.py`, 27 cases on each
+  FASTA reader, expected values from records made by hand from the rCRS; 13 failed before
+  the code for want of the warning, and each "does not warn" case was seen to fail with its
+  part of the rule taken out (the ends 577 and 16023 and their neighbours 576 and 16024,
+  insertions, the placeholder, unread bases, gapped records).
+  `test_rcrs_itself_is_an_ordinary_h2a2a1` changed: the rCRS as a FASTA record now carries
+  the warning, which is the point of the task.
+  Cost: the positions are read in order and nearly every genome differs at 750, so the
+  answer comes within 200 lookups; not timed.
+  Not done: the fast tier and the whole suite (for the VM); the ten records re-run for
+  the task were not looked for by accession.
+  _Tests made quicker (a41-gzip-vcf, 2027-01-02):_ the file classified each record in a
+  run of its own, 54 runs and about 50 s of the fast tier. Its records now go in one FASTA,
+  classified once by each reader on `rcrs` and once on `rsrs`, and each test reads its own
+  record's row: 51 tests, one expectation each, 14 s on the laptop. One test still
+  classifies a record alone, since the others no longer show that. Seen to fail as before
+  with insertions not looked at and with the region started at 578.
+  _After the review and its challenge (a41-gzip-vcf, 2027-01-02; `/tmp/a41-review/report.md`,
+  `/tmp/a41-challenge/report.md`):_ the rule is as built; the text is changed.
+  - **The text no longer vouches for the call.** It said the call "is right for the
+    sequence as written". Of the 449 records, 45 are called off the reference's lineage
+    on `rcrs`, and of the 404 on it, 250 are called outside H, HV, R0 and R from their
+    control region alone (the challenge's counts): the call can be wrong either way. It
+    does not say the call rests on the control region alone either, which is false: the
+    coding region is scored and pulls these calls to H2a2a. It names every haplogroup of
+    the rCRS tree with no coding difference from the reference (H2a2a, H2a2a1 and its
+    branches d, f, g, h), drops "more often" (that rested on two submissions, 391 of the
+    449), and says what to do: classify the record again with every base that was not
+    sequenced written as N. The challenge tried that on ten of the records: each gave its
+    control region's call, `low` with `LOW_COVERAGE`, and no warning.
+  - **Quality.** Of the 449 on `rcrs`, 350 are `low`, 65 `medium` and 34 `high` (the
+    challenge's counts); `CHANGELOG.md` said "often with high quality" and now gives them.
+  - **A fragment of exactly 577-16023 does not warn** (see above); a test now holds it.
+  - **Owner decision (R-337, 2027-01-02):** "Go with your recommendations." The rule is
+    confirmed as built: exact, FASTA only, and a record with a few coding bases written N
+    and every other one the reference's does not warn. Such records are 8 of 64,581
+    public ones, none from the two filled-in submissions, and an N is a sign that what
+    was not read was marked.
+  No call, score, quality or warning code moves: only the warning's words.
 
 - [x] **A42** On complete input a branch is supported when more sites are for it than against, and the contradicted-ancestor rule is not applied _(owner, 2026-12-30; measured)_  
   The owner's goal for 2.0, 2026-12-30: "The end goal for 2.0 should be that we meet or
@@ -2814,6 +2911,495 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   reverses a rule the design chose. A reach of 14 for 12 catches 10 more of the 57 and
   none of the 4. `568.1T` on V27 (for `569T 573.1C`) is called V with no code: the tree
   writes 573's insertion with no stated length, which is not offered as a spelling.
+- [x] **B26** A VCF compressed with plain gzip is read, where it was called a bug of eveHap's _(lead, 2027-01-02; found by R17's build on 2026-12-31, present on its base)_  
+  A `.vcf.gz` written by `gzip` rather than `bgzip` got one failed row and exit 1 with
+  "unexpected error NotImplementedError: seek not implemented in files compressed by method
+  1 (a bug in eveHap; please report it with what evehap --debug prints)". Those are pysam's
+  words (0.24.1: `VariantFile` asks the file its offset on opening, which htslib gives only
+  for an uncompressed file or BGZF blocks), raised in `vcf_records._open_vcf` at the first
+  open, so before any record is read. No call was wrong and no row was missing: what was
+  wrong is the message, which sends a user to report a bug and does not say what to do.
+  `docs/inputs.md` lists `.vcf.gz` without saying which compression.
+  Reproduced at `3545be0` from the CLI, each with `EVEHAP_VCF=fast` and `reference` and
+  `--workers` 1 and 4, 20 runs: a hand-made VCF of 1 sample, of 2 and of 1,100 (three
+  units of 512), each compressed with `gzip`; and the first two beside the tabix index of
+  their bgzipped copy (tabix will not index a gzip file, so an index can only be left
+  over). Every run: the row and the text above, exit 1, and for each file the same bytes
+  on stdout and stderr whatever the reader and the worker count. `evehap info` printed
+  the same error and exited 1.
+  _Done (a41-gzip-vcf, 2027-01-02):_ refused in plain words, not read. `_open_vcf` turns
+  pysam's refusal of a file that `vcf_text.is_plain_gzip` finds to be gzip without a BGZF
+  block (no `BC` subfield in the first member's extra field) into an `InputError`:
+  "FILE: the VCF is compressed with gzip, not bgzip, and cannot be read: a compressed VCF
+  is read from bgzip's blocks. Compress it again (gzip -dc FILE | bgzip > bgzipped.vcf.gz)
+  or decompress it (gzip -dc FILE > plain.vcf), and classify the file written". It is one
+  failed row and exit 1, as any VCF that cannot be opened, from `classify` and `info`. A
+  pysam that opens such a file is held to the same refusal after the open (tested with
+  pysam's opener replaced), so the result does not turn on the pysam installed. A fault in
+  the header is still reported first (a file that is no VCF, a sample named twice): it
+  would be there once recompressed. Why refused and not read: every pass over a VCF opens
+  it by path through htslib (the sample list, each unit of 512 samples, each worker), so
+  reading one would mean a decompressed copy on disk for each run; `--reference` already
+  refuses plain gzip and names bgzip (the `--reference` task's progress note of
+  2026-12-09). Reading it is a feature the owner can ask for. No call moves: a bgzipped
+  VCF of 1,100 samples, base `3545be0` against head, 1,100 rows, same bytes, on both
+  readers and 1 and 4 workers. After the fix the 20 runs above give the new row and exit
+  1, for each file the same bytes across readers and worker counts.
+  `tests/test_vcf_plain_gzip.py` (51 tests; the cases failed first with
+  pysam's words in the row); `docs/inputs.md` and the skill's VCF row say bgzip.
+  Not run: another pysam than 0.24.1; Linux; a `.bcf` or BAM compressed again with gzip.
+  **Owner decision (R-326, 2027-01-02, topic evehap-gzip-vcf):** "we should definitely support
+  gzipped VCF." A VCF compressed with plain gzip is to be read, not refused. The refusal
+  above (`1be26bf`) is replaced by the build below.
+  _(The process and the pipe of the two notes that follow are gone: see "third build"
+  at the end of this task. What they say of rows, cuts and layouts still holds.)_
+  _Done (a41-gzip-vcf, 2027-01-02, second build):_ a gzip VCF is read through a pipe
+  (`evehap/adapters/vcf_gunzip.py`). pysam refuses a gzip file given by its path but reads
+  a VCF from a file descriptor without asking its offset, as it reads standard input. So
+  `_open_vcf` starts a process of this interpreter (`python -I -c`, the standard library's
+  `gzip` alone) that writes the decompressed text to a pipe, and gives pysam the pipe's
+  reading end under the file's own name (`_NamedVcf`). **Streamed, no temporary file,
+  because no pass seeks:** every pass opens the file anew and reads it from the start
+  (the sample list, each batch of 512 samples, each worker, the second read of a gVCF's
+  early records), and without an index none of them seeks. So nothing is written to disk
+  and there is nothing to keep private or to remove after an error, Ctrl-C or a kill. **A
+  process, not a thread:** a thread would need the interpreter's lock to feed a reader
+  that may hold it while it waits on the pipe, which rests on pysam letting the lock go
+  in each of its versions. An index beside a gzip file is not used (it cannot be: tabix
+  does not index gzip), so a stale one changes nothing.
+  - **Gzip data that cannot be read.** The process exits 3 and names what gzip raised;
+    the file is then one failed row, "the gzip data ends early (the file is cut short)",
+    "is damaged" or "has bytes after the compressed data", with `gzip -t`, in the words a
+    gzip FASTA gets (H8). Whether the text ended is read off the pipe, not timed. Text
+    that stops where a record ends reads well with fewer records, so the exit code is
+    asked after every pass that read to the end, and what the pass read is dropped.
+    When a pass fails on the text itself, what is left of it is read and dropped (at most
+    256 MiB) to learn whether the data was at fault; past that the file's row is pysam's
+    own refusal.
+  - **Memory.** The process decompresses a piece at a time and stops when the pipe is
+    full. 2 GiB of zero bytes in a 9 MB gzip file: "not a VCF or BCF file", exit 1, 1.4 s,
+    105 MB at the peak for the whole run. Found on the way and fixed, since a bgzipped or
+    plain file met it too: when pysam refuses a file, its text is read again for a sample
+    named twice or a record's fault, a line at a time, and a file with no line end was
+    held whole (4.8 GB for the 2 GiB). A line of more than 16 MiB now ends that look
+    (`vcf_text.LINE_LIMIT`); so a record longer than that is refused without its fault
+    being named. zlib's own error for damaged data escaped the same look as "unexpected
+    error ... (a bug in eveHap)" and is now caught.
+    **Not bounded, and the same for bgzip:** a record of 1 GiB on one line under a sound
+    header is held whole by htslib: 2.3 GB at the peak for gzip and for the same file
+    bgzipped (4.5 GB bgzipped at `3545be0`). The row is "a VCF record cannot be read".
+  - **Nothing left behind.** Tests count the decompressing processes after a run, an
+    error and a KeyboardInterrupt (none running) and the files in the temporary directory
+    and beside the input (none). From the CLI, a 12 MB gzip VCF interrupted after 5 s by
+    SIGINT to its process group, on 1 and 4 workers: exit 130, 1 and 4 decompressing
+    processes while it ran, 0 a second later, 0 files in `TMPDIR`.
+  - **Proof, from the CLI, head against itself and against `3545be0`.** VCFs of 1, 2 and
+    1,100 samples made by hand, and the 1000 Genomes phase 3 chrMT VCF (2,534 samples,
+    `ab1a8264...`, fetched from the URL in `validation/results/1kg-phase3/README.md`),
+    each bgzipped, gzipped, gzipped in two members, gzipped beside the stale index of its
+    bgzipped copy, and uncompressed; both readers (phase 3: the fast one, and the
+    reference reader once); `--workers` 1 and 4; 72 `classify` runs, every one exit 0.
+    | Compared | Comparisons | Differ |
+    |---|---|---|
+    | gzip, two-member gzip and gzip with a stale index against bgzip: stdout and stderr | 42 | 0 |
+    | Uncompressed against bgzip, but for the file's name | 14 | 0 |
+    | `info` on the three gzip forms against bgzip, but for the size | 12 | 0 |
+    | Phase 3 on the reference reader: gzip, bgzip and the fast reader's rows | 2,534 rows | 0 |
+    | bgzip, `3545be0` against head: 1,100 samples; phase 3 | 1,100; 2,534 rows | 0; 0 |
+    Cut, damaged and trailing-bytes copies of the phase 3 file, both readers, 1 and 4
+    workers, 12 runs: one failed row each with the words above, exit 1.
+  - **Time, laptop, three runs each in turn (s).** bgzip, 1,100 samples: `3545be0` 3.02,
+    2.84, 3.19; head 2.79, 3.72, 2.93. bgzip, phase 3: `3545be0` 4.97, 5.28, 5.39; head
+    4.36, 4.22, 4.60. gzip, phase 3, head: 4.73, 4.31, 5.19. No slower for bgzip within
+    the spread; gzip costs a process start for each pass.
+  - **Other places that do not read plain gzip, none changed here:** an HSD file and an
+    array export compressed with gzip are not recognised ("cannot tell its format"; with
+    `--format`, "not a text file"); a tree file compressed with gzip is refused (exit 3).
+    HSD and array exports are text read from start to end, as FASTA is: reading them
+    gzipped is B28, for a point release (owner, R-339). `--reference` is no longer an option of `classify` or
+    `info` on this branch, so nothing refuses plain gzip there; the Python API's reference
+    for a CRAM is opened by `pysam.FastaFile`, which needs bgzip and an index to fetch
+    from, and should stay. A callable-regions BED and a FASTA are read gzipped already; a
+    damaged gzip BED was not tried.
+  - An interpreter with no `sys.executable` (embedded) cannot start the process: the
+    file is then refused with the commands that bgzip or decompress it.
+  Tests: `tests/test_vcf_plain_gzip.py`, 85 (4 slow), failed first with the refusal; the
+  pipe reader was then seen to fail them with the exit code not asked, with the pass's own
+  error kept over the gzip fault, and with the pipe's name kept for the file's.
+  Not run: another pysam than 0.24.1; Linux; the fast tier and the whole suite.
+  _After the review of `1be26bf` (a41-gzip-vcf, 2027-01-02, `c79e782` and the commit after
+  it):_ three things, run on Linux (devnuc, Python 3.12, pysam 0.24.1).
+  - **The error-site inventory.** `tests/test_error_sites.py` failed at `1be26bf` (1
+    test) and at `4d82df4` (5): the second build moved three raise sites into `_opened`.
+    The inventory and the three triggers now name it, and a cut gzip VCF is a new trigger
+    for `_open_vcf` (`vcf-gzip-cut`). 110 pass. `tests/test_vcf_plain_gzip.py` now holds
+    141 tests (4 slow).
+  - **A cut or damaged gzip VCF never gives a call.** The review cut a one-sample
+    all-sites gzip VCF at 40 points: once decompressed with `gzip -dc`, as the refusal
+    advised, 23 classified `ok` and 2 kept the true call. Read by eveHap itself: an
+    all-sites VCF of HG02334 made from its 1000 Genomes FASTA record (16,568 records,
+    46,980 bytes gzipped, `J2b1a 0.899 medium` whole, the uncompressed file's row), cut
+    at 40 even points and 9, 8, 5, 4 and 1 bytes before its end, with its checksum
+    inverted, its length inverted, one bit changed half way, and as two members cut 1, 2,
+    10 and 500 bytes into the second and 8 and 1 bytes before its end: 54 files, both
+    readers, 108 runs, each exit 1 and one failed row that names the gzip data (50 "ends
+    early", 3 "is damaged", 1 "has bytes after the compressed data"), none a call. The
+    tests hold the same on a hand-made all-sites VCF (15 cuts, checksum, length, 6 cuts
+    in a second member).
+    **One cut cannot be seen, by eveHap or any tool:** a file of several gzip members
+    cut exactly where one ends. Nothing in gzip data says how many members there should
+    be, so it is a whole gzip file (`gzip -t` passes it) holding a shorter VCF. The
+    HG02334 file as two members with the second one gone (8,000 of its lines) reads `ok`
+    as `R2'JT 0.745 medium`, the row its uncompressed first 8,000 lines give. An
+    uncompressed VCF cut at a line's end is read the same way.
+    A test pins it and `docs/inputs.md` says it. If the first member ends inside a line,
+    the cut record is refused ("4 columns where a record needs at least 8"), unless what
+    is left of the line is a whole record. Whether a VCF that may be cut and cannot be
+    checked should carry a warning is B27, for a point release (owner, R-339).
+  - **Gzip is told from bgzip as htslib tells it.** `is_plain_gzip` looked for BGZF's
+    subfield `BC` anywhere in the first member's extra field; htslib (probed through
+    pysam 0.24.1) takes a member for a BGZF block only if `BC` is the field's first
+    subfield. A file with another subfield before `BC` was therefore handed to pysam by
+    its path and ended as "a bug in eveHap". `is_plain_gzip` now asks what htslib asks,
+    so that file is read through the pipe, and one with a subfield after `BC` is read by
+    htslib as before: both give the whole file's row (HG02334, both readers). A member
+    whose `BC` subfield holds a wrong block size is BGZF to htslib, which cannot read
+    it: "not a VCF or BCF file", as at `3545be0`.
+  - **The proof again, on Linux.** The files of the table above: 75 `classify` runs, all
+    exit 0; gzip forms against bgzip 45 comparisons, 0 differ; uncompressed against
+    bgzip 15, 0 differ; `info` 12, 0 differ; phase 3 on the reference reader gives the
+    fast reader's bytes; bgzip at `3545be0` against head, 1,100 and 2,534 rows, 0 differ.
+  - **Time (s), devnuc at load 8 to 12 from other work, five runs each in turn, so only
+    the spread can be read.** bgzip, 1,100 samples: `3545be0` 10.2, 11.6, 11.9, 11.1,
+    11.4; head 10.4, 9.0, 13.6, 13.0, 8.8. bgzip, phase 3: `3545be0` 12.0, 12.8, 14.6,
+    17.0, 15.5; head 12.3, 15.3, 18.8, 14.3, 12.9. gzip at head: 1,100 samples 10.6,
+    9.0, 9.1, 8.8, 10.6; phase 3 13.3, 12.9, 18.5, 13.5, 11.8. What a bgzipped VCF gained
+    is one read of the file's first 64 bytes each time it is opened: 16.5 microseconds,
+    measured alone (20,000 calls, three times).
+  - **The fast tier, at `c79e782`:** 9,447 passed, 32 skipped, 3 failed, 48 min 31 s on
+    2 workers. Two were `test_spoiled_gzip_data_...[damaged]` on each reader: 64 bytes
+    inverted half way decompress to the data's end on Linux's zlib ("ends early") and not
+    on the Mac's ("is damaged"). The row was right and the test's data was not: it is now
+    a second member that starts with a block type no zlib has. The third,
+    `tests/test_workers_start.py::test_ctrl_c_leaves_no_file` (a FASTA on 2 workers),
+    fails in any job started in the background, as this run was: such a job ignores the
+    interrupt the test sends. Run in the foreground it passes, at head and at `3545be0`.
+    The fast tier was not run again after the test's data changed. Run at the commit
+    after: the 7 test files this task touches or that read its triggers, 507 passed, 1
+    skipped; ruff and black clean; mypy 3 errors, in `evehap/workers.py` and
+    `tests/test_core/test_state_answers.py`, neither touched here and not compared with
+    `3545be0`.
+  - **Seen to fail.** With the exit code not asked after a pass that read to its end:
+    the cut at a quarter of the data fails on both readers (it falls where a record
+    ends), with the test that writes a whole VCF and then reports a cut. With `BC`
+    anywhere in the extra field taken for BGZF: the three tests of a subfield before
+    `BC` fail, the row being "a bug in eveHap".
+  _The decompressing process's exit status (a41-gzip-vcf, 2027-01-02, `07b0f3a`; found by
+  the security review of `4d82df4`):_ once the text had ended, any exit code but the gzip
+  fault's was taken for a clean end. A process killed for memory or by a signal, one that
+  met an I/O error reading the file, or one that did not start, leaves text that stops
+  early and may be a VCF that reads well: its samples were called as if the file were
+  whole. **Now only exit 0 is a whole file.**
+  - The gzip fault (exit 3 with gzip's error named) keeps its words. An I/O error is
+    exit 4: "could not be read to its end (Input/output error)". Any other status, or a
+    signal, is "could not be decompressed (the decompressing process ended with status 1)"
+    or "(... was ended by SIGKILL)"; exit 3 with no error named is said the same way (it
+    was "a bug in eveHap", a KeyError). Each is one failed row and exit 1, and nothing
+    read from the text is used.
+  - **A reader that leaves early is told apart, and is never a file read whole.** When
+    a pass closes its end before the text ends (the sample list reads the header alone),
+    the run stops the process itself and does not ask its status: what was read is the
+    file's start, and every pass that uses records reads to the end and asks. The process
+    exits 5 if it finds the pipe closed; the run holds the pipe open until it has asked,
+    so 5 at the text's end is an error like any other.
+  - The process now runs in a session of its own. Ctrl-C reaches the run's process
+    group: without this it could kill the process first, and the run would report a
+    fault in the moment before it was interrupted itself. The run stops the process on
+    its way out, as before.
+  - Tests, failed first with the samples called: a process that writes a whole VCF of
+    1,100 samples and is then ended by SIGKILL, by SIGTERM, with status 1, with status 3
+    and nothing said, with status 5, and the real code on a file that gives an I/O error
+    after the VCF; each on both readers and on 1 and 4 workers (24 cases): exit 1, one
+    failed row, its words. Also a process killed from outside by SIGKILL and by SIGTERM
+    while the pipe is full, a reader that leaves after the header (no error), and the
+    process's session. **The tests were wrong at first on 4 workers:** they changed the
+    process's code in the command's own script, which workers do not import, so workers
+    read the real file. They now change it in a `sitecustomize` module that every
+    interpreter of the run imports, and a control case runs on a cut file with a process
+    that exits 0, on 1 and 4 workers: 1,100 calls only if every process read the test's
+    text (`d523ebb`).
+  - **Run on the VM popmix-fast (44 cores, Python 3.12.3, pysam 0.24.1), not the
+    laptop.** Fast tier at `d523ebb`, 10 workers, with the
+    interrupt signal given back to the job: 9,487 passed, 32 skipped, 0 failed, 4 min 37 s.
+    `tests/test_vcf_plain_gzip.py` with its slow tests: 172 passed. ruff and black clean;
+    mypy 3 errors in `evehap/workers.py` and `tests/test_core/test_state_answers.py`, the
+    same 3 at `3545be0`. With any status but the gzip fault's taken for a clean end
+    again, 22 of the tests fail.
+  - **The proof again at `ef19a25`, on the VM** (the code of `d523ebb`; its three
+    files' hashes unchanged during the run): 75 `classify` runs, all exit 0; gzip forms
+    against bgzip 45 comparisons, 0 differ; uncompressed against bgzip 15, 0 differ;
+    `info` 12, 0 differ; phase 3 on the reference reader gives the fast reader's bytes;
+    bgzip at `3545be0` against head, 1,100 and 2,534 rows, 0 differ. The cut sweep on
+    HG02433 (`L0a1a2 0.990 high` whole): 54 spoiled files, both readers, 108 runs, 0
+    calls; cut between two members it reads `ok` as `L0a'b'f'g 0.556 low`, as said above.
+  - **Time (s), the VM at load 3 to 7 on 44 cores, three runs each in turn.** bgzip,
+    1,100 samples: `3545be0` 6.30, 6.33, 6.33; head 6.13, 6.20, 6.17. bgzip, phase 3:
+    `3545be0` 7.98, 7.99, 8.06; head 7.83, 7.79, 7.89. gzip at head: 1,100 samples 6.22,
+    6.23, 6.30; phase 3 7.89, 7.88, 7.79. A bgzipped VCF is no slower, and a gzip one
+    takes the time of its bgzipped copy.
+  - **A41 on the VM:** `kg2534.fasta` on `rcrs`, `3545be0` against `ef19a25`, 2,534 rows,
+    32 fields, 0 differ, none warns; the A41 test file, 57 passed.
+  _Done (a41-gzip-vcf, 2027-01-02, third build, `3d8904b`): read from an open descriptor,
+  the process and the pipe deleted._ Decided by the lead after the review of the second
+  build (`/tmp/b26-review/report.md`) and its challenge (`/tmp/b26-challenge/report.md`).
+  - **Why.** pysam refuses a gzip VCF given by its path and reads one given as an open
+    descriptor, on every pysam eveHap supports (0.21.0 to 0.24.1), and htslib then checks
+    each member's checksum and length itself. The challenge: 19,131 cut or bit-flipped
+    files on each of pysam 0.21.0, 0.22.1, 0.23.3 and 0.24.1 and 3,794 on macOS, none
+    read that gzip refuses; pysam may give thousands of records before it reports a cut
+    trailer, and eveHap writes none of them, since a pass's rows are held until the pass
+    ends; the same rows as bgzip on both readers and with workers; nothing seeks
+    (`fetch` is used only with an index, and a descriptor has none). The process cost
+    about 34 ms a file (500 files of 13 records: 21.5 s against 4.5 s bgzipped) and was
+    one more thing that could die and be taken for the file's end (the fault `07b0f3a`
+    closed). So `evehap/adapters/vcf_gunzip.py` and its tests are deleted.
+  - **What it is.** `_open_vcf` opens the path itself and gives pysam the descriptor
+    under the file's name (`_NamedVcf`), closing it on the way out. When a read fails the
+    file is decompressed once more, at most 256 MiB, to say whether the gzip data "ends
+    early", "is damaged" or "has bytes after the compressed data": the words are
+    unchanged. A read error of the file system is let through as itself.
+  - **pysam says a failed read again when it closes the file**, as a TypeError from
+    0.23 on (it takes the descriptor's number for a file name) and a FileNotFoundError
+    with an old errno before. With the reviewer's prototype a zero-padded file and a read
+    error that happens once ended as "unexpected error TypeError ... (a bug in eveHap)".
+    Now: after a block that read without an error, the error at close is the file's
+    ("a VCF record cannot be read"); after a block that raised, the block's error stands.
+  - **Refused through a descriptor though `gzip -dc` reads them, each one failed row
+    and never a call** (`docs/inputs.md` lists them with what to do): zero bytes after
+    the gzip data ("the gzip data is followed by zero bytes"); a VCF gzipped twice ("the
+    VCF is compressed with gzip twice"), which is also what a bgzipped VCF that lost its
+    end and was gzipped again is, the review's open case; a gzip header over about 2,000
+    bytes, and on pysam 0.21 only a first member that is empty or a few bytes long ("not
+    a VCF or BCF file ..."). Zero padding is known by more than eight zero bytes at the
+    file's end, which sound gzip data cannot have.
+  - **A wrong call of the second build that this closes** (the challenge's finding 6,
+    `/tmp/b26-challenge/nested.py`): a bgzipped VCF cut where a block ends and then
+    gzipped is sound gzip data, so the process ended well, and htslib cannot look for
+    bgzip's missing last block in a pipe. The samples were called from what was left,
+    exit 0: the challenge's one-sample all-sites file, `U5a'b 0.981 high` whole, gave
+    `HV+73 0.864 medium`, and `HV+73 0.881 medium` as a gzip file without its second
+    member, gzipped; cut at each of its 17 block ends it was called 17 times of 17. No
+    release had the second build. Through a descriptor htslib reads no file compressed
+    twice, whole or cut, so each is one failed row: "the VCF is compressed with gzip
+    twice; decompress it once (gzip -dc FILE > once.vcf.gz) and classify the file
+    written". The file written is then judged as itself: a cut bgzip file is refused, and
+    a gzip file without its last member is the cut B27 is about. Tests, seen to fail on
+    the second build with a call and exit 0: a bgzip file cut between blocks then
+    gzipped (one sample; 1,100 samples), a gzip file without its last member then
+    gzipped, a sound file gzipped twice; both readers, 1 and 4 workers, and `info`.
+    **Closed by neither design:** a file that starts with a plain gzip member and goes on
+    in bgzip's blocks, cut between two blocks (the challenge: `HV+73 0.864`). It is a
+    gzip file of several members cut between two, B27's case; `docs/inputs.md` says so.
+  - **The bomb guard is `vcf_text.LINE_LIMIT`, unchanged**, not the process: the
+    challenge measured 2 GiB of zeros refused in 0.6 s at 86 MB through a descriptor.
+    Three inputs are bounded by nothing, bgzipped or not, as before: one record of 1 GiB,
+    2 GiB of header lines, 2 GiB of short records.
+  - **Unchanged:** a file cut exactly between two gzip members reads as the shorter VCF
+    (B27); `is_plain_gzip` and htslib's rule for a BGZF block.
+  - **Tests.** Kept and passing unchanged: gzip against bgzip and text, the cuts, the
+    wrong checksum and length, the members, the layouts, `info`, no file written. Gone:
+    the process's (its endings, its session, the pipe, no `sys.executable`). New, failed
+    first on the second build, which read these files or called the close's error a bug:
+    each refused kind on both readers and 1 and 4 workers; three unusual sound files
+    against bgzip; a close that raises TypeError in every process of the run, made in a
+    `sitecustomize` module so that workers have it too, with a bgzipped control that is
+    called in the same run; no descriptor left open after 5 runs. The error-site
+    inventory has `_close` (no trigger: it needs a read that fails once) and a
+    zero-padded trigger.
+  _Run at `23a87c0`, after the tests of a file compressed twice and the second rebase
+  (the VM, load 0 to 15, signals at their default):_ fast tier, 10 workers, 12,049
+  passed, 83 skipped, 108 xfailed, 0 failed, 6 min 31 s; `tests/test_vcf_plain_gzip.py`
+  with its slow tests, the error sites and the thresholds, 413 passed; ruff and black
+  clean; mypy clean on 546 files. The code under `evehap/` is that of `c707ccb`, whose
+  proof and timings stand.
+  _After the review of the descriptor reader and its challenge (a41-gzip-vcf, 2027-01-02;
+  `/tmp/b26-fd-review/report.md`, `/tmp/b26-fd-challenge/report.md`; on `5c10f92`):_ no
+  damaged file gave a call on pysam 0.21.0 to 0.24.1 or Python 3.11 to 3.13. Two faults.
+  - **A descriptor left open by each gzip file pysam could not open** (gzip holding
+    gzip, zeros, a CRAM, a zip, text): pysam copies the descriptor it is given and does
+    not close its copy when the open fails. The challenge: 300 such files under a limit
+    of 256 open files, and the sound file after them is "cannot be read: Too many open
+    files"; on 4 workers it takes 1,100. pysam is now given the descriptor itself
+    (`duplicate_filehandle=False`) and closes it with the VCF; when the open fails, the
+    descriptor is closed here if it is still the file's (`_variant_file`). No row or
+    message changes (the challenge compared stdout and stderr with and without the fix).
+    Test: 5 runs over each of five such files, on each reader, leave no descriptor;
+    seen to fail with 5 lost in 5 runs.
+  - **`GZIP_END_ZEROS` was 8 and is 9.** A sound gzip file whose last member is empty
+    ends with nine zero bytes: the last byte of the empty data, the checksum, the length.
+    When its VCF was refused for a reason of its own, the row said "followed by zero
+    bytes" instead. Test: a REF that is not the rCRS's before an empty last member says
+    "was not called against rCRS"; seen to fail. The check stays on the file's end: one
+    made by decompressing would stop at 256 MiB.
+  - The reason `_close` has no trigger is corrected: no input was found whose error
+    shows only when pysam closes the file.
+  _Rebased (a41-gzip-vcf, 2027-01-02):_ onto `c7e03d8` (A43's head on the stack), from
+  `3545be0`, and then onto `515b789` (two commits of documents more on the stack). The
+  commits named in this task and in A41 are named as they are now. Before the first and
+  after: `a17a75f` `43b582d`, `d98c108` `1be26bf`, `fa68615` `7daf756`, `d6b43ee` `4d82df4`,
+  `699af20` `c79e782`, `3839936` `9804e38`, `4e10230` `ca0e5ce`, `b652809` `07b0f3a`, `a2bc460`
+  `0ececb5`, `270f0ac` `ef19a25`, `d089631` `d523ebb`, `b3c65a8` `dc70ea6`, `ffbfa1f` `ff972da`,
+  `10ed850` `3d8904b`, `75fb80b` `e1a7d79`.
+  Conflicts in `TASKS.md` and `CHANGELOG.md` alone, where the stack and this branch
+  added entries at the same place; both are kept. The runs above that name `3545be0`
+  as the base were made before the rebase; those after it name `c7e03d8`, and were made
+  on the tree the commit had before the second rebase, which added the stack's two
+  commits of documents and changed no code.
+  _Run after the third build and the rebase (`c707ccb` against `c7e03d8`; the VM popmix-fast,
+  44 cores at load 1 to 3, Python 3.12.3, pysam 0.24.1, every job with the interrupt signal
+  at its default):_
+  - Fast tier, 10 workers: 12,033 passed, 83 skipped, 108 xfailed, 0 failed, 6 min 5 s.
+    `tests/test_vcf_plain_gzip.py` with its slow tests, the A41 file, the error sites, the
+    thresholds and the plain errors: 486 passed. ruff and black clean; mypy clean on 546
+    files (and on `c7e03d8`'s 543).
+  - The proof: 75 `classify` runs, all exit 0; gzip, two-member gzip and gzip beside a
+    stale index against bgzip, stdout and stderr, 45 comparisons, 0 differ; uncompressed
+    against bgzip 15, 0 differ; `info` 12, 0 differ; phase 3 on the reference reader
+    gives the fast reader's bytes; bgzip at `c7e03d8` against head, 1,100 and 2,534 rows,
+    0 differ.
+  - The cut sweep on HG02433 (`L0a1a2 0.990 high` whole, the uncompressed file's row): 54
+    cut and damaged files on each reader, 108 runs, each one failed row that names the
+    gzip data (50 "ends early", 3 "is damaged", 1 "has bytes after the compressed data"),
+    0 calls. Zero bytes after it and the file gzipped twice: one failed row each with the
+    new words. Two members, and a first block with another subfield before or after
+    `BC`: the whole file's row. Cut between two members: `L0a'b'f'g 0.556 low`, as B27
+    says.
+  - Time (s), three runs each in turn. bgzip, 1,100 samples: `c7e03d8` 6.38, 6.41, 6.41;
+    head 6.37, 6.37, 6.39. bgzip, phase 3: `c7e03d8` 7.89, 7.87, 7.87; head 7.88, 7.85,
+    7.93. gzip at head: 6.41, 6.38, 6.37 and 7.81, 7.97, 7.84. 500 files of one sample
+    and 8 records in one run, one process: bgzip 4.28, 4.26, 4.26; gzip 4.29, 4.27, 4.28,
+    with the same rows. A gzip VCF takes the time of its bgzipped copy.
+  - A41: `kg2534.fasta` on `rcrs`, `c7e03d8` against head, 2,534 rows, 32 fields, 0
+    differ, none warns.
+  - macOS (arm64, Python 3.15.2, pysam 0.24.1), `tests/test_vcf_plain_gzip.py` alone in
+    one process, without its slow and 4-worker cases: 152 passed.
+  Not run: the whole suite, the simulation; pysam below 0.24.1 on this code (the
+  challenge ran its patch, which this code follows, on 0.21.0 to 0.23.3); the 4-worker
+  cases on macOS.
+- [ ] **B27** Warn on a VCF whose end cannot be checked _(owner, R-339, 2027-01-02; found building B26)_  
+  For a point release after 2.0.0, not 2.0.0. **Owner decision (R-339, 2027-01-02):** "Go
+  with your recommendations.", in answer to the lead's question on what B26 left open: this
+  warning and B28 go to a point release.
+  What is known. A gzip file may hold several members, and nothing in it says how many
+  there should be: a file cut exactly where one member ends is a whole gzip file to every
+  tool (`gzip -t` passes it), and eveHap reads the shorter VCF it holds with status `ok`.
+  Measured in B26 on one-sample all-sites VCFs made from 1000 Genomes FASTA records, as
+  two members with the second gone (the file's first 8,000 lines): HG02334, `J2b1a
+  0.899 medium` whole, is called `R2'JT 0.745 medium`; HG02433, `L0a1a2 0.990 high`
+  whole, is called `L0a'b'f'g 0.556 low`. An uncompressed VCF cut at the end of a line is
+  read the same way. Every other cut of gzip data is one failed row (B26), and a bgzipped
+  file that lost its end is refused, since bgzip ends a file with an empty block.
+  `tests/test_vcf_plain_gzip.py::test_a_file_cut_between_two_members_reads_as_the_first_member`
+  pins today's behaviour and `docs/inputs.md` says it.
+  To decide when built: which files warn. Candidates: a gzip VCF of more than one member;
+  any VCF text that does not end with a line end (a cut inside a line that leaves a whole
+  record is not refused today). A one-member gzip file and a bgzipped one can be checked
+  and need none. A warning, not a refusal: `cat a.vcf.gz b.vcf.gz` is a sound file. It
+  moves no call.
+- [ ] **B28** Read HSD and consumer-array input compressed with gzip _(owner, R-339, 2027-01-02; found building B26)_  
+  For a point release after 2.0.0, not 2.0.0 (owner decision R-339, quoted under B27).
+  What is known, at B26's head: an HSD file or an array export compressed with gzip is
+  not recognised ("cannot tell its format"), and with `--format` it is "not a text file"
+  or not an export; exit 1, no call, so nothing is wrong, only unread. FASTA, a
+  callable-regions BED and now VCF are read gzipped. Both formats are text read from
+  start to end, so they can be read as a gzip FASTA is (`evehap/adapters/fasta_reading.py`:
+  cut or damaged data is one failed row that names `gzip -t`), with the limits B20 set for
+  a file that expands greatly. The format is to be told from the decompressed content, as
+  for FASTA. Expected of it: the rows of the uncompressed file, byte for byte. Not in
+  scope: a tree file compressed with gzip (refused, exit 3).
+- [x] **B29** pysam below 0.23.0 misreads malformed VCF records, and the sample is called from what is left _(lead, 2027-01-02; found by the challenge of B26's descriptor reader)_  
+  About every VCF, not gzip: uncompressed and bgzipped files on the stack's base and on the
+  released 1.3.2 do the same, and gzipped ones on B26's head. eveHap asked for
+  `pysam>=0.21.0`. The challenge (`/tmp/b26-fd-challenge/report.md`, its `scripts/recs.py`)
+  ran six pysam versions on a one-sample VCF that is `U5a'b 1.000 high` when sound, with
+  the five records that decide U5 written badly:
+  | The five records have | pysam 0.21.0 | 0.22.0, 0.22.1 | 0.23.0, 0.23.3, 0.24.1 |
+  |---|---|---|---|
+  | POS `zz`, `-3197` or ` 3197` | `U 1.000 high`, `OUT_OF_RANGE_RECORDS` | failed row | failed row |
+  | spaces for tabs, or a NUL byte first | `U 1.000 high`, no warning | `U 1.000 high`, no warning | failed row |
+  | a blank or junk line between records | called, line ignored | called, line ignored | failed row |
+  htslib 1.17 (pysam 0.21.0) takes the digits a POS starts with and drops the rest: one
+  record with POS `3x97` is read as position 3, a variant the sample does not have and
+  one it has gone (`U5a'b 0.944 high`, exit 0, no warning). htslib up to 1.19 (pysam
+  0.22) reads a line with spaces for tabs as a contig named after the whole line, which
+  eveHap passes over as not mtDNA. Nothing is dropped that a count of records would
+  show, and checking each line's text on any pysam would mean reading every file twice:
+  the requirement is the fix.
+  _Done (a41-gzip-vcf, 2027-01-02):_ `pysam>=0.23.0` in `pyproject.toml`,
+  `requirements.txt` and `packaging/bioconda/meta.yaml`; the minimum is written nowhere
+  else (the pipelines' environments and the skill install eveHap and take its
+  requirement; `.github/tool-versions.txt` pins tools, not pysam). **The owner confirmed
+  the raise (R-344, 2027-01-02).** Asked "Do you want the minimum raised to
+  pysam>=0.23.0 in 2.0.0?" and offered a task to measure noodles after 2.0.0, she said:
+  "Yeah, that's great. Uh, if we could add a task and in the meantime, just pin the
+  version and move on, that would be great." The lead reads "pin the version" as the
+  minimum she was asked about, `pysam>=0.23.0`, not `pysam==0.23.0`: an exact version
+  would keep every install off 0.24 and later, which read these files rightly too. The
+  task is R31. What it costs (the challenge's table): no Python from 3.11 or platform loses
+  its last pysam (0.23.0 has PyPI wheels for 3.11 to 3.13 on Linux and macOS arm64 and is
+  on bioconda for 3.11 and 3.12; 0.24.1 covers the rest); a new install takes 0.24.1
+  already; an environment that holds pysam at 0.21 or 0.22 must move, and those are the
+  ones at risk. 0.23.0's Linux wheels need glibc 2.28.
+  Tests, `tests/test_pysam_floor.py`: the sound file is U5a'b, and a letter in POS,
+  spaces for tabs and a NUL byte first are each one failed row with no haplogroup, on
+  uncompressed, gzipped and bgzipped files and both readers, so a pysam that went back
+  to reading them is caught; the three files ask for 0.23.0 or later, and the pysam
+  installed is not below it. `docs/inputs.md` loses its row for pysam 0.21.
+  **CI tests the floor without a new job:** the Python 3.11 leg of `ci.yml`'s `test` job
+  installs `pysam==0.23.0` before its tests (19 jobs, as before); every other job takes
+  the newest. A test holds that version to `pyproject.toml`'s. Not seen to run on GitHub:
+  nothing is pushed by the builder. `tests/test_reference_option.py` gave pysam its CRAM
+  options as text, which 0.23 refuses and 0.24 takes: they are bytes now.
+  Run on the VM popmix-fast (Python 3.12.3, signals at their default), this branch with
+  B26's commit before it:
+  | pysam | Run | Result |
+  |---|---|---|
+  | 0.24.1 | fast tier, 10 workers | 12,089 passed, 83 skipped, 108 xfailed, 0 failed |
+  | 0.24.1 | the gzip file with its slow tests, the floor tests, error sites, thresholds | 453 passed |
+  | 0.23.0 | fast tier, 10 workers | 12,089 passed, 83 skipped, 108 xfailed, 0 failed |
+  | 0.23.0 | the same four files | 453 passed |
+  | 0.23.3 | the same four files | 453 passed |
+  | 0.22.1, installed past the requirement | `tests/test_pysam_floor.py` | 13 failed of 28: spaces for tabs and a NUL byte first, each form and reader, are called; the installed version is below the floor. A letter in POS is refused, as the challenge found |
+  ruff and black clean, mypy clean on 547 files. bgzip at `515b789` against head: 1,100
+  and 2,534 rows, stdout and stderr, 0 differ; gzip at head gives the same bytes.
+  **The four `tests/test_error_sites.py` failures the challenge met on pysam 0.23.3 were
+  not met here:** the file passes on 0.23.3 (119 passed, alone and among the four files).
+  Their cause is not found; the challenge ran Python 3.11 and a copy of the tree, this
+  run Python 3.12 and an archive of the commit. CI installs the newest pysam (no pin in
+  `.github/tool-versions.txt`), so it never ran 0.23.3.
+  Not run: pysam 0.21.0 and 0.22.0 (no Python 3.11 on the VM for 0.21.0; the challenge
+  ran both); the floor on Python 3.11, which is what CI's leg will run (the challenge
+  ran the fast tier there before these fixes: its one failure and one error were its
+  copy's missing link and the CRAM options above); macOS on the floor.
+- [ ] **B30** A VCF header with a byte that is not UTF-8 is refused as "a bug in eveHap" _(lead, 2027-01-02; found by the review of B26's descriptor reader)_  
+  For a point release after 2.0.0. A sound VCF with one Latin-1 letter in `##source`, a
+  Description, a contig or record ID, or a sample name (`José`) gets one failed row,
+  "unexpected error UnicodeDecodeError ... (a bug in eveHap; please report it ...)", exit
+  1. Uncompressed files do it on the stack's base too (the challenge's `logs/hdr.log`).
+  No call is made, so nothing is wrong but the words, and the file is not read. The fix
+  belongs in `vcf_records._opened`, which every VCF passes through (not in the gzip
+  branch of `_open_vcf`): catch it there and say that the file is not UTF-8 and where.
+  To decide when built: whether such a file is then read (VCF 4.3 asks for UTF-8; 4.2
+  and earlier do not say) or only refused in plain words.
+- [ ] **B31** A VCF record with an empty CHROM is passed over with no warning _(lead, 2027-01-02; found by the challenge of B26's descriptor reader)_  
+  For a point release after 2.0.0. On every pysam, 0.24.1 too, a record whose CHROM is
+  empty is taken for another contig's and skipped without a word, and one whose POS is
+  empty is read as position 0 and skipped with `OUT_OF_RANGE_RECORDS`. The challenge's
+  sample with its five deciding records written so: `U 1.000 high` in both cases, for a
+  sample that is U5a'b; with 3197's record alone, `U5a'b 0.975 high`. B29's requirement
+  does not change it. No tool is known to write such a line. Recommended by the
+  challenge: refuse a record whose contig name is empty, and treat position 0 as a
+  record that cannot be read when the POS text is empty.
 
 ## C. Validation
 
@@ -7489,6 +8075,29 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
 
   The synthetic reads hold no soft clip and few indels, so the indel passes' share here (13%)
   is below the real BAM's (38% of the profiled time at R9). **Depends on:** the VM.
+
+- [ ] **R31** Measure noodles as the reader inside `evehap._core`, in place of pysam _(owner, 2027-01-02, R-344; from B26's reviews and B29)_  
+  After 2.0.0, not for it. B29 found that what eveHap does with a malformed VCF record
+  is whatever the installed htslib does, and B26 that a damaged gzip file is refused
+  only where htslib refuses it. The owner (R-344): "if we could add a task and in the
+  meantime, just pin the version and move on, that would be great." noodles is a reader
+  written in Rust alone, with no htslib. **cyvcf2 and rust-htslib are not a fix for
+  lenient parsing:** both read through htslib's parser, as pysam does. Measure, then
+  decide from the numbers:
+  1. **Damaged and malformed files.** The damaged-file sets of B26's reviews (gzip cut at
+     each kind of place, a bad checksum or length, zero bytes after, compressed twice,
+     a cut bgzip file compressed again, a cut between members or blocks: B27) and the
+     malformed-record files of B29's challenge (a letter, a sign or a space in POS,
+     spaces for tabs, a NUL byte first, a blank or junk line, an empty CHROM or POS:
+     B31; a header byte that is not UTF-8: B30). Does noodles refuse each, and can
+     eveHap decide what a malformed record does, not the library?
+  2. **The same rows as pysam** on the validation inputs: CRAM with eveHap's handling of
+     the reference, BAM, BCF, and VCF bgzipped and plainly gzipped. Every row compared
+     on every field but provenance, the counts stated.
+  3. **Speed and memory** on the speed gate's inputs (R16), against pysam.
+  4. **The wheel:** its size, and whether it builds on Linux, macOS and Windows.
+
+  **Depends on:** 2.0.0 released; the VM for 2 and 3.
 
 - [x] **L16** CI time _(lead, 2026-12-12)_  
   CI run 48914512489 (1.4-work, green) took about 13 minutes: suite shards 373-760 s, test jobs

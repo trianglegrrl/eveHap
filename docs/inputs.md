@@ -18,6 +18,34 @@ eveHap reads a FASTA compressed with gzip or bgzip as it reads the plain file, w
 calls, rows and warnings. It tells the format of a file named `.gz`, or with another extension,
 by its decompressed content.
 
+eveHap reads a VCF compressed with `bgzip` or with plain `gzip`, with the same calls, rows and
+warnings as the uncompressed file. It reads a gzip file from start to end as it is decompressed,
+without writing a copy of it, and does not use an index found beside one. If the gzip data is
+cut short or damaged, or the file cannot be read to its end, the file gets one failed row that
+says so, and the run exits 1: no sample of it is called from the part that could be read.
+
+Some gzip files that `gzip -dc` reads are refused, each with one failed row and no call:
+
+| File | The row says | What to do |
+|---|---|---|
+| Zero bytes after the gzip data, as a copy from tape or in whole blocks leaves | "the gzip data is followed by zero bytes" | `gzip -dc FILE \| bgzip > bgzipped.vcf.gz` |
+| A VCF compressed with gzip twice, a bgzipped VCF compressed again with gzip included | "the VCF is compressed with gzip twice" | `gzip -dc FILE > once.vcf.gz` |
+| A gzip header of more than about 2,000 bytes (a stored file name or comment that long) | "not a VCF or BCF file, or its header is malformed or truncated" | `gzip -dc FILE \| bgzip > bgzipped.vcf.gz` |
+
+One cut cannot be seen. A gzip file may hold several members one after another (`cat a.gz b.gz`,
+or a tool that compresses in pieces), and nothing in it says how many there should be. A file
+cut exactly where one member ends is a whole gzip file to every tool, `gzip -t` included, and
+eveHap reads it as the shorter VCF it holds, as it reads an uncompressed VCF cut at the end of a
+line. A file `bgzip` wrote ends with an empty block, so
+eveHap refuses it when its end is missing: compress with `bgzip` where a transfer may be cut,
+and check a download against its checksum. The same cut hides in a file that starts with a plain
+gzip member and goes on in bgzip's blocks (a bgzipped file appended to a gzipped one): it is a
+gzip file of several members, so one cut between two blocks reads as the shorter VCF.
+
+A file compressed twice is not such a case. eveHap refuses it whatever it holds, so a bgzipped
+VCF that lost its end and was then compressed again with gzip, which is sound gzip data, is one
+failed row and not a call from the part that is left.
+
 ## Consumer-array exports
 
 A consumer-array export may be tab- or comma-separated. Its mtDNA chromosome may be named `MT`,
