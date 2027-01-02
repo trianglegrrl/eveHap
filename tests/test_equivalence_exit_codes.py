@@ -9,7 +9,8 @@ command line cannot cause, so they are made here.
 "No other code" is checked three ways: every code a trigger declares is in the table, every
 exit in the package (``sys.exit``, ``ctx.exit``, ``os._exit``, ``exit``, ``quit``, and
 ``SystemExit`` or click's ``Exit`` raised) exits with a code in the table, and
-``evehap/exit_codes.py`` names the table's codes and no others.
+``evehap/exit_codes.py`` names the table's codes and no others. The one exit that is not
+the command's is named in ``NOT_THE_COMMAND_S``: a worker process ending itself.
 """
 
 from __future__ import annotations
@@ -190,9 +191,35 @@ def _codes_used() -> dict[str, int | str]:
     return used
 
 
+#: Exits that are not the command's, by the name of the code in the source, with why. The
+#: table is of what ``evehap classify`` exits with, and these are never that
+NOT_THE_COMMAND_S = {
+    "ORPHAN_EXIT": (
+        "evehap/worker_parent.py: a --workers worker process whose parent was killed ends "
+        "itself so (TASKS.md R30). The parent is dead by then, so the command has already "
+        "ended, by its signal; the worker's new parent is process 1 and no one reads the code"
+    ),
+}
+
+
 def test_the_package_exits_only_with_codes_in_the_table() -> None:
-    outside = {where: code for where, code in _codes_used().items() if code not in _documented()}
+    outside = {
+        where: code
+        for where, code in _codes_used().items()
+        if code not in _documented() and code not in NOT_THE_COMMAND_S
+    }
     assert outside == {}
+
+
+def test_every_exit_named_as_not_the_command_s_is_still_there() -> None:
+    assert set(NOT_THE_COMMAND_S) <= set(_codes_used().values())
+
+
+def test_an_exit_that_is_not_the_command_s_is_in_a_worker_s_module_only() -> None:
+    """The allowance is for the worker's own module: the same name used elsewhere, in
+    the command's code, would be an exit of the command."""
+    where = {w.split(":")[0] for w, code in _codes_used().items() if code in NOT_THE_COMMAND_S}
+    assert where == {"worker_parent.py"}
 
 
 def test_the_package_exit_scan_finds_the_exits() -> None:

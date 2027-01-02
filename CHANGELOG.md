@@ -110,16 +110,15 @@ All notable changes to eveHap are written here. The format follows
   2,534-row 1000 Genomes HSD took 11 to 12 s on 1 worker, 7 s on 2 and 5 s on 4. The
   default is still 1.
 - `evehap classify --workers N` starts its workers without waiting for each (TASKS.md
-  R29). The classifier is handed to them in a private temporary file (mode 0600, in a
-  directory of the run's own, checked against a digest, removed when the run ends) in
-  place of each worker's pipe; where no file can be written, it goes down the pipe as
-  before. A run ended by a signal other than Ctrl-C (SIGTERM, SIGHUP, SIGKILL) leaves the
-  file in the temporary directory, as `evehap-workers-*`: about 1.4 MB of tree data, no
-  sample data. On a laptop, starting 16 workers took the parent 1.3 to 2.9 s and now takes 0.03
-  to 0.06 s; the 2,534-record FASTA on 8 workers went from 8.7 s to 5.9 s and the
-  2,534-row HSD from 3.1 s to 2.7 s. No output changes: 48,059 rows compared with the
-  commit before on 1, 2 and 4 workers, 0 differ. The help says not to reach for
-  every core: a worker takes about a second to start and about 150 MB, and 2,534 samples
+  R29). The classifier is handed to them in a temporary file with no name, passed to
+  each worker as an open descriptor as it starts and checked against a digest, in place
+  of each worker's pipe; where no file can be written or no descriptor passed (Windows,
+  a Python without the means), it goes down the pipe as before. Nothing is left in the temporary directory however the run ends,
+  killed or not (R30). On a laptop, starting 16 workers took the parent 1.3 to 2.9 s
+  and now takes 0.03 to 0.06 s; the 2,534-record FASTA on 8 workers went from 8.7 s to
+  5.9 s and the 2,534-row HSD from 3.1 s to 2.7 s. No output changes: 48,059 rows
+  compared with the commit before on 1, 2 and 4 workers, 0 differ. The help says not to
+  reach for every core: a worker takes about a second to start and about 150 MB, and 2,534 samples
   on a 44-core machine ran fastest on about 20 workers (FASTA 51.9 s on 1 worker, 15.9 s
   on 4, 9.9 s on 8, 6.6 s on 20, 8.0 s on 44).
 
@@ -715,6 +714,19 @@ All notable changes to eveHap are written here. The format follows
 
 ### Fixed
 
+- `--workers N`, N above 1: a run whose parent process alone was killed (`kill PID`, or
+  anything that signals the parent's process id alone) left its N worker processes and
+  the pool's tracker process running for good, about 150 MB each (TASKS.md R30). Each
+  worker now notices that its parent is gone and ends: within 0.1 s of SIGKILL, SIGTERM
+  and SIGHUP on a laptop and on Linux, and held to 10 s by the tests. No signal handler
+  is set, so a run under `nohup` goes on after a hangup as before, the parent still dies
+  by the signal it was sent, and Ctrl-C still exits 130 with the rows finished. No
+  output changes: 30,580 rows in 20 runs on 1, 2 and 4 workers (an HSD, a FASTA, a VCF
+  and two BAMs) against the commit before `--workers` was touched, 0 differ (TSV, JSON,
+  stdout, stderr, exit code). After such a kill Python's resource tracker may say
+  one line on stderr as it removes the semaphores the parent left ("resource_tracker:
+  There appear to be 5 leaked semaphore objects"). Not covered: a stopped parent
+  (SIGSTOP) is alive, so its workers wait.
 - `--workers` on a multi-sample VCF: a worker process that stopped (killed for memory, a
   crash in a library) while the run was handing over the next batch ended the file with
   "unexpected error BrokenProcessPool ... (a bug in eveHap ...)" and dropped the rows of up

@@ -1,31 +1,39 @@
-"""How the parent's classifier reaches a worker process: in a file the worker reads when
-it starts (TASKS.md R29).
+"""How the parent's classifier reaches a worker process: in a temporary file with no
+name, whose open descriptor the worker is given when it starts (TASKS.md R29, R30).
 
 A pool hands a worker its start-up arguments down a pipe, and the parent waits until all of
 them are written. The classifier is 1.4 MB and a pipe holds 64 KiB, so the write waited for
 the new worker's interpreter to start and read: 0.10 to 0.25 s a worker, one worker after
-another, before the parent went on. Handed a path instead, a worker is started without
-being waited for, and the workers start side by side.
+another, before the parent went on. Handed a descriptor instead, a worker is started
+without being waited for, and the workers start side by side.
 
-The file is unpickled by the workers, so it must be the parent's and no one else's:
+The parent writes the bytes once to a file that has no name (``tempfile.TemporaryFile``:
+made without one on Linux; on macOS made with a random name, mode 0600, and unlinked in
+the same call). What goes down the pipe is the descriptor's number, the size and the
+SHA-256 of the bytes. ``multiprocessing`` passes the descriptor itself on to a worker it
+is starting (``multiprocessing.reduction.DupFd``, the way a ``Pipe`` connection is sent
+to a new process), and the worker reads the bytes as its arguments are unpickled and
+closes it. A forked worker is sent nothing: it has the parent's descriptors and reads
+from the same one (``handed_bytes``, from ``workers._start``).
 
-- it is made with ``mkstemp`` (a name that cannot be guessed, opened exclusively, mode
-  0600) inside a directory made with ``mkdtemp`` (mode 0700) for this pool alone;
-- a worker is sent the SHA-256 of the bytes with the path and loads nothing that does
-  not have it: not another file at the path, not one cut short, not an earlier pool's;
-- the directory is removed when the pool ends: its units done, a worker killed, the
-  pool broken, Ctrl-C, an exception in the parent.
+Nothing is left however the run ends: a file with no name is gone when the last process
+that has it open is, so a parent and workers killed together (``timeout``, a closed
+terminal, SIGKILL) leave no file, and no process has anything to remove. On macOS a kill
+in the instant between the file's making and its unlinking (about 0.1 ms) would leave it,
+empty.
 
-A parent ended by a signal other than Ctrl-C (SIGTERM, SIGHUP, SIGKILL) removes nothing:
-the directory and its file stay in the temporary directory, about 1.4 MB, mode 0600, the
-tree's data and no sample's. No signal handler is set to prevent it: one would stop a run
-under ``nohup``, and would change the process of a caller of the Python API.
+The bytes are unpickled by the workers. With no name there is no path for another
+process to put a file at; the digest is kept all the same: a worker loads nothing that
+does not have it, so a descriptor number that came to mean another file, or a file cut
+short, is refused and not loaded.
 
-The temporary directory is Python's (``tempfile.gettempdir``): TMPDIR, then the system's,
-and the current directory when none of those can be written to, so the file can be made
-there. Where it cannot be made or written at all (nowhere to write, a full disk) the bytes
-go down the pipe as before: the run is the same, its start slower, and nothing is said,
-since what a run says must not depend on the hand-over.
+Where no file can be made or written whole (no temporary directory that can be written
+to, a full disk), and where a descriptor cannot be passed this way (Windows; a later
+Python that has dropped ``DupFd``, which its documentation does not list), the bytes go
+down the pipe as before, with no digest, as before R29 (the pipe is the worker's own):
+the run is the same, its start slower, and nothing is said, since what a run says must
+not depend on the hand-over. The temporary directory is Python's
+(``tempfile.gettempdir``): TMPDIR, then the system's, then the current directory.
 """
 
 from __future__ import annotations
@@ -33,63 +41,93 @@ from __future__ import annotations
 import contextlib
 import hashlib
 import os
-import shutil
+import sys
 import tempfile
 from collections.abc import Iterator
-from typing import NamedTuple
-
-#: The start of the directory's name in the temporary directory; the rest is mkdtemp's
-PREFIX = "evehap-workers-"
+from multiprocessing import context, reduction
+from typing import Any, NamedTuple
 
 
-class Filed(NamedTuple):
-    """A classifier handed over in a file: where it is and the SHA-256 of its bytes."""
+class Opened(NamedTuple):
+    """A classifier handed over in an open file: its descriptor in the parent, how many
+    bytes, and their SHA-256."""
 
-    path: str
+    descriptor: int
+    size: int
     digest: str
 
+    def __reduce__(self) -> tuple[Any, ...]:
+        """Pickled only into the start-up data of a worker being spawned, which is then
+        given the descriptor and unpickles the bytes themselves (``_received``).
 
-def _write(descriptor: int, frozen: bytes) -> None:
-    """Write ``frozen`` whole to the open file and close it."""
-    with os.fdopen(descriptor, "wb") as file:
-        file.write(frozen)
+        Raises:
+            RuntimeError: If pickled at any other time, when there is no process to
+                give the descriptor to
+        """
+        if context.get_spawning_popen() is None:
+            raise RuntimeError(
+                "the classifier's open file is handed over only as a worker process starts"
+            )
+        return _received, (reduction.DupFd(self.descriptor), self.size, self.digest)
 
 
-def _filed(folder: str, frozen: bytes) -> Filed | bytes:
-    """``frozen`` in a new file of ``folder``; ``frozen`` itself if the file cannot be
-    made or written whole, and then no part of it is left."""
+def _received(passed: Any, size: int, digest: str) -> bytes:
+    """In a spawned worker, as its start-up arguments are unpickled: the classifier's
+    bytes, read from the descriptor it was given, and the descriptor closed."""
+    descriptor = passed.detach()
     try:
-        descriptor, path = tempfile.mkstemp(dir=folder)
-    except OSError:
-        return frozen
-    try:
-        _write(descriptor, frozen)
-    except OSError:
-        with contextlib.suppress(OSError):
-            os.unlink(path)
-        return frozen
-    return Filed(path, hashlib.sha256(frozen).hexdigest())
+        return handed_bytes(Opened(descriptor, size, digest))
+    finally:
+        os.close(descriptor)
+
+
+def _write_whole(file: Any, frozen: bytes) -> None:
+    """Write all of ``frozen`` to the unbuffered ``file``, however little each write
+    takes."""
+    left = memoryview(frozen)
+    while left:
+        left = left[file.write(left) :]
 
 
 @contextlib.contextmanager
-def handed_over(frozen: bytes) -> Iterator[Filed | bytes]:
-    """What to start a pool's workers with: while this is open, the file that holds
-    ``frozen``; ``frozen`` itself where no file can be written. The file and its
-    directory are removed on the way out, by a return or an exception; not if the
-    process is ended by a signal."""
-    try:
-        folder = tempfile.mkdtemp(prefix=PREFIX)
-    except OSError:
+def handed_over(frozen: bytes) -> Iterator[Opened | bytes]:
+    """What to start a pool's workers with: while this is open, the open file that holds
+    ``frozen``; ``frozen`` itself where no file can be written or no descriptor passed
+    (Windows, a Python without ``multiprocessing.reduction.DupFd``). The file
+    has no name and is closed on the way out, by a return or an exception; if the
+    process is ended by a signal the kernel closes it."""
+    if sys.platform == "win32" or not hasattr(reduction, "DupFd"):
         yield frozen
         return
-    try:
-        yield _filed(folder, frozen)
-    finally:
-        shutil.rmtree(folder, ignore_errors=True)
+    with contextlib.ExitStack() as stack:
+        handed: Opened | bytes
+        try:
+            file = stack.enter_context(tempfile.TemporaryFile(buffering=0))
+            _write_whole(file, frozen)
+        except OSError:
+            stack.close()
+            handed = frozen
+        else:
+            handed = Opened(file.fileno(), len(frozen), hashlib.sha256(frozen).hexdigest())
+        yield handed
 
 
-def handed_bytes(handed: Filed | bytes) -> bytes:
-    """In a worker: the classifier's bytes, from the file or as they were sent.
+def _read_whole(descriptor: int, size: int) -> bytes:
+    """The first ``size`` bytes of the open file, or as many as it has. Read by position:
+    the workers of a pool share the one file and its one offset."""
+    parts: list[bytes] = []
+    at = 0
+    while at < size:
+        part = os.pread(descriptor, size - at, at)
+        if not part:
+            break
+        parts.append(part)
+        at += len(part)
+    return b"".join(parts)
+
+
+def handed_bytes(handed: Opened | bytes) -> bytes:
+    """In a worker: the classifier's bytes, from the open file or as they were sent.
 
     Raises:
         RuntimeError: If the file does not hold the bytes the parent wrote
@@ -97,10 +135,9 @@ def handed_bytes(handed: Filed | bytes) -> bytes:
     """
     if isinstance(handed, bytes):
         return handed
-    with open(handed.path, "rb") as file:
-        frozen = file.read()
+    frozen = _read_whole(handed.descriptor, handed.size)
     if hashlib.sha256(frozen).hexdigest() != handed.digest:
         raise RuntimeError(
-            f"{handed.path} is not the one this run wrote for its workers: not loaded"
+            "the classifier handed to this worker is not the one this run wrote: not loaded"
         )
     return frozen

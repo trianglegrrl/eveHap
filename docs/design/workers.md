@@ -246,6 +246,10 @@ and a change proposed, not built.
 
 ## R29: a worker is handed the classifier in a file
 
+(Since R30's review the file has no name and a worker is given its open descriptor: "R30,
+after its review" at the end overrides what this section says of the file's name, its
+directory, its removal and what a signal leaves.)
+
 Built 2027-01-01 (owner, R-295: "yes, build the start-up fix"), as
 `evehap/worker_handover.py`. On the VM (44 cores, 2,534 samples, at `21e6e63`) a FASTA took
 16.20 s on 4 workers, 7.83 s on 20 and 10.19 s on 44, and an HSD 7.41, 5.57 and 6.58 s: 44
@@ -267,7 +271,9 @@ was sent: not another file at the path, not one cut short, not an earlier pool's
 directory is removed when the pool ends (done, a worker killed, the pool broken, Ctrl-C,
 an exception in the parent), and a pool made after a break writes its own.
 
-**What a signal leaves.** A parent ended by a signal other than Ctrl-C (SIGTERM, SIGHUP,
+**What a signal leaves.** (Since R30, below, the workers of a parent killed alone remove
+the file and end; what follows holds where no worker is left to do it, as when the whole
+process group is killed.) A parent ended by a signal other than Ctrl-C (SIGTERM, SIGHUP,
 SIGKILL) removes nothing: the directory `evehap-workers-*` and its file stay in the
 temporary directory, about 1.4 MB, mode 0600, the tree's data (and the path of the weights
 file) and no sample's. Seen in the review's challenge: SIGTERM and SIGHUP, to the parent
@@ -309,8 +315,11 @@ a test runs the command with `fork` as well.
   the parent hashed. For the path: no pickle on disk and nothing to clean up.
 - *Shared memory (`multiprocessing.shared_memory`):* a name in a shared namespace, a
   resource tracker to satisfy on every exit path, and no gain over a file read once.
-- *A file descriptor inherited by the workers:* `spawn` closes every descriptor but the
-  ones multiprocessing itself passes.
+- *A file descriptor inherited by the workers:* not taken, on a reason that was false.
+  This first said "`spawn` closes every descriptor but the ones multiprocessing itself
+  passes". It does, and multiprocessing passes any descriptor pickled with
+  `multiprocessing.reduction.DupFd` while a worker is being started (R30's review, which
+  ran it). A file with no name, handed over so, would leave nothing after any kill.
 
 **What is not fixed.** A worker still costs about 1 s of CPU to start (its interpreter,
 its imports, the classifier's tables): 0.9 to 1.2 s on a laptop, measured as the CPU of a
@@ -338,3 +347,275 @@ slower than 20 (before R29, at `21e6e63`: FASTA 16.20 s on 4, 7.83 s on 20, 10.1
 not to reach for every core, with this figure and no formula: only this machine and this
 size of file were measured. The laptop's "about 205 MB a worker" above was resident size,
 which counts shared pages once for every process.
+
+## R30: a worker ends when its parent is gone
+
+(The watch stands as written here. The removal of the hand-over file by the workers,
+step 3 and "Who removes the hand-over file", was built and then taken out: "R30, after
+its review" below.)
+
+Designed 2027-01-02 (owner, R-316: "fix R30 for 2.0.0"), before the code. Built as
+`evehap/worker_parent.py`.
+
+**The fault, seen again first.** On a Mac at `3545be0`, the 2,534-record FASTA on 4
+workers, the parent alone sent each signal 1.5 s after its fourth worker started
+(`/tmp/r30/repro.py`):
+
+| Signal to the parent | Parent ends | Still alive 20 s later | Left in the temporary directory |
+|---|---|---|---|
+| SIGKILL | by the signal | 4 workers and the pool's resource tracker | the directory and its file |
+| SIGTERM | by the signal | the same 5 | the same |
+| SIGHUP | by the signal | the same 5 | the same |
+
+The workers are not working: each waits for a unit on a queue whose writing end it also
+holds, so the queue never closes. They stay until the machine is restarted, at about 150 MB
+each.
+
+**Why the parent cannot do it.** SIGKILL cannot be caught. Handlers for the others were
+turned down in R29: they stop a run under `nohup`, change the exit status a caller sees and
+change the process of a caller of the Python API. So each worker notices for itself.
+
+**The mechanism.** `multiprocessing` already gives every worker one end of a pipe whose
+other end only its parent holds: `multiprocessing.parent_process().sentinel`. The kernel
+closes the parent's end when the parent ends, however it ends, and the worker's end then
+reads as closed. A worker starts one daemon thread when it starts (first thing in
+`workers._start`, before it reads the classifier), and the thread:
+
+1. waits on the sentinel (`multiprocessing.connection.wait`). It sleeps in the kernel
+   until the pipe closes: no timer, no polling, no lock taken;
+2. then waits until `os.getppid()` is no longer the parent's process id, looking every
+   0.05 s. A kernel closes a dying process's files before it hands its children to another
+   parent, so the two do not happen at once. A closed pipe with the parent still there is
+   not proof of death (the parent's `Process` object was collected); the thread then goes
+   on looking and does nothing else;
+3. removes the hand-over file if it is the run's (below) and ends the process with
+   `os._exit(1)`.
+
+No signal is sent, caught or ignored, so nothing depends on the terminal, the session or
+the process group: the same under `nohup`, under `setsid`, with stdin closed, and when
+the parent's own parent is process 1. It is the same code on macOS and Linux.
+`prctl(PR_SET_PDEATHSIG)` is Linux alone, and is tied to the thread that started the
+worker, not the process.
+
+**Process ids used again.** The thread never asks whether a process id is alive, which
+another process could answer for. It asks who its own parent is, and the kernel answers
+that for this process alone. An orphan's parent becomes process 1 or a subreaper, each of
+which was there before the parent died and so has another id.
+
+**What a worker does then.** It ends at once with `os._exit(1)`: no clean-up handlers, no
+unit finished. A worker writes no output and prints nothing (its rows and its stderr text
+go back to the parent), so nothing is half written; what it held of a unit is lost with
+the run, as the parent's own rows are. Nobody reads the exit status of an orphan; 1 says
+it did not end well. The thread needs the interpreter's lock to run step 2, so a worker
+inside one long call that holds it (a C library) ends when that call returns.
+
+**Who removes the hand-over file.** Every worker that has proved its parent dead (step 2)
+tries, and it does not matter which gets there first. It removes only what it can check:
+
+- the directory, by `lstat`, is a directory and not a link, is the user's own, has the
+  permission bits 0700 (a setgid bit taken from the directory it was made in is not
+  looked at: R30's review found a worker leaving the file in group scratch at 02770 on
+  Linux) and a name that starts `evehap-workers-`;
+- the file at the path it was sent has the SHA-256 it was sent (R29's rule, the same
+  function). It is then unlinked, and the directory removed with `rmdir`, which removes
+  nothing that is not empty.
+
+A file that is not there was removed by another worker; the directory is still tried. A
+file that fails the check is left with its directory. A worker that had not yet read the
+file when another removed it fails to start, which is right: its parent is dead.
+
+**The bound.** A worker that has started ends, and the file is gone, within **10 s** of
+the parent's death; the tests hold the command to that for each signal. What is expected
+is far less: the wake-up is immediate and step 2 adds at most a few times 0.05 s (see
+"Measured" below). The 10 s is room for a loaded machine and for a long call that holds the lock. A
+worker still starting (about 1 s of imports) ends when it reaches `_start`, or sooner if
+the parent died before it wrote the worker's start-up data. The resource tracker ends by
+itself when the last worker has.
+
+**An ordinary run pays** one thread a worker, asleep for the whole run. Starting it took
+0.03 to 0.2 ms on a laptop (4 to 9 ms for the first thread of a process on a busy one),
+once a worker, against the second a worker takes to start. It holds no lock and wakes
+once, when the parent ends. At a normal end the parent
+stops its workers as before (`_running_pool`); a worker that wakes first finds the
+directory already removed and ends a moment early with nothing to do. Ctrl-C, a killed
+worker and a broken pool go as before: exit codes, rows and stderr are unchanged, and the
+tests compare the bytes.
+
+**Threads, `spawn` and the extension.** The thread is started in the worker, after it is
+spawned, so no process is forked with it running (under `fork`, in the one test that sets
+it, each worker is forked before its `_start` runs). It calls nothing in `evehap._core`,
+htslib or an aligner, and shares no data with the worker's main thread. Workers already
+run threads of the package's own (`evehap/adapters/htslib_quiet.py`). Under `fork` a
+later worker inherits the parent's end of an earlier worker's pipe, so the workers end
+last started first, each a moment after the one before.
+
+**An in-process pool** (the tests' stand-in, a caller that runs `_start` itself) has no
+`parent_process()`: no thread is started.
+
+**If the thread cannot wait** (the sentinel is not a descriptor that can be waited on) it
+ends and the worker is as it was before R30. It says nothing: a run's stderr must not
+depend on it.
+
+**Not covered.**
+
+- The parent and every worker killed at once (a signal to the process group, the machine
+  going down, the out-of-memory killer taking all): nothing is left running, and the
+  directory and file stay, as R29 says. This is the ordinary kill, not the rare one:
+  `timeout` (without `--foreground`) and a closed terminal signal the whole group, seen
+  in R30's review, and each left the file.
+- The parent killed before any worker has started, or after the last one ended: no
+  worker, and the file stays.
+- A parent that is stopped (SIGSTOP, a debugger) is alive: the workers wait, as they
+  should. Killed later, they end then.
+- A worker that is itself stopped, or in a call that never returns, does not end.
+- What a worker was in the middle of: a CRAM read without a reference can leave its
+  `evehap-no-ref-*` directory (`evehap/adapters/alignments.py`), as one process killed
+  there does.
+- The pool's resource tracker is Python's process, not a worker. It ends when the last
+  worker has; as it does it removes the semaphores the killed parent left and Python
+  warns of them on the run's stderr, one line ("resource_tracker: There appear to be 5
+  leaked semaphore objects to clean up at shutdown"). If that stderr is a pipe that is
+  full and no one reads, the tracker waits in its write until the pipe is read or
+  closed (seen in the tests, which hold a run by just such a pipe).
+- Windows is not tested (eveHap runs on macOS and Linux). There the sentinel is a process
+  handle and the same code should hold.
+- The `forkserver` start method, which eveHap does not use: a worker's parent is then the
+  fork server, so step 2 passes at once and the sentinel alone decides.
+
+**Measured, as built** (2027-01-02, a Mac, 16 logical cores, load 12 to 40; the same
+script as the table at the top, the parent alone signalled 1.5 s after its fourth worker
+started, then looked at until nothing was left):
+
+| Signal to the parent | FASTA, 2,534 records: all 5 children ended and the directory gone after | HSD, 2,534 rows |
+|---|---|---|
+| SIGKILL | 0.09 s | 0.03 s |
+| SIGTERM | 0.10 s | 0.05 s |
+| SIGHUP | 0.09 s | 0.05 s |
+
+The times include the look itself (a `ps` a child). While one aligned FASTA record after
+another was classified, a second thread in the same process never waited more than 0.05 s
+for the interpreter, so a worker in the middle of a unit ends about as fast as an idle
+one. An unkilled run is the same bytes as at `3545be0` on 1 and 4 workers (the FASTA and
+the HSD, 6 runs against the base's one-worker run, 0 differ), and 4 workers took, base
+and branch alternated, 9.49, 9.49, 8.44 s against 10.77, 8.75, 8.33 s for the FASTA and
+4.28, 3.86, 4.98 s against 3.88, 4.01, 4.28 s for the HSD: no difference to be seen on a
+busy laptop. Linux is left for the VM (TASKS.md R30).
+
+## R30, after its review: the hand-over by descriptor
+
+Built 2027-01-02, as its own commit, from the review and the challenge of R30
+(`/tmp/r30-review/report.md`, `/tmp/r30-challenge/report.md`; the challenge ran a version
+of it). It overrides R29 and R30 above where they differ.
+
+**Why.** R29 turned a descriptor down because "`spawn` closes every descriptor but the
+ones multiprocessing itself passes". That is so, and multiprocessing passes any
+descriptor pickled with `multiprocessing.reduction.DupFd` while a worker is being
+started: it is how a `Pipe` connection is sent to a new process. And the kill that
+leaves R29's file is the ordinary one: `timeout` and a closed terminal signal the whole
+process group, the workers die with the parent, and no worker is left to remove
+anything. On the file version each group kill tried left `evehap-workers-*`.
+
+**What is done** (`evehap/worker_handover.py`). The parent writes the classifier once
+to `tempfile.TemporaryFile`: a file with no name (on Linux made without one, `O_TMPFILE`;
+on macOS made with a random name, mode 0600, and unlinked in the same call). It hands
+the pool an `Opened`: the descriptor's number, the size, the SHA-256.
+
+- *Under `spawn`*, `Opened.__reduce__` runs as the new worker's start-up data is
+  pickled: it names the descriptor to `DupFd`, so the worker is started with it open,
+  and what goes down the pipe is three small values. In the worker the unpickling
+  itself reads the bytes (`os.pread`, since the workers share the one file and its one
+  offset), checks the digest, closes the descriptor and gives `workers._start` plain
+  bytes.
+- *Under `fork`* nothing is pickled: the worker has the parent's descriptors, is given
+  the `Opened` itself and reads from the same descriptor in `_start`.
+- *Pickled at any other time* it raises: with no worker being started Python would
+  start a thread that serves the descriptor to whoever connects.
+
+**Nothing is left, however the run ends.** A file with no name is gone when the last
+process that has it open is. There is nothing in the temporary directory at any time, so
+nothing for a kill to leave and nothing for a worker to remove:
+`worker_handover.remove_as_a_worker` and `_is_the_run_s`, their checks (owner, mode, the
+setgid case, the name, `rmdir`) and their tests are gone, and the watching thread only
+ends the process. What can be left: on macOS, a kill in the instant between the file's
+making and its unlinking (about 0.1 ms) leaves an empty file with a random name.
+
+**The digest stays.** With no name there is no path for another process to put a file
+at, which was what the digest was for. It now turns a mix-up of descriptor numbers, or a
+file cut short, into a refusal: a worker loads nothing that does not have the digest,
+and the run fails.
+
+**Lifetime.** Workers are started as units are submitted, always while the pool's
+hand-over is open. A pool does not replace a worker that died: it breaks, and the run
+makes a new pool with a hand-over of its own. The descriptor costs the parent one open
+file. A spawned worker has one for the moment it starts: it reads the bytes as its
+start-up data is unpickled, before `workers._start` runs, and closes it. A forked worker
+has the parent's descriptor with all the parent's others, reads from it in `_start` and
+keeps it for its life, so under `fork` the file lasts until the last worker has ended.
+Every read is by position (`os.pread`): the offset is the one thing the processes share,
+and a test holds that reading leaves it where it was.
+
+**The fallback is R29's.** Where the file cannot be made or written whole (no
+temporary directory that can be written to, a full disk) the bytes go down the pipe,
+and nothing is said. The same where a descriptor cannot be passed: on Windows, where
+neither `DupFd` nor `os.pread` exists (by reading; not run there), and on a Python
+whose `multiprocessing.reduction` has no `DupFd` (tested by taking it away), so that on
+a later Python that drops it eveHap's own hand-over is slower at its start and does not
+fail. (Python 3.11 to 3.15 send a pool's own pipes to a worker through `DupFd` too: with
+the attribute deleted outright no pool starts at all, eveHap's doing or not. Run with
+only eveHap finding it gone, the 2,534-row HSD on 2 workers was the one-worker run's
+bytes.) The bytes sent so
+carry no digest, as before R29. That is acceptable: they go down the pipe
+`multiprocessing` makes between the parent and that one worker, with the rest of the
+worker's start-up data, which is unpickled all the same; no other process can write to
+it, and there is no path or descriptor number that could come to mean something else,
+which is what the digest is for.
+
+**How private is `DupFd`.** It is in `multiprocessing.reduction.__all__` and not in the
+library's documentation. The challenge found it, the `spawn` code behind it and
+`reduce_connection` the same in Python 3.11 to 3.15; the documented sending of a
+connection to a new process goes through it. If it were dropped, the bytes go down
+the pipe (the fallback above). If it stayed and changed what it does, `--workers` would
+fail at its first worker, and the kill and equality tests would show it on each Python
+in CI.
+
+**Not covered,** as R30 above but for the file: a stopped parent, a worker that is
+stopped or in a call that never returns, the CRAM `evehap-no-ref-*` directory, the
+resource tracker's line and its wait on a full pipe, `forkserver`. A temporary
+directory on a file system that cannot unlink an open file (some network mounts keep a
+`.nfs*` name until it is closed) was not tried.
+
+**Measured** (2027-01-02; Linux is `devnuc`, x86-64, 12 cores, Python 3.12, busy with
+other work at a load of about 11; the Mac is the laptop, Python 3.15). The 2,534-record
+FASTA on 4 workers, killed 1.5 s after its last worker started; "the file" is the commit
+before this one:
+
+| Kill | Linux, the file | Linux, the descriptor | Mac, the descriptor |
+|---|---|---|---|
+| SIGKILL, SIGTERM, SIGHUP to the parent alone | nothing left, 3 of 3 | nothing left, 3 of 3 | nothing left, 3 of 3 |
+| SIGKILL, SIGTERM, SIGHUP to the process group | the directory and file left, 3 of 3 | nothing left, 3 of 3 | nothing left, 3 of 3 |
+| `timeout 4` | the directory and file left | nothing left | not run |
+| `timeout --foreground 4` (the parent alone) | nothing left | nothing left | not run |
+
+No process was left in any of them. Where nothing was left it was so 0.02 to 0.28 s
+after the signal.
+
+Unkilled runs against `3545be0` on Linux, 1, 2 and 4 workers, each against the base's
+one-worker run (TSV, JSON, stdout, stderr, exit code): the 2,534-row HSD, the
+2,534-record FASTA, a made-up VCF of 1,046 samples and the two fixture BAMs in one run;
+20 runs, 30,580 rows, 0 differ.
+
+Starting workers is no slower. The parent's time in its first N submits (R29's measure),
+on Linux, the file and the descriptor alternated, median of 5:
+
+| Input, workers | The file | The descriptor | Whole run, the file | the descriptor |
+|---|---|---|---|---|
+| HSD, 4 | 0.009 s | 0.014 s | 20.7 s | 17.6 s |
+| HSD, 8 | 0.030 s | 0.032 s | 18.4 s | 18.6 s |
+| HSD, 12 | 0.049 s | 0.044 s | 18.4 s | 18.4 s |
+| FASTA, 4 | 0.010 s | 0.011 s | 46.1 s | 44.3 s |
+| FASTA, 8 | 0.035 s | 0.037 s | 41.7 s | 41.5 s |
+| FASTA, 12 | 0.078 s | 0.055 s | 40.6 s | 40.1 s |
+
+Before R29 those submits took 0.4 to 1.2 s for 4 workers and 0.9 to 1.2 s for 8 (a
+laptop). The whole-run times say only that the two are alike: the box was busy, which is
+why more workers did not help there.

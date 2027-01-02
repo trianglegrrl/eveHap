@@ -139,6 +139,11 @@ is the proportional set size summed over the processes):
 44 workers were slower than 20, and 4 to 8 already gave most of the gain. The 50 outputs were
 the same bytes. Other machines and other sizes of file were not measured.
 
+If the run's own process is killed (`kill PID`), its workers notice and end by themselves,
+and nothing is left in the temporary directory. A worker that ends so has exit status 1,
+which is the worker's and not the command's: the command has ended by its signal, and the
+exit codes `evehap classify --help` lists are all it ever exits with.
+
 `--json-output FILE` also writes the rows as JSON, from the same run. `-o results.tsv
 --json-output results.json` gives, byte for byte, the two files that a TSV run and a JSON run
 give, and classifies each sample once. The main output keeps its `--output-format` and may be

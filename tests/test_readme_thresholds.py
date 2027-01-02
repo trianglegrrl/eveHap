@@ -218,6 +218,9 @@ NOT_THRESHOLDS = {
     "adapters.fasta_reading.READ_CHUNK": "chunk size",
     "adapters.vcf.SAMPLES_PER_PASS": "chunk size",
     "workers.UNITS_AHEAD_PER_WORKER": "how much work is queued ahead",
+    # A worker whose parent was killed (TASKS.md R30): neither decides a call
+    "worker_parent.LOOK_EVERY_S": "how often an orphaned worker looks for its new parent",
+    "worker_parent.ORPHAN_EXIT": "an orphaned worker's exit status, which nothing reads",
     "worker_run.UNIT_RECORDS": "chunk size",
     "worker_run.UNIT_BASES": "chunk size",
     "worker_run.UNITS_PER_WORKER": "how finely a file is cut for the workers",
