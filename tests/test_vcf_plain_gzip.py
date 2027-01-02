@@ -240,13 +240,20 @@ def _many_records() -> str:
 
 
 def _spoiled(tmp_path: Path, spoil: str) -> Path:
-    data = gzip.compress(_many_records().encode())
-    half = len(data) // 2
+    """Gzip data cut at its half, followed by bytes that are no member, or damaged half
+    way: a second member whose compressed data starts with a block of a type that does
+    not exist, which every zlib refuses (bytes changed at random may decompress to the
+    data's end on one zlib and not on another)."""
+    text = _many_records()
+    data = gzip.compress(text.encode())
+    half = text.index("\n", len(text) // 2) + 1
+    second = gzip.compress(text[half:].encode())
     spoilt = {
-        "cut": data[:half],
-        "damaged": data[:half]
-        + bytes(byte ^ 0xFF for byte in data[half : half + 64])
-        + data[half + 64 :],
+        "cut": data[: len(data) // 2],
+        "damaged": gzip.compress(text[:half].encode())
+        + second[:GZIP_FIXED_BYTES]
+        + b"\xff"
+        + second[GZIP_FIXED_BYTES + 1 :],
         "trailing": data + b"not gzip data",
     }[spoil]
     path = _directory(tmp_path, spoil) / NAME

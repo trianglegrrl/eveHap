@@ -802,7 +802,10 @@ All notable changes to eveHap are written here. The format follows
   and 1,100 samples and on the 1000 Genomes phase 3 chrMT VCF (2,534 samples), 0 rows
   differ. The file is decompressed into a pipe as it is read, so no copy of it is
   written and memory does not grow with it; an index left beside it is not used. Gzip data
-  that is cut short or damaged is one failed row that says which, and exit 1. A bgzipped
+  that is cut short or damaged is one failed row that says which, and exit 1, never a
+  call from the part that could be read: 54 cut and damaged copies of a one-sample
+  all-sites VCF, both readers, 108 runs, 0 calls. One cut cannot be seen by any tool, a
+  file of several gzip members cut exactly between two (`docs/inputs.md`). A bgzipped
   VCF is read as before: 1,100 and 2,534 rows compared with the version before, 0 differ.
 - `--workers` on a multi-sample VCF: a worker process that stopped (killed for memory, a
   crash in a library) while the run was handing over the next batch ended the file with

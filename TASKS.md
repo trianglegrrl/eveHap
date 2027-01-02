@@ -2925,7 +2925,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   `tests/test_vcf_plain_gzip.py` (51 tests; the cases failed first with
   pysam's words in the row); `docs/inputs.md` and the skill's VCF row say bgzip.
   Not run: another pysam than 0.24.1; Linux; a `.bcf` or BAM compressed again with gzip.
-  **Owner decision (2027-01-02, topic evehap-gzip-vcf):** "we should definitely support
+  **Owner decision (R-326, 2027-01-02, topic evehap-gzip-vcf):** "we should definitely support
   gzipped VCF." A VCF compressed with plain gzip is to be read, not refused. The refusal
   above (`d98c108`) is replaced by the build below.
   _Done (a41-gzip-vcf, 2027-01-02, second build):_ a gzip VCF is read through a pipe
@@ -3002,6 +3002,64 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   pipe reader was then seen to fail them with the exit code not asked, with the pass's own
   error kept over the gzip fault, and with the pipe's name kept for the file's.
   Not run: another pysam than 0.24.1; Linux; the fast tier and the whole suite.
+  _After the review of `d98c108` (a41-gzip-vcf, 2027-01-02, `699af20` and the commit after
+  it):_ three things, run on Linux (devnuc, Python 3.12, pysam 0.24.1).
+  - **The error-site inventory.** `tests/test_error_sites.py` failed at `d98c108` (1
+    test) and at `d6b43ee` (5): the second build moved three raise sites into `_opened`.
+    The inventory and the three triggers now name it, and a cut gzip VCF is a new trigger
+    for `_open_vcf` (`vcf-gzip-cut`). 110 pass. `tests/test_vcf_plain_gzip.py` now holds
+    141 tests (4 slow).
+  - **A cut or damaged gzip VCF never gives a call.** The review cut a one-sample
+    all-sites gzip VCF at 40 points: once decompressed with `gzip -dc`, as the refusal
+    advised, 23 classified `ok` and 2 kept the true call. Read by eveHap itself: an
+    all-sites VCF of HG02334 made from its 1000 Genomes FASTA record (16,568 records,
+    46,980 bytes gzipped, `J2b1a 0.899 medium` whole, the uncompressed file's row), cut
+    at 40 even points and 9, 8, 5, 4 and 1 bytes before its end, with its checksum
+    inverted, its length inverted, one bit changed half way, and as two members cut 1, 2,
+    10 and 500 bytes into the second and 8 and 1 bytes before its end: 54 files, both
+    readers, 108 runs, each exit 1 and one failed row that names the gzip data (50 "ends
+    early", 3 "is damaged", 1 "has bytes after the compressed data"), none a call. The
+    tests hold the same on a hand-made all-sites VCF (15 cuts, checksum, length, 6 cuts
+    in a second member).
+    **One cut cannot be seen, by eveHap or any tool:** a file of several gzip members
+    cut exactly where one ends. Nothing in gzip data says how many members there should
+    be, so it is a whole gzip file (`gzip -t` passes it) holding a shorter VCF. The
+    HG02334 file as two members with the second one gone (8,000 of its lines) reads `ok`
+    as `R2'JT 0.745 medium`, the row its uncompressed first 8,000 lines give. An
+    uncompressed VCF cut at a line's end is read the same way.
+    A test pins it and `docs/inputs.md` says it. If the first member ends inside a line,
+    the cut record is refused ("4 columns where a record needs at least 8"), unless what
+    is left of the line is a whole record. **For the owner:** whether a VCF that may be
+    cut and cannot be checked (several gzip members; any text that does not end with a
+    line end) should carry a warning is not decided here.
+  - **Gzip is told from bgzip as htslib tells it.** `is_plain_gzip` looked for BGZF's
+    subfield `BC` anywhere in the first member's extra field; htslib (probed through
+    pysam 0.24.1) takes a member for a BGZF block only if `BC` is the field's first
+    subfield. A file with another subfield before `BC` was therefore handed to pysam by
+    its path and ended as "a bug in eveHap". `is_plain_gzip` now asks what htslib asks,
+    so that file is read through the pipe, and one with a subfield after `BC` is read by
+    htslib as before: both give the whole file's row (HG02334, both readers). A member
+    whose `BC` subfield holds a wrong block size is BGZF to htslib, which cannot read
+    it: "not a VCF or BCF file", as at `3545be0`.
+  - **The proof again, on Linux.** The files of the table above: 75 `classify` runs, all
+    exit 0; gzip forms against bgzip 45 comparisons, 0 differ; uncompressed against
+    bgzip 15, 0 differ; `info` 12, 0 differ; phase 3 on the reference reader gives the
+    fast reader's bytes; bgzip at `3545be0` against head, 1,100 and 2,534 rows, 0 differ.
+  - **Time (s), devnuc at load 8 to 12 from other work, five runs each in turn, so only
+    the spread can be read.** bgzip, 1,100 samples: `3545be0` 10.2, 11.6, 11.9, 11.1,
+    11.4; head 10.4, 9.0, 13.6, 13.0, 8.8. bgzip, phase 3: `3545be0` 12.0, 12.8, 14.6,
+    17.0, 15.5; head 12.3, 15.3, 18.8, 14.3, 12.9. gzip at head: 1,100 samples 10.6,
+    9.0, 9.1, 8.8, 10.6; phase 3 13.3, 12.9, 18.5, 13.5, 11.8. What a bgzipped VCF gained
+    is one read of the file's first 64 bytes each time it is opened: 16.5 microseconds,
+    measured alone (20,000 calls, three times).
+  - **The fast tier, at `699af20`:** 9,447 passed, 32 skipped, 3 failed, 48 min 31 s on
+    2 workers. Two were `test_spoiled_gzip_data_...[damaged]` on each reader: 64 bytes
+    inverted half way decompress to the data's end on Linux's zlib ("ends early") and not
+    on the Mac's ("is damaged"). The row was right and the test's data was not: it is now
+    a second member that starts with a block type no zlib has. The third,
+    `tests/test_workers_start.py::test_ctrl_c_leaves_no_file`, passed when run again
+    alone, at head and at `3545be0`; the box was at load 20. The fast tier was not run
+    again after the test's data changed: the files that changed were.
 
 ## C. Validation
 
