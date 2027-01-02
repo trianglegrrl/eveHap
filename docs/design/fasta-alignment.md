@@ -337,7 +337,11 @@ mitoLeaf is a strong referee, not a neutral one: it follows the same notation fa
 - **Insertions in pieces.** No record with more than 18 bases inserted in a window is
   touched. Under the limit, 50 records have an insertion of four or more bases that comes
   out as at least two more insertion tokens (`8280.1GCAC 8284A` as `8280.1G 8281.1A
-  8285.1AC`, `309.1CCCTCCCCTC` in six pieces); none of their calls moves. One inserted
+  8285.1AC`, `309.1CCCTCCCCTC` in six pieces); none of their calls moves.
+  For two of the 50 the score falls: MZ459839.1 and MZ460087.1 (`16195.1CCCCCC` as
+  `16191.1CCA 16192T 16193.1CCC 16194C 16195C`) go from 1.000 high to 0.500 low on every
+  tree, H2a2a1 either way; the first notes' "none of their calls moves" left that out
+  (the review of the build). A known issue, `TASKS.md` A45. One inserted
   base becomes three tokens in 32 records, 23 of them example 14's, 8 `16182.1C` as
   `16183C 16184A 16193.1C`, and `961.1T` as `958.1CC 959T 960d` (OP718245.1, M2a3 either
   way).
@@ -423,10 +427,11 @@ with it, and a one-record CLI run 0.94 s at `eeda120` and at the build (median o
 pairs). On mitoLeaf 1.9 s of 94 s; on 3,000 GenBank records, which have insertions, 2.8 s
 of 108 s (2.6%, under a millisecond a record).
 
-**Not timed end to end.** The step's share is 1.4 to 2.0% of CPU. Razorback was shared
-with other runs that day and the same command took 78 to 137 s, base and build alike (six
-pairs), so nothing is said here of the margin against Haplogrep 3: the bulk FASTA timing
-is the lead's, on the VM. The target of draft 2, under 0.3 s on the 2,534, is not met: the
+**End to end**, timed by the lead on the VM by the speed gate's method (`kg2534.fasta`,
+`rcrs`, 1 worker, one core, 5 interleaved pairs, load 1.4 to 2.0): base `eeda120` median
+52.59 s, head `7620cdf` 53.42 s (+0.83 s, +1.6%), peak 171 and 173 MB. Haplogrep 3's
+recorded 73.95 s was not timed again that day. (On razorback, shared with other runs,
+the same command took 78 to 137 s, base and build alike: no figure from there.) The target of draft 2, under 0.3 s on the 2,534, is not met: the
 step itself is about 0.4 s there beside its first call.
 
 ## Tests and steps
@@ -449,7 +454,7 @@ B25, as do the 6 of gap 7: they change what is printed for every format and lose
 | Set | Source | Pass mark | Known misses |
 |---|---|---|---|
 | Huber 3.1's realignments, 17 | the paper | 14 on `rcrs`, 10 on `rsrs`; built: 15 and 11 | `56.1A` and `56.1A 57G` (no branch has `57A`); `456T 456.1T` (the name, B25); on `rsrs` four more where that tree's own states win (`310.1T`, J2a1a1a's) |
-| Bandelt 2008 Table 1, 30 profiles | the paper | 27 on `rcrs` and `rsrs`, 26 on mitoLeaf; none right today may break; built: 29 and 29, 28 on mitoLeaf (USA.AFR.000213 too, `16183C 16187.1T 16189C`, by that tree's rates) | USA.AFR.000831 (contradicts SWGDAM example 10) |
+| Bandelt 2008 Table 1, all 46 profiles (the first build tested 30 and called them the whole table; pass marks then 27, 27 and 26 of 30) | the paper | 90%; none right today may break; built: 44 on `rcrs`, 45 on `rsrs` and `rcrs17`, 42 on mitoLeaf (USA.AFR.000213 and USA.AFR.000537 too, `16183C 16187.1T 16189C`, by that tree's rates) | USA.AFR.000831 (contradicts SWGDAM example 10); USA.CAU000445 on `rcrs` and mitoLeaf (`310.1T 315.1C` read `311T 315.1CC`, Huber 2018's realignment) |
 | `evehap/data/phylotree/rules.csv`, the 42 base-preserving rules inside the windows | Haplogrep's alignment rules | 41 on `rcrs`; built: 41 | `56.1TT 63d 64d`, read `60.1TT 64d 65d` |
 
 And on the 73,165: 0 records lose `16189C`.
@@ -462,8 +467,10 @@ SWGDAM's example 14; the H to H1+16311T! back-off on `rsrs`; and "the published 
 exposes a scorer tie or back-off", which holds JX128061.1 (defended: Haplogrep 3 and the
 base's own HSD line have the new call) and the three `rsrs`-only losses MT554219.1,
 OL505327.1 and PX366965.1 (not defended; named as losses in the changelog, the a39 README
-and `TASKS.md` A45). The owner sees the three by name and may rule otherwise; the guard
-stays unbent. As built:
+and `TASKS.md` A45). The guard stays unbent. The owner ruled on the three (R-336,
+2027-01-02, board topic evehap-fasta-alignment; to the lead's question, her words: "Go
+with your recommendations."): they are accepted as named losses in the changelog, the
+cause being the `rsrs` scorer (A45). As built:
 
 | Moved calls | `rcrs` | `rsrs` | `rcrs17` | mitoLeaf |
 |---|---|---|---|---|
@@ -526,3 +533,29 @@ overriding a named convention" is the design, and the plant is the rates removed
 
 Also decided by the lead after the review: FASTA only, HSD at B25; the unread-base step is
 in; the `455.1T` name stays with B25. No question is left for the owner in this design.
+
+## What the review of the build changed
+
+The build (`7620cdf`) was reviewed and the review challenged (2027-01-02). As built after
+them:
+
+1. **The record's own bases are kept.** The model spells a window's bases and may put an
+   insertion at the position before the window; the reader may have one of the record's
+   there, and the model's was written over it (the rCRS with `301.1G 303.1A` came out
+   `301.1C 309d`, H2a2a1 1.000 high to R 0.515 low). `_decided` now takes a spelling only
+   if `local_sequence` of it over the window is the window's bases, whatever the guard
+   says; else the reader's stands. This is the challenge's fix. The review's (refuse a new
+   spelling with an insertion before the window) refuses a subset of it. Measured by the
+   challenge: 0.0036 ms against 1.19 ms to spell one reading, once for each distinct
+   reading. Planted fault V24; `tests/test_length_variant_bases.py` rebuilds each profile
+   into a sequence with no eveHap code.
+2. **Bandelt's Table 1 is tested whole**, 46 profiles, not 30 (the table above).
+3. **Disclosed:** the quality and warning changes of records whose call stays
+   (`CHANGELOG.md`; `validation/results/a39/README.md`).
+4. **Not done, known issues:** a long insertion cut into pieces, with the two records
+   whose score falls (`TASKS.md` A45: the review's rule to keep an insertion of four or
+   more bases whole is a constant tuned to two records whose call is right);
+   `HSD_UNALIGNED_INDEL` on an HSD line already in the published spelling (B25).
+5. **Follow-up:** the guard's `310C` clause (planted fault V4) decides no real record;
+   seven C, G, six C reaches it (`309.1G 310C`, and `310G 315.1C` without it), and no
+   source publishes that sequence (`TASKS.md` A39).

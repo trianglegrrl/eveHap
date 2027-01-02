@@ -234,8 +234,9 @@ All notable changes to eveHap are written here. The format follows
   before, so an HSD file written by an aligner can now differ from its FASTA (`HSD_UNALIGNED_INDEL`
   says where; TASKS.md B25).
   - Against the sources: SWGDAM's 36 examples on three backgrounds, 108 of 108; Huber 2018
-    section 3.1, 15 of 17; Bandelt 2008's Table 1, 29 of 30; the spellings of Haplogrep's
-    `rules.csv`, 41 of 42. Each miss is named in `tests/test_length_variant_sets.py`.
+    section 3.1, 15 of 17; all 46 profiles of Bandelt 2008's Table 1, 44 as published on
+    `rcrs` and 45 on `rsrs`; the spellings of Haplogrep's `rules.csv`, 41 of 42. Each miss
+    is named in `tests/test_length_variant_sets.py`.
   - On all 73,165 public complete sequences (GenBank), base against this change:
 
     | Tree | Listed differently | Calls moved | Nearer mitoLeaf's haplogroup | Further | As far | Not judged |
@@ -268,6 +269,24 @@ All notable changes to eveHap are written here. The format follows
     sequence has and lacks.
   - On `rsrs` 37 calls go further: 33 of the near-reference group and those four; 21 of
     its 38 not judged are the first two groups under names mitoLeaf's tree does not have.
+  - **Quality and warnings change where the call does not.** The score is computed on the
+    new listing, so among the records whose haplogroup stays, on the 73,165:
+
+    | Calls not moved | `rcrs` | `rsrs` | `rcrs17` | mitoLeaf |
+    |---|---|---|---|---|
+    | `medium` to `high` | 866 | 1,271 | 920 | 1,013 |
+    | `high` to `medium` | 53 | 71 | 47 | 41 |
+    | `low` to `medium` | 28 | 31 | 29 | 28 |
+    | `high` to `low` | 2 | 2 | 2 | 2 |
+    | `medium` to `low` | 1 | 1 | 1 | 1 |
+    | `HOTSPOT_VARIANT` gained / lost | 5,974 / 56 | 6,075 / 56 | 6,077 / 56 | 5,984 / 57 |
+
+    A filter on `high` therefore sees about 900 rows enter and 55 leave on `rcrs`. Of the
+    53 that go from `high` to `medium` there, 47 end at 0.890 to 0.899, just under the
+    line, and the lowest at 0.839; nearly all are a misreading replaced by a published
+    form (`309T 310C` to `309d 315.1C`, `310d` to `310C 315d`, `16188d` to `16188T 16189C
+    16193d`), whose tokens now count among the private variants. `HOTSPOT_VARIANT` is
+    gained where the tract is now written as the hotspots `309.1C` and `315.1C`.
   - The 2,534 sequences of 1000 Genomes phase 3, which carry no insertion: 20, 18, 18 and
     20 rows differ on `rcrs`, `rsrs`, `rcrs17` and mitoLeaf, and 2, 3, 3 and 1 calls move:
     NA19654 from B2 to B2*1 (B2z on mitoLeaf, where mitoLeaf's list has it), HG04209 from
@@ -275,14 +294,22 @@ All notable changes to eveHap are written here. The format follows
   - A FASTA record and an HSD line of the same sequence in the new spelling get the same
     row but for the order of `extra_mutations`: 0 calls differ of 2,533 and of 2,289.
   - An insertion of more than 18 bases in a region is left as the reader wrote it, and so
-    is a region with a mixed site or more than two unread bases. An insertion of four or
-    more bases that no source publishes can be listed in more pieces than before (50 of
-    the 73,165; no call moved). The listing depends on the tree: a T inserted after 310 on
-    the rCRS is `311T 315.1C` on `rcrs` and `310.1T` on `rsrs`.
+    is a region with a mixed site or more than two unread bases. A spelling that does not
+    give the record's own bases back is refused. The listing depends on the tree: a T
+    inserted after 310 on the rCRS is `311T 315.1C` on `rcrs` and `310.1T` on `rsrs`.
+  - Known issues, not fixed in this version. An insertion of four or more bases that no
+    source publishes can be listed in more pieces than before (50 of the 73,165; no call
+    moved). For two of them the score falls with it: MZ459839.1 and MZ460087.1, six C
+    inserted after 16195, are listed `16191.1CCA 16192T 16193.1CCC 16194C 16195C` and go
+    from 1.000 `high` to 0.500 `low` on every tree, H2a2a1 before and after (TASKS.md
+    A45). And an HSD line already written in the published spelling can still carry
+    `HSD_UNALIGNED_INDEL`: 17 of the 2,289 phase 3 lines do on `rcrs` and 15 on `rsrs`,
+    with the FASTA's call (TASKS.md B25).
   - Cost: the step takes 1.4 to 2.0% of the CPU time of a run of the 2,534 records (0.87
     to 1.23 s of 60 to 62 s, three runs on a shared Linux box) and 2.6% on 3,000 GenBank
     records, which have insertions; a one-record run takes as long as before (0.94 s,
-    median of five pairs). Not timed end to end.
+    median of five pairs). End to end, the 2,534 on `rcrs` on one core: 52.59 s before,
+    53.42 s after (+1.6%; medians of 5 interleaved pairs on the VM), peak 171 and 173 MB.
 
 - **Calls on complete input can be deeper, on every tree.** A haplogroup is reported only
   if the sample supports its own branch. With a site of the branch observed against it,

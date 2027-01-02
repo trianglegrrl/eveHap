@@ -281,14 +281,21 @@ classified (`evehap/core/length_variants.py`; TASKS.md A38, A39):
   `310C` only for the rCRS's T.
 - **What is left alone.** A region with a mixed site, with more than two unread bases, with
   more than 18 bases inserted (the trees' longest insertion there), or with a deletion at
-  its first or last position. A region equal to the rCRS costs nothing.
+  its first or last position. A region equal to the rCRS costs nothing. A spelling that
+  does not give the record's own bases back is refused and the reader's stands: the model
+  can put an insertion at the position before a region, where the record may have one of
+  its own.
 - **An unread base.** With one or two `N` in a region, each base they may be is tried. A
   position every reading agrees on is written; the others are left unread. `CCCCCCCNC` at
   16184-16193 carries `16189C`, and nothing is said of 16191-16193.
 - **Only a FASTA.** An HSD line is listed as written (`HSD_UNALIGNED_INDEL`, below;
   re-aligning it is TASKS.md B25), and so is a VCF. A FASTA record and an HSD line made by
   another aligner from the same sequence can therefore list a region differently, and now
-  and then get two calls.
+  and then get two calls. Known issue: an HSD line already in the published spelling can
+  carry `HSD_UNALIGNED_INDEL` all the same, because that check compares the line with the
+  tree's spellings and not with the published one. Of the 2,289 sequences of 1000 Genomes
+  phase 3 written as HSD lines the way a FASTA is now listed, 17 do on `rcrs` and 15 on
+  `rsrs`; their calls are those of the FASTA.
 - **The listing depends on the tree.** The cost of a change is taken from the tree in use,
   so one sequence can be listed two ways on two trees: a T inserted after 310, alone on
   the rCRS, is `311T 315.1C` on `rcrs` and `310.1T` on `rsrs`.
@@ -297,7 +304,9 @@ classified (`evehap/core/length_variants.py`; TASKS.md A38, A39):
   change is `309.1CT 310C` (or with more C) to `309.1C 315.1C`, two hotspots that no row
   lists. The call moves for 185, of which 128 come nearer the haplogroup mitoLeaf
   publishes for the accession and 36 go further from it; every one is listed in
-  `validation/results/a39/`.
+  `validation/results/a39/`. Where the call stays, the score is computed on the new
+  listing: 866 records go from `medium` to `high` and 53 from `high` to `medium`, 47 of
+  them ending at 0.890 to 0.899, and 5,974 gain `HOTSPOT_VARIANT`.
 - **Calls that get worse**, in four groups:
   - A sequence a few variants from the rCRS that was H2a2a1 or H2a2a backs off to R, N, L3
     or the like at a score of 0.5 to 0.65 (27 of the 185). The misread `310C` was holding
@@ -314,20 +323,30 @@ classified (`evehap/core/length_variants.py`; TASKS.md A38, A39):
     Bandelt 2008's own `308d 309d 315.1C` (TASKS.md A45).
 - **What it does not do.** `56.1A` is kept, where Huber 2018 writes `57A 60.1T`: no branch
   of the tree has `57A`. An insertion beside the T run ending at 455 is printed `456T
-  456.1T`, as the tree writes it, not `455.1T 456T` (TASKS.md B25). An insertion of four or
-  more bases that no source publishes can come out in more pieces than it went in (50 of
-  the 73,165; no call moved); one of more than 18 bases is left whole.
+  456.1T`, as the tree writes it, not `455.1T 456T` (TASKS.md B25). Huber 2018's `16193T`
+  read as `16191.1C 16192T 16193d` is left out: the paper means it for haplogroups that
+  have `16192T` as a signature, which a rule that knows no haplogroup cannot tell.
+- **Known issue: a long insertion can be cut up.** An insertion of four or more bases that
+  no source publishes can come out in more pieces than it went in (50 of the 73,165; no
+  call moved). For two of them the score falls with it: MZ459839.1 and MZ460087.1, six C
+  inserted after 16195, are listed `16191.1CCA 16192T 16193.1CCC 16194C 16195C` and go
+  from 1.000 high to 0.500 low on every tree, H2a2a1 before and after (mitoLeaf's
+  haplogroup for both). Not fixed in this version (TASKS.md A45). Only an insertion of
+  more than 18 bases is left whole.
 
 ### A FASTA against Bandelt 2008's tables
 
 The length variant of each row of Bandelt 2008's Tables 1 and 3, alone on the rCRS, as a
 FASTA record. "Phylogenetic" is the published alignment; "fewest differences" is what the
-older rules gave and the paper argues against. eveHap reads 16 of the 17 as published, on
-the `rcrs` and the `rsrs` tree; before this was built it read 7. The seventeenth has the same bases
-in a third spelling, which costs less on the tree than the paper's: the tree has `16192T`
-on many branches and `16191T` on none. `tests/test_length_variant_sets.py` holds the
-paper's whole Table 1 (30 profiles, 29 as published), Huber 2018's section 3.1 and the
-spellings of Haplogrep's own `rules.csv`, with each row that differs named.
+older rules gave and the paper argues against. eveHap reads 16 of the 18 as published on
+the `rcrs` tree and 17 on the `rsrs` tree; before this was built it read 7. One of the
+two others has the same bases in a third spelling, which costs less on the tree than the
+paper's: the tree has `16192T` on many branches and `16191T` on none. The other is `310.1T
+315.1C`, which Huber 2018 realigned to `311T 315.1C 315.2C`; the `rsrs` tree has `310.1T`
+as a haplogroup's own mutation and keeps the paper's. `tests/test_length_variant_sets.py`
+holds all 46 profiles of Table 1 (44 as published on `rcrs` and 45 on `rsrs`, an unread
+base aside), Huber 2018's section 3.1 and the spellings of Haplogrep's own `rules.csv`,
+with each row that differs named.
 
 | Phylogenetic (published) | Fewest differences | eveHap from the FASTA |
 |--------------------------|--------------------|-----------------------|
@@ -348,6 +367,7 @@ spellings of Haplogrep's own `rules.csv`, with each row that differs named.
 | `310C 314d 315d` | `310d 311d` | as published |
 | `310C 312d 313d 314d 315d` | `310d 311d 312d 313d` | as published |
 | `310C 315d 316d 317d` | `310d 316d 317d` | as published |
+| `310.1T 315.1C` | `310.1T 310.2C` | `311T 315.1CC` on `rcrs` (Huber 2018's), as published on `rsrs` |
 
 ## What eveHap says when a reading depends on the notation
 

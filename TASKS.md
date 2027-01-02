@@ -1022,11 +1022,12 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   (`evehap/core/length_variants.py`, `evehap/core/length_variant_profiles.py`,
   `Classifier.read_length_variants`). An HSD line and a VCF are read as before (B25).
   **Against the sources:** SWGDAM's 36 examples on three backgrounds, 108 of 108, and the
-  36 records; Huber 2018 3.1, 15 of 17 on `rcrs` and 11 on `rsrs`; Bandelt 2008's Table 1,
-  29 of 30 on `rcrs` and `rsrs`, none that was right broken; Haplogrep's `rules.csv`, 41 of
+  36 records; Huber 2018 3.1, 15 of 17 on `rcrs` and 11 on `rsrs`; all 46 profiles of
+  Bandelt 2008's Table 1, 44 as published on `rcrs` and 45 on `rsrs` (45 on `rcrs17`, 42
+  on mitoLeaf), none that was right broken; Haplogrep's `rules.csv`, 41 of
   42; each miss named in `tests/test_length_variant_sets.py`. 98 of B23's 100 gap 6
   expected failures are plain tests; the two left print `456T 456.1T` for `455.1T 456T`
-  (the name, B25). 23 planted faults (V1 to V23).
+  (the name, B25). 24 planted faults (V1 to V24).
   **Calls moved**, on all 73,165 public complete sequences (razorback, the step on against
   the step off), each listed beside mitoLeaf's haplogroup in
   `validation/results/a39/moved_calls.tsv`: 26,224 records (36%) are listed differently
@@ -1044,8 +1045,43 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   it the first call, which is mostly the scorer's first-use setup that the first record
   pays without the step too; 2.8 s of 108 s on 3,000 GenBank records, which have
   insertions; a one-record run is 0.94 s at base and at the build (median of five pairs,
-  laptop). Not timed end to end; the step's share is 1.4 to 2.0% of CPU.
-  Not run: the 80,000-sample simulation (its fast slice passes).
+  laptop).
+  **Timed end to end by the lead on the VM** (the speed gate's method: `kg2534.fasta`,
+  `rcrs`, 1 worker, one core, 5 interleaved pairs, load 1.4 to 2.0): base `eeda120` median
+  52.59 s, head `7620cdf` 53.42 s (+0.83 s, +1.6%), peak 171 and 173 MB. Haplogrep 3's
+  recorded 73.95 s was not timed again that day.
+  **The simulation** (lead, VM, at `7620cdf`): 80,000 samples, 0 calls moved; its FASTA
+  cell has no length variant, so it does not exercise this change (A46).
+  _Owner's ruling R-336 (2027-01-02, board topic evehap-fasta-alignment; to the lead's
+  question, her words: "Go with your recommendations."):_ the three `rsrs` records with a
+  worse call (MT554219.1, OL505327.1, PX366965.1) are accepted as named losses in the
+  changelog, the cause being the `rsrs` scorer (A45).
+  _After the review of the build and its challenge (fasta-alignment, 2027-01-02):_
+  **Lost bases, fixed.** The model could put an insertion of its own at the position
+  before a region, where the reader may have written one of the record's, and the
+  record's was written over: the rCRS with `301.1G 303.1A` was listed `301.1C 309d` and
+  went from H2a2a1 1.000 high to R 0.515 low. A spelling is now taken only if it gives
+  the region's bases back (`_decided`; planted fault V24). Of 7,920 made profiles with an
+  insertion before a region and one change in it, 73 of the 5,245 whose reader's profile
+  has that insertion lost bases on `rcrs` and 72 on `rsrs`; none does now
+  (`tests/test_length_variant_bases.py`). No record of the 73,165 had lost a base.
+  **The Bandelt set was 30 profiles of the table's 46**, and the notes called it the whole
+  table; it is now all 46.
+  **Undisclosed, now in the changelog:** the quality and the warnings change for records
+  whose call stays (on `rcrs` 866 from medium to high, 53 from high to medium, 5,974 gain
+  `HOTSPOT_VARIANT`).
+  **Known issues, left for later:** a long insertion cut into pieces (A45, with the two
+  records whose score falls); `HSD_UNALIGNED_INDEL` on an HSD line already in the
+  published spelling (B25).
+  **Follow-up, not for 2.0.0: the guard's clause for `310C`.** Planted fault V4 (`310C`
+  may become anything, not only the rCRS's T) is killed only by a unit test that restates
+  the clause. A sequence does reach it: seven C, G, six C at 303-315, which is listed
+  `309.1G 310C` and with V4 `310G 315.1C`. No source publishes that sequence, so no test
+  pins either listing, and the clause may be the worse reading there: `315.1C` is the
+  tract's usual state (Bandelt and Parson 2008, p. 18), so `310G 315.1C` is one rare
+  change where the kept reading has two. None of the 73,165 records is decided by the
+  clause (6 have an A or G in the tract). To settle: drop the clause for 302-318, or let
+  `310C` become any read base, on a published case.
 
 - [ ] **A40** The reference's own haplogroup cannot outrank a node that explains one private variant through a contradicted path _(found in A36, 2026-12-29)_  
   Not worked. H2a2a1 expects nothing, so the half of the Kulczynski score that asks how much
@@ -1566,8 +1602,30 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   On `rcrs` the three keep their call (F2 0.739, B4'5 0.839, T 0.773). The fourth record
   of the group, JX128061.1 (H5a 0.920 to H5a1a 0.953 on every tree), is a tie that
   Haplogrep 3 calls as eveHap now does.
+  **A long insertion cut into pieces, and the score halved** (review of A39's build,
+  2027-01-02). MZ459839.1 and MZ460087.1 are the rCRS's sequence with six C inserted
+  after 16195 (`16195.1CCCCCC`), which A39 lists `16191.1CCA 16192T 16193.1CCC 16194C
+  16195C`; they go from 1.000 high to 0.500 low on all four trees, H2a2a1 before and
+  after, which is mitoLeaf's. Two records with the same six C, MZ459569.1 and MZ460460.1,
+  were 0.500 low before A39 already: next to the rCRS one weighted variant halves the
+  score, which is this task's fault. The spelling's part: an insertion of four or more
+  bases that no source publishes can come out in more pieces than it went in (50 of the
+  73,165, no call moved); only more than 18 bases inserted are left whole. The review's
+  rule (keep an insertion of four or more bases whole unless the new spelling has at
+  least two more tokens) restores the two records and moves no call on any tree, and so
+  does any number from 3 to 6 (the challenge's table); it was left out of 2.0.0 as a
+  constant tuned to two records whose call is right. `tests/test_length_variant_readings.py`
+  holds the case as a strict expected failure.
   Not fixed in A39. A fix changes the ranking and moves calls: bring the owner the rule
   first, with A40 and A44.
+
+- [ ] **A46** The truth simulation's FASTA cell has no length variants _(lead, 2027-01-02; not worked)_  
+  Small. The 80,000-sample simulation moved 0 calls at `7620cdf` (A38, A39): its FASTA
+  cell is 400 rows a tree, all exact on both sides, and none has an insertion or a
+  deletion in a length-variant region, so the simulation does not exercise
+  `evehap/core/length_variants.py`. Add a cell that does: haplotypes whose motif has a
+  length variant in one of the eleven regions (M30a's `513A 523d 524d`, U4a2's `315d`,
+  J2a1a1a's `311T 315.1C`, a `309.1C 315.1C` tract), written as FASTA.
 
 - [x] **A44** On `rsrs`, common back-mutated states carry a rare change's weight _(review of A42, 2026-12-31; measured and ruled 2027-01-01)_  
   `evehap/data/phylotree/weights-rsrs.txt` gives 16311C a weight of 8.8 and 182T 10.0,

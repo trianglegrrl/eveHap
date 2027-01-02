@@ -32,43 +32,46 @@ concordance with mitoLeaf, which follows the same notation (Huber 2018), not acc
 
 No record loses `16189C` on any tree, and no record failed to read.
 
-## The calls that are worse
+## Quality and warnings where the call did not move
 
-- **Near-reference back-off** (27, 33, 26, 27; on `rsrs` 8 more and 4 from H to
-  H1+16311T! are among the not judged): H2a2a1 or H2a2a to R, N, L3 and the like at 0.5 to
-  0.65. The misread `310C` was a private variant that held the call. TASKS.md A45.
-- **`16188.1C` read as SWGDAM's example 14** (8, 0, 8, 7; on `rsrs` 9 among the not
-  judged): `16189C 16190T 16193.1C`, and the call goes to a "+16189" node where mitoLeaf
-  has its parent. The published example requires the spelling.
-**The published spelling exposes a scorer tie or back-off** (1, 4, 1, 1): four records
-whose old call rested on the misreading. The deciding fact is the HSD column: at the base
-commit the same sequence as an HSD line in the published spelling already got the new
-call, with the new score, so the FASTA now agrees with the other inputs and the move is
-the scorer's, not the speller's. Each was run: FASTA and HSD line at `eeda120`, FASTA at
-the build, Haplogrep 3.3.2 on the FASTA (`phylotree-fu-rcrs@1.3`, `phylotree-rsrs@17.0`).
+`moved_calls.tsv` holds only the records whose haplogroup differs. Among the others the
+score is computed on the new listing, and the quality and the warnings change for these
+many:
 
-| Record, tree | Before | After | mitoLeaf | Haplogrep 3.3.2 | Its HSD line in the published spelling, at `eeda120` | The spelling | What the sequence has and lacks |
-|---|---|---|---|---|---|---|---|
-| JX128061.1, all four (`rcrs` shown) | H5a 0.920 | H5a1a 0.953 | H5a | H5a1a | H5a1a 0.953 | `309.1CT 310C` to `309.1C 315.1C` | has H5a1a's `721C`, lacks H5a1's `15833T`: one step either way |
-| MT554219.1, `rsrs` | T 0.731 | T2d1b 0.743 | T | T | T2d1b 0.743 | `309.1CT 310C` to `309.1C 315.1C` | has `194T`, `200G`, `5747G` and `7295G` of the path to T2d1b, lacks 11 of its mutations, 4 of them lacking at T already (`13368A`, `14905A`, `15452A`, `15607G`) |
-| OL505327.1, `rsrs` | F2 0.676 | F 0.687 | F2 | F2 | F 0.687 | `247d 249G` to `247A 248G 249d` | has F2's `1005C`, `7828G`, `10586A` and `12338C`, lacks its `1824C`, `10535C` and `13708A`; F's `249d` is now matched |
-| PX366965.1, `rsrs` | B4'5 0.834 | R 0.815 | B4'5 | B4'5 | R 0.815 | `308T 310d` to `308d 309d 315.1C` (Bandelt 2008's own) | has B4'5's 9-bp deletion, lacks its `16189C`; the private `309d` now weighs 8.8 where `308T 310d` weighed nothing listed, so B4'5 explains less of the sample than R |
+| Calls not moved | `rcrs` | `rsrs` | `rcrs17` | mitoLeaf |
+|---|---|---|---|---|
+| `medium` to `high` | 866 | 1,271 | 920 | 1,013 |
+| `high` to `medium` | 53 | 71 | 47 | 41 |
+| `low` to `medium` | 28 | 31 | 29 | 28 |
+| `high` to `low` | 2 | 2 | 2 | 2 |
+| `medium` to `low` | 1 | 1 | 1 | 1 |
+| `HOTSPOT_VARIANT` gained / lost | 5,974 / 56 | 6,075 / 56 | 6,077 / 56 | 5,984 / 57 |
 
-Haplogrep 3 agrees with the new call for JX128061.1 and with the old call for the three on
-`rsrs`, which are therefore losses: two of depth (F2 to F, B4'5 to R) and one call deeper
-than the sequence supports (T to T2d1b). On `rcrs` those three keep their call (T 0.773,
-F2 0.739, B4'5 0.839). They are named cases of TASKS.md A45. The guard is not bent for
-any of the four.
+Of the 53 from `high` to `medium` on `rcrs`, 47 end at 0.890 to 0.899, 39 fall by 0.03 or
+less and the lowest ends at 0.839. Nearly all are a misreading replaced by a published
+form (`309T 310C` to `309d 315.1C`, `310d` to `310C 315d`, `16188d` to `16188T 16189C
+16193d`). Two are not a published form and keep their call: EF657339.1 (`8283d 8284d` to
+a five-base deletion and three more changes, 0.898) and PP084197.1 (`16191.1T` to `16192T
+16192.1C`, 0.899).
 
-EU482386.1, which the design's review named as a loss, does not move: D4e4a1 before and
-after (0.995 to 0.984; its tract is 10 C, T, 7 C, so D4e4a1's `310C` is not there).
+The two from `high` to `low` are MZ459839.1 and MZ460087.1: six C inserted after 16195
+(`16195.1CCCCCC`) are listed `16191.1CCA 16192T 16193.1CCC 16194C 16195C`, and the score
+goes from 1.000 to 0.500 on every tree; the call is H2a2a1 before and after, which is
+mitoLeaf's. They are two of the 50 records with an insertion of four or more bases that
+comes out in more pieces than it went in (no call of the 50 moves). A known issue, not
+fixed in this version (TASKS.md A45); only an insertion of more than 18 bases is left
+whole.
 
-## Not judged
+## The record's own bases
 
-Not in mitoLeaf's list (9, 7, 7, 6), or a haplogroup name mitoLeaf's tree does not have
-(10, 31, 7, 0). On `rcrs` the 10 are mitoLeaf's L0a1a2a and the like, which the tree names
-L0a1a2*1. On `rsrs` 21 of the 31 belong to the groups above and the other 10 are the
-`rsrs` tree's name for mitoLeaf's own haplogroup (V6, M45, H+152, G2a1+16189,
-L2a1+143+16189+(16192) and JQ044839.1, the record of A38). EF657336.1, not in the list,
-loses its `8277C` to the spelling `8276.1CC 8279C 8279.1C`: L1c1b1 to L1c1b on `rsrs` and
-`rcrs17`, and deeper on the other two.
+The review of the build found that the step could write over an insertion the record has
+at the position before a region (the rCRS with `301.1G 303.1A` came out `301.1C 309d`).
+A spelling is now taken only if it gives the region's bases back. No record of the 73,165
+had lost a base. The whole set was run again with the fix, and one row differs on each
+tree, OM489674.1: it has a C inserted after 16174, the position before the 16175-16197
+region, which the first build listed `16174.1C 16182C 16193d` for the reader's six
+changes at 16175-16180 (the same bases). The reader's are now kept there. Its call, M2b,
+and its quality (`high`) do not move; the score is 0.926 for 0.924 on `rcrs`, 0.910 for
+0.920 on `rsrs`, 0.927 for 0.924 on `rcrs17` and 0.914 for 0.924 on mitoLeaf. Every other
+row of the 26,224, 26,222, 26,222 and 26,149 is the same on every field, so every count
+above and every row of `moved_calls.tsv` is as before.

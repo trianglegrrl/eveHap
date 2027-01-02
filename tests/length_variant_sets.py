@@ -11,7 +11,9 @@ tests count them, with its reason.
 #: token each. The paper's eighth 50-70 row, ``56.1C 58C`` to ``57G 59C 60.1T``, is left
 #: out: the two are not the same bases (a misprint for ``57C``). Of 16258 the paper says
 #: only that "the same logic" as for ``16183d 16189C`` was applied, "to include 16262del":
-#: the spelling of a deleted 16258 that has ``16262d`` is ``16258C 16262d``
+#: the spelling of a deleted 16258 that has ``16262d`` is ``16258C 16262d``. Its ``16193T``
+#: as ``16191.1C 16192T 16193d`` is left out too: the paper suggests it "for haplogroups
+#: where 16192T is a signature mutation", and the rule knows no haplogroup
 HUBER_REALIGNMENTS = (
     ("56.1A", "57A 60.1T"),
     ("56.1A 57G", "57A 58G 60.1T"),
