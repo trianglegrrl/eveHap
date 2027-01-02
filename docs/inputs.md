@@ -18,9 +18,10 @@ eveHap reads a FASTA compressed with gzip or bgzip as it reads the plain file, w
 calls, rows and warnings. It tells the format of a file named `.gz`, or with another extension,
 by its decompressed content.
 
-A compressed VCF must be compressed with `bgzip`, as `bcftools` and `tabix` write it. eveHap
-refuses a VCF compressed with plain `gzip`: the file gets one failed row, which gives the
-commands that compress it again or decompress it, and the run exits 1.
+eveHap reads a VCF compressed with `bgzip` or with plain `gzip`, with the same calls, rows and
+warnings as the uncompressed file. It reads a gzip file from start to end as it is decompressed,
+without writing a copy of it, and does not use an index found beside one. If the gzip data is
+cut short or damaged, the file gets one failed row that says so, and the run exits 1.
 
 ## Consumer-array exports
 

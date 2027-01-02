@@ -2888,6 +2888,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   none of the 4. `568.1T` on V27 (for `569T 573.1C`) is called V with no code: the tree
   writes 573's insertion with no stated length, which is not offered as a spelling.
 - [x] **B26** A VCF compressed with plain gzip is called a bug of eveHap's _(lead, 2027-01-02; found by R17's build on 2026-12-31, present on its base)_  
+- [x] **B26** A VCF compressed with plain gzip is read, where it was called a bug of eveHap's _(lead, 2027-01-02; found by R17's build on 2026-12-31, present on its base)_  
   A `.vcf.gz` written by `gzip` rather than `bgzip` got one failed row and exit 1 with
   "unexpected error NotImplementedError: seek not implemented in files compressed by method
   1 (a bug in eveHap; please report it with what evehap --debug prints)". Those are pysam's
@@ -2924,6 +2925,83 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   `tests/test_vcf_plain_gzip.py` (51 tests; the cases failed first with
   pysam's words in the row); `docs/inputs.md` and the skill's VCF row say bgzip.
   Not run: another pysam than 0.24.1; Linux; a `.bcf` or BAM compressed again with gzip.
+  **Owner decision (2027-01-02, topic evehap-gzip-vcf):** "we should definitely support
+  gzipped VCF." A VCF compressed with plain gzip is to be read, not refused. The refusal
+  above (`d98c108`) is replaced by the build below.
+  _Done (a41-gzip-vcf, 2027-01-02, second build):_ a gzip VCF is read through a pipe
+  (`evehap/adapters/vcf_gunzip.py`). pysam refuses a gzip file given by its path but reads
+  a VCF from a file descriptor without asking its offset, as it reads standard input. So
+  `_open_vcf` starts a process of this interpreter (`python -I -c`, the standard library's
+  `gzip` alone) that writes the decompressed text to a pipe, and gives pysam the pipe's
+  reading end under the file's own name (`_NamedVcf`). **Streamed, no temporary file,
+  because no pass seeks:** every pass opens the file anew and reads it from the start
+  (the sample list, each batch of 512 samples, each worker, the second read of a gVCF's
+  early records), and without an index none of them seeks. So nothing is written to disk
+  and there is nothing to keep private or to remove after an error, Ctrl-C or a kill. **A
+  process, not a thread:** a thread would need the interpreter's lock to feed a reader
+  that may hold it while it waits on the pipe, which rests on pysam letting the lock go
+  in each of its versions. An index beside a gzip file is not used (it cannot be: tabix
+  does not index gzip), so a stale one changes nothing.
+  - **Gzip data that cannot be read.** The process exits 3 and names what gzip raised;
+    the file is then one failed row, "the gzip data ends early (the file is cut short)",
+    "is damaged" or "has bytes after the compressed data", with `gzip -t`, in the words a
+    gzip FASTA gets (H8). Whether the text ended is read off the pipe, not timed. Text
+    that stops where a record ends reads well with fewer records, so the exit code is
+    asked after every pass that read to the end, and what the pass read is dropped.
+    When a pass fails on the text itself, what is left of it is read and dropped (at most
+    256 MiB) to learn whether the data was at fault; past that the file's row is pysam's
+    own refusal.
+  - **Memory.** The process decompresses a piece at a time and stops when the pipe is
+    full. 2 GiB of zero bytes in a 9 MB gzip file: "not a VCF or BCF file", exit 1, 1.4 s,
+    105 MB at the peak for the whole run. Found on the way and fixed, since a bgzipped or
+    plain file met it too: when pysam refuses a file, its text is read again for a sample
+    named twice or a record's fault, a line at a time, and a file with no line end was
+    held whole (4.8 GB for the 2 GiB). A line of more than 16 MiB now ends that look
+    (`vcf_text.LINE_LIMIT`); so a record longer than that is refused without its fault
+    being named. zlib's own error for damaged data escaped the same look as "unexpected
+    error ... (a bug in eveHap)" and is now caught.
+    **Not bounded, and the same for bgzip:** a record of 1 GiB on one line under a sound
+    header is held whole by htslib: 2.3 GB at the peak for gzip and for the same file
+    bgzipped (4.5 GB bgzipped at `3545be0`). The row is "a VCF record cannot be read".
+  - **Nothing left behind.** Tests count the decompressing processes after a run, an
+    error and a KeyboardInterrupt (none running) and the files in the temporary directory
+    and beside the input (none). From the CLI, a 12 MB gzip VCF interrupted after 5 s by
+    SIGINT to its process group, on 1 and 4 workers: exit 130, 1 and 4 decompressing
+    processes while it ran, 0 a second later, 0 files in `TMPDIR`.
+  - **Proof, from the CLI, head against itself and against `3545be0`.** VCFs of 1, 2 and
+    1,100 samples made by hand, and the 1000 Genomes phase 3 chrMT VCF (2,534 samples,
+    `ab1a8264...`, fetched from the URL in `validation/results/1kg-phase3/README.md`),
+    each bgzipped, gzipped, gzipped in two members, gzipped beside the stale index of its
+    bgzipped copy, and uncompressed; both readers (phase 3: the fast one, and the
+    reference reader once); `--workers` 1 and 4; 72 `classify` runs, every one exit 0.
+    | Compared | Comparisons | Differ |
+    |---|---|---|
+    | gzip, two-member gzip and gzip with a stale index against bgzip: stdout and stderr | 42 | 0 |
+    | Uncompressed against bgzip, but for the file's name | 14 | 0 |
+    | `info` on the three gzip forms against bgzip, but for the size | 12 | 0 |
+    | Phase 3 on the reference reader: gzip, bgzip and the fast reader's rows | 2,534 rows | 0 |
+    | bgzip, `3545be0` against head: 1,100 samples; phase 3 | 1,100; 2,534 rows | 0; 0 |
+    Cut, damaged and trailing-bytes copies of the phase 3 file, both readers, 1 and 4
+    workers, 12 runs: one failed row each with the words above, exit 1.
+  - **Time, laptop, three runs each in turn (s).** bgzip, 1,100 samples: `3545be0` 3.02,
+    2.84, 3.19; head 2.79, 3.72, 2.93. bgzip, phase 3: `3545be0` 4.97, 5.28, 5.39; head
+    4.36, 4.22, 4.60. gzip, phase 3, head: 4.73, 4.31, 5.19. No slower for bgzip within
+    the spread; gzip costs a process start for each pass.
+  - **Other places that do not read plain gzip, none changed here:** an HSD file and an
+    array export compressed with gzip are not recognised ("cannot tell its format"; with
+    `--format`, "not a text file"); a tree file compressed with gzip is refused (exit 3).
+    The lead and the owner may want HSD and array exports to follow: they are text read
+    from start to end, as FASTA is. `--reference` is no longer an option of `classify` or
+    `info` on this branch, so nothing refuses plain gzip there; the Python API's reference
+    for a CRAM is opened by `pysam.FastaFile`, which needs bgzip and an index to fetch
+    from, and should stay. A callable-regions BED and a FASTA are read gzipped already; a
+    damaged gzip BED was not tried.
+  - An interpreter with no `sys.executable` (embedded) cannot start the process: the
+    file is then refused with the commands that bgzip or decompress it.
+  Tests: `tests/test_vcf_plain_gzip.py`, 85 (4 slow), failed first with the refusal; the
+  pipe reader was then seen to fail them with the exit code not asked, with the pass's own
+  error kept over the gzip fault, and with the pipe's name kept for the file's.
+  Not run: another pysam than 0.24.1; Linux; the fast tier and the whole suite.
 
 ## C. Validation
 

@@ -1,28 +1,33 @@
-"""A VCF compressed with plain gzip is refused in plain words (TASKS.md B26).
+"""A VCF compressed with plain gzip is read as its bgzipped copy is (TASKS.md B26).
 
-htslib reads a compressed VCF only from BGZF blocks, which ``bgzip`` writes and ``gzip``
-does not. A ``.vcf.gz`` made with ``gzip`` got one failed row saying "unexpected error
-NotImplementedError: seek not implemented in files compressed by method 1 (a bug in
-eveHap; ...)": pysam's words for it, and no bug of eveHap's. It now gets the same failed
-row and exit code 1 with what is wrong and the command that puts it right, whichever VCF
-reader is used, on any number of workers, with an index beside it or none.
+htslib reads a compressed VCF by seeking only in BGZF blocks, which ``bgzip`` writes and
+``gzip`` does not, and pysam (0.24.1) refuses a gzip file when it opens it: a ``.vcf.gz``
+made with ``gzip`` got one failed row saying "unexpected error NotImplementedError: seek
+not implemented in files compressed by method 1 (a bug in eveHap; ...)". The owner ruled
+that it is to be read (2027-01-02). It is decompressed into a pipe by a process of its own
+as pysam reads it, so nothing is written to disk and nothing is held in memory.
 
-The calls expected of the bgzipped copy are those of the text file it is made from.
+What is expected of a gzip file is what the same VCF gives bgzipped and uncompressed: the
+same bytes on stdout. Damaged gzip data is one failed row that says what is wrong with it.
 """
 
 from __future__ import annotations
 
 import gzip
-import json
+import os
+import subprocess
+import time
+import tracemalloc
+import zlib
 from pathlib import Path
 
 import pysam
 import pytest
 from click.testing import CliRunner, Result
 
-from evehap.adapters import vcf_records
+from evehap.adapters import vcf_gunzip, vcf_records
 from evehap.adapters.vcf_switch import ENGINE_ENV, ENGINES
-from evehap.adapters.vcf_text import is_plain_gzip
+from evehap.adapters.vcf_text import GZIP_FIXED_BYTES, LINE_LIMIT, is_plain_gzip, record_fault
 from evehap.cli import main
 from evehap.errors import InputError
 
@@ -43,45 +48,80 @@ VARIANTS = (
     (8860, "A", "G"),
     (15326, "A", "G"),
 )
-WHAT = "compressed with gzip, not bgzip"
+NAME = "calls.vcf.gz"
 PYSAMS_WORDS = "seek not implemented"
 BUG_HINT = "a bug in eveHap"
+#: More samples than one pass reads (512), so that --workers has units to hand out
+MANY = 1100
 
 
-def _text(samples: int) -> str:
+def _text(samples: int, contig: str = "chrM") -> str:
     """A VCF of ``samples`` samples: the first carries every variant, the others all
     but 7028T."""
     names = "".join(f"\tS{number}" for number in range(1, samples + 1))
-    lines = [HEADER + names]
+    lines = [(HEADER + names).replace("chrM", contig)]
     for position, ref, alt in VARIANTS:
         others = "\t0" if position == 7028 else "\t1"
-        lines.append(
-            f"chrM\t{position}\t.\t{ref}\t{alt}\t.\tPASS\t.\tGT\t1{others * (samples - 1)}"
-        )
+        rest = others * (samples - 1)
+        lines.append(f"{contig}\t{position}\t.\t{ref}\t{alt}\t.\tPASS\t.\tGT\t1{rest}")
     return "\n".join(lines) + "\n"
 
 
-def _plain_gzip(tmp_path: Path, samples: int, indexed: bool) -> Path:
-    """The VCF compressed with gzip; if ``indexed``, beside the tabix index of its
-    bgzipped copy, as a file compressed again after it was indexed has."""
-    path = tmp_path / "calls.vcf.gz"
+def _directory(tmp_path: Path, name: str) -> Path:
+    directory = tmp_path / name
+    directory.mkdir(exist_ok=True)
+    return directory
+
+
+def _bgzipped(tmp_path: Path, text: str, indexed: bool = False) -> Path:
+    """``text`` compressed by bgzip, as ``NAME`` in a directory of its own."""
+    directory = _directory(tmp_path, "indexed" if indexed else "bgzip")
+    plain = directory / "calls.vcf"
+    plain.write_text(text)
+    pysam.tabix_compress(str(plain), str(directory / NAME), force=True)
+    plain.unlink()
     if indexed:
-        _bgzipped(tmp_path, samples, path.name)
-        pysam.tabix_index(str(path), preset="vcf", force=True)
-    path.write_bytes(gzip.compress(_text(samples).encode()))
+        pysam.tabix_index(str(directory / NAME), preset="vcf", force=True)
+    return directory / NAME
+
+
+def _gzipped(tmp_path: Path, text: str, stale_index: bool = False) -> Path:
+    """``text`` compressed by gzip, as ``NAME`` in a directory of its own; with
+    ``stale_index``, beside the tabix index of its bgzipped copy, as a file compressed
+    again after it was indexed has."""
+    directory = _directory(tmp_path, "gzip")
+    if stale_index:
+        index = _bgzipped(tmp_path, text, indexed=True).with_name(NAME + ".tbi")
+        (directory / index.name).write_bytes(index.read_bytes())
+    (directory / NAME).write_bytes(gzip.compress(text.encode()))
+    return directory / NAME
+
+
+def _uncompressed(tmp_path: Path, text: str) -> Path:
+    path = _directory(tmp_path, "text") / "calls.vcf"
+    path.write_text(text)
     return path
 
 
-def _bgzipped(tmp_path: Path, samples: int, name: str = "blocks.vcf.gz") -> Path:
-    text = tmp_path / "calls.vcf"
-    text.write_text(_text(samples))
-    pysam.tabix_compress(str(text), str(tmp_path / name), force=True)
-    return tmp_path / name
+def _run(path: Path, *args: str) -> Result:
+    """``evehap`` run in the file's directory, so that rows name it alike in each."""
+    here = Path.cwd()
+    os.chdir(path.parent)
+    try:
+        return CliRunner().invoke(main, [*args])
+    finally:
+        os.chdir(here)
 
 
 def _classify(path: Path, workers: int = 1) -> Result:
-    args = ["classify", str(path), "--tree-type", "rcrs", "--output-format", "json"]
-    return CliRunner().invoke(main, [*args, "--workers", str(workers)])
+    return _run(path, "classify", path.name, "--tree-type", "rcrs", "-q", "--workers", str(workers))
+
+
+def _error(path: Path) -> str:
+    """The one failed row's error of a file that cannot be read."""
+    result = _run(path, "classify", path.name, "-q", "--output-format", "json")
+    assert result.exit_code == 1, result.output
+    return str(result.stdout.split('"error": ')[1].split("\n")[0])
 
 
 @pytest.fixture(params=ENGINES)
@@ -91,85 +131,292 @@ def reader(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> s
     return str(request.param)
 
 
-CASES = pytest.mark.parametrize(
-    ("samples", "indexed", "workers"),
-    [(1, False, 1), (2, False, 1), (1, True, 1), (2, True, 1), (1, False, 4), (2, False, 4)],
-    ids=["one", "two", "one-indexed", "two-indexed", "one-4-workers", "two-4-workers"],
+FORMS = pytest.mark.parametrize(
+    ("samples", "stale_index"),
+    [(1, False), (2, False), (1, True), (2, True)],
+    ids=["one", "two", "one-stale-index", "two-stale-index"],
 )
 
 
-@CASES
-def test_a_plain_gzip_vcf_exits_1(
-    tmp_path: Path, reader: str, samples: int, indexed: bool, workers: int
+@FORMS
+def test_a_gzip_vcf_is_classified(
+    tmp_path: Path, reader: str, samples: int, stale_index: bool
 ) -> None:
-    assert _classify(_plain_gzip(tmp_path, samples, indexed), workers).exit_code == 1
+    result = _classify(_gzipped(tmp_path, _text(samples), stale_index))
+    assert result.exit_code == 0, result.output
 
 
-@CASES
-def test_a_plain_gzip_vcf_is_one_failed_row_that_says_what_it_is(
-    tmp_path: Path, reader: str, samples: int, indexed: bool, workers: int
+@FORMS
+def test_a_gzip_vcf_gives_the_rows_of_its_bgzipped_copy(
+    tmp_path: Path, reader: str, samples: int, stale_index: bool
 ) -> None:
-    path = _plain_gzip(tmp_path, samples, indexed)
-    rows = json.loads(_classify(path, workers).stdout)
-    assert [(row["input"], row["status"], row["haplogroup"]) for row in rows] == [
-        (str(path), "error", None)
-    ]
-    assert WHAT in rows[0]["error"]
+    text = _text(samples)
+    zipped = _classify(_gzipped(tmp_path, text, stale_index))
+    assert zipped.stdout == _classify(_bgzipped(tmp_path, text)).stdout
 
 
-@CASES
-def test_a_plain_gzip_vcf_is_not_called_a_bug(
-    tmp_path: Path, reader: str, samples: int, indexed: bool, workers: int
+@FORMS
+def test_a_gzip_vcf_gives_the_rows_of_the_uncompressed_file(
+    tmp_path: Path, reader: str, samples: int, stale_index: bool
 ) -> None:
-    result = _classify(_plain_gzip(tmp_path, samples, indexed), workers)
+    text = _text(samples)
+    plain = _classify(_uncompressed(tmp_path, text)).stdout.replace("calls.vcf\t", NAME + "\t")
+    assert _classify(_gzipped(tmp_path, text, stale_index)).stdout == plain
+
+
+def test_the_rows_are_calls_and_not_failures(tmp_path: Path, reader: str) -> None:
+    """S1 carries 7028T besides what S2 carries: two samples, two calls."""
+    result = _run(_gzipped(tmp_path, _text(2)), "classify", NAME, "-q", "--output-format", "json")
+    assert result.stdout.count('"status": "ok"') == 2
+
+
+def test_a_gzip_file_of_several_members_is_read_whole(tmp_path: Path, reader: str) -> None:
+    """``cat a.gz b.gz``: the header in one member and the records in the next."""
+    text = _text(2)
+    head, records = text[: text.index("chrM\t73")], text[text.index("chrM\t73") :]
+    path = _directory(tmp_path, "gzip") / NAME
+    path.write_bytes(gzip.compress(head.encode()) + gzip.compress(records.encode()))
+    assert _classify(path).stdout == _classify(_bgzipped(tmp_path, text)).stdout
+
+
+def test_many_samples_on_four_workers_give_the_bgzipped_copys_rows(tmp_path: Path) -> None:
+    text = _text(MANY)
+    zipped = _classify(_gzipped(tmp_path, text), workers=4)
+    assert zipped.stdout == _classify(_bgzipped(tmp_path, text), workers=4).stdout
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("workers", [1, 4])
+def test_many_samples_give_the_bgzipped_copys_rows_on_each_reader(
+    tmp_path: Path, reader: str, workers: int
+) -> None:
+    text = _text(MANY)
+    zipped = _classify(_gzipped(tmp_path, text, stale_index=True), workers)
+    assert zipped.stdout == _classify(_bgzipped(tmp_path, text), workers=1).stdout
+
+
+def test_many_samples_are_all_there(tmp_path: Path) -> None:
+    rows = _classify(_gzipped(tmp_path, _text(MANY)), workers=4).stdout.splitlines()
+    assert len(rows) == MANY + 1
+
+
+def _info(path: Path) -> list[str]:
+    """What ``info`` prints, but for the file's size."""
+    result = _run(path, "info", path.name)
+    assert result.exit_code == 0, result.output
+    return [line for line in result.output.splitlines() if not line.startswith("Size:")]
+
+
+@pytest.mark.parametrize("samples", [1, 2])
+def test_info_says_of_a_gzip_vcf_what_it_says_of_its_bgzipped_copy(
+    tmp_path: Path, reader: str, samples: int
+) -> None:
+    text = _text(samples)
+    assert _info(_gzipped(tmp_path, text)) == _info(_bgzipped(tmp_path, text))
+
+
+def test_an_error_names_the_file_and_not_the_pipe(tmp_path: Path, reader: str) -> None:
+    """No record on an mtDNA contig: the refusal is the bgzipped copy's, word for word."""
+    text = _text(2, contig="chr1")
+    assert "no mtDNA contig" in _error(_bgzipped(tmp_path, text))
+    assert _error(_gzipped(tmp_path, text)) == _error(_bgzipped(tmp_path, text))
+
+
+# --- gzip data that cannot be read ---------------------------------------------------------
+
+
+def _many_records() -> str:
+    """A VCF long enough to compress to several kilobytes."""
+    records = "".join(
+        f"chrM\t{position}\t.\tN\t{'ACGT'[position % 4]}\t.\tPASS\t.\tGT\t1\t0\n"
+        for position in range(1, 16001)
+    )
+    return HEADER + "\tS1\tS2\n" + records
+
+
+def _spoiled(tmp_path: Path, spoil: str) -> Path:
+    data = gzip.compress(_many_records().encode())
+    half = len(data) // 2
+    spoilt = {
+        "cut": data[:half],
+        "damaged": data[:half]
+        + bytes(byte ^ 0xFF for byte in data[half : half + 64])
+        + data[half + 64 :],
+        "trailing": data + b"not gzip data",
+    }[spoil]
+    path = _directory(tmp_path, spoil) / NAME
+    path.write_bytes(spoilt)
+    return path
+
+
+SPOILED = pytest.mark.parametrize(
+    ("spoil", "words"),
+    [
+        ("cut", "the gzip data ends early (the file is cut short)"),
+        ("damaged", "the gzip data is damaged"),
+        ("trailing", "the gzip data has bytes after the compressed data"),
+    ],
+)
+
+
+@SPOILED
+def test_spoiled_gzip_data_is_one_failed_row_that_says_what_is_wrong(
+    tmp_path: Path, reader: str, spoil: str, words: str
+) -> None:
+    assert words in _error(_spoiled(tmp_path, spoil))
+
+
+@SPOILED
+def test_spoiled_gzip_data_gives_the_command_that_checks_it(
+    tmp_path: Path, reader: str, spoil: str, words: str
+) -> None:
+    assert f"gzip -t {NAME}" in _error(_spoiled(tmp_path, spoil))
+
+
+@SPOILED
+def test_spoiled_gzip_data_is_not_called_a_bug(
+    tmp_path: Path, reader: str, spoil: str, words: str
+) -> None:
+    result = _run(_spoiled(tmp_path, spoil), "classify", NAME, "-q")
     assert BUG_HINT not in result.output
     assert PYSAMS_WORDS not in result.output
 
 
-def test_the_refusal_gives_the_command_that_puts_it_right(tmp_path: Path, reader: str) -> None:
-    path = _plain_gzip(tmp_path, 2, indexed=False)
-    (row,) = json.loads(_classify(path).stdout)
-    assert f"gzip -dc {path} | bgzip >" in row["error"]
-
-
-def test_info_refuses_it_in_the_same_words(tmp_path: Path, reader: str) -> None:
-    result = CliRunner().invoke(main, ["info", str(_plain_gzip(tmp_path, 2, indexed=False))])
-    assert result.exit_code == 1
-    assert WHAT in result.output
-    assert BUG_HINT not in result.output
-
-
-def test_the_bgzipped_copy_is_read_as_the_text_file_is(tmp_path: Path, reader: str) -> None:
-    blocks = json.loads(_classify(_bgzipped(tmp_path, 2)).stdout)
-    text = json.loads(_classify(tmp_path / "calls.vcf").stdout)
-    assert [(row["sample_id"], row["haplogroup"]) for row in blocks] == [
-        (row["sample_id"], row["haplogroup"]) for row in text
-    ]
-    assert [row["status"] for row in blocks] == ["ok", "ok"]
-
-
-def test_a_plain_gzip_file_that_is_no_vcf_is_still_said_to_be_no_vcf(
-    tmp_path: Path, reader: str
+@SPOILED
+def test_spoiled_gzip_data_gives_no_call(
+    tmp_path: Path, reader: str, spoil: str, words: str
 ) -> None:
-    """The header's own fault comes first: it would still be there once recompressed."""
-    path = tmp_path / "junk.vcf.gz"
-    path.write_bytes(gzip.compress(b"garbage\n"))
-    (row,) = json.loads(_classify(path).stdout)
-    assert "not a VCF or BCF file" in row["error"]
+    result = _run(_spoiled(tmp_path, spoil), "classify", NAME, "-q")
+    assert result.stdout.count("\n") == 2  # the header and the one failed row
 
 
-def test_a_pysam_that_opens_one_still_refuses_it(
+def test_gzip_data_cut_where_a_record_ends_is_still_an_error(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """pysam 0.24 refuses it when opening; another that reads one gives the same row."""
-    path = _plain_gzip(tmp_path, 2, indexed=False)
-    text = tmp_path / "calls.vcf"
-    text.write_text(_text(2))
-    opens = pysam.VariantFile
-    monkeypatch.setattr(vcf_records.pysam, "VariantFile", lambda name: opens(str(text)))
-    with pytest.raises(InputError, match=WHAT):
-        with vcf_records._open_vcf(str(path)):
+    """The text before the cut can be a VCF that reads well, with fewer records: the
+    decompressing process is made to write one whole and then report a cut."""
+    whole_then_cut = (
+        "import sys\n"
+        f"sys.stdout.write({_text(2)!r})\n"
+        "sys.stdout.flush()\n"
+        "sys.stderr.write('EOFError\\ncut')\n"
+        f"sys.exit({vcf_gunzip.FAULT})\n"
+    )
+    monkeypatch.setattr(vcf_gunzip, "_DECOMPRESS", whole_then_cut)
+    assert "the gzip data ends early" in _error(_gzipped(tmp_path, _text(2)))
+
+
+def test_a_gzip_file_that_is_no_vcf_is_said_to_be_no_vcf(tmp_path: Path, reader: str) -> None:
+    path = _directory(tmp_path, "junk") / NAME
+    path.write_bytes(gzip.compress(b"garbage\n"))
+    assert "not a VCF or BCF file" in _error(path)
+
+
+def _bomb(tmp_path: Path, megabytes: int) -> Path:
+    """Zero bytes, ``megabytes`` of them, compressed a thousandfold."""
+    path = _directory(tmp_path, "bomb") / NAME
+    with gzip.open(path, "wb", compresslevel=1) as out:
+        for _ in range(megabytes):
+            out.write(bytes(1 << 20))
+    return path
+
+
+def test_a_gzip_bomb_is_said_to_be_no_vcf(tmp_path: Path) -> None:
+    assert "not a VCF or BCF file" in _error(_bomb(tmp_path, 64))
+
+
+def test_a_gzip_bomb_is_not_decompressed_past_what_is_read(tmp_path: Path) -> None:
+    """Half a gigabyte would take seconds to decompress: the reader takes its first
+    megabyte and goes, and the decompressing process goes with it."""
+    path = _bomb(tmp_path, 512)
+    started = time.monotonic()
+    with vcf_gunzip.gunzipped(str(path)) as stream:
+        taken = os.read(stream.fileno(), 1 << 16)
+    assert len(taken) > 0
+    assert time.monotonic() - started < 1.5
+
+
+# --- nothing is left behind ------------------------------------------------------------------
+
+
+@pytest.fixture
+def started(monkeypatch: pytest.MonkeyPatch) -> list[subprocess.Popen[bytes]]:
+    """Every decompressing process started during the test."""
+    processes: list[subprocess.Popen[bytes]] = []
+    popen = subprocess.Popen
+
+    def recorded(*args: object, **kwargs: object) -> subprocess.Popen[bytes]:
+        process: subprocess.Popen[bytes] = popen(*args, **kwargs)  # type: ignore[call-overload]
+        processes.append(process)
+        return process
+
+    monkeypatch.setattr(vcf_gunzip.subprocess, "Popen", recorded)
+    return processes
+
+
+def _left_running(processes: list[subprocess.Popen[bytes]]) -> list[int]:
+    return [process.pid for process in processes if process.poll() is None]
+
+
+def test_every_decompressing_process_has_ended_after_a_run(
+    tmp_path: Path, started: list[subprocess.Popen[bytes]]
+) -> None:
+    _classify(_gzipped(tmp_path, _text(2)))
+    assert len(started) >= 2  # the sample list, then the records
+    assert _left_running(started) == []
+
+
+def test_every_decompressing_process_has_ended_after_an_error(
+    tmp_path: Path, started: list[subprocess.Popen[bytes]]
+) -> None:
+    _error(_spoiled(tmp_path, "cut"))
+    assert len(started) >= 1
+    assert _left_running(started) == []
+
+
+def test_the_decompressing_process_ends_when_the_read_is_interrupted(
+    tmp_path: Path, started: list[subprocess.Popen[bytes]]
+) -> None:
+    """Ctrl-C while the file is open: KeyboardInterrupt leaves through ``_open_vcf``."""
+    with pytest.raises(KeyboardInterrupt):
+        with vcf_records._open_vcf(str(_gzipped(tmp_path, _many_records()))):
+            assert _left_running(started) != []  # more text than a pipe holds
+            raise KeyboardInterrupt
+    assert len(started) == 1
+    assert _left_running(started) == []
+
+
+@pytest.mark.parametrize("spoil", [None, "cut"], ids=["read", "cut"])
+def test_no_file_is_written(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, spoil: str | None
+) -> None:
+    """No decompressed copy: nothing in the temporary directory, nothing beside the file."""
+    temporary = _directory(tmp_path, "tmp")
+    monkeypatch.setenv("TMPDIR", str(temporary))
+    monkeypatch.setattr("tempfile.tempdir", None)
+    path = _gzipped(tmp_path, _text(2)) if spoil is None else _spoiled(tmp_path, spoil)
+    _run(path, "classify", NAME, "-q")
+    assert list(temporary.iterdir()) == []
+    assert [entry.name for entry in path.parent.iterdir()] == [NAME]
+
+
+def test_the_file_is_named_as_given_to_what_reads_it(tmp_path: Path) -> None:
+    path = _gzipped(tmp_path, _text(1))
+    with vcf_records._open_vcf(str(path)) as vcf:
+        assert os.fsdecode(vcf.filename) == str(path)
+
+
+def test_without_a_python_to_run_the_file_is_refused_with_what_to_do(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An embedded interpreter has no ``sys.executable`` to decompress with."""
+    monkeypatch.setattr(vcf_gunzip.sys, "executable", "")
+    with pytest.raises(InputError, match=r"bgzip > bgzipped\.vcf\.gz"):
+        with vcf_records._open_vcf(str(_gzipped(tmp_path, _text(1)))):
             pass
+
+
+# --- telling gzip from bgzip -----------------------------------------------------------------
 
 
 def _member(extra: bytes) -> bytes:
@@ -182,16 +429,15 @@ OTHER = b"XY\x03\x00abc"
 
 
 def test_a_file_gzip_wrote_is_plain_gzip(tmp_path: Path) -> None:
-    assert is_plain_gzip(str(_plain_gzip(tmp_path, 1, indexed=False)))
+    assert is_plain_gzip(str(_gzipped(tmp_path, _text(1))))
 
 
 def test_a_file_bgzip_wrote_is_not_plain_gzip(tmp_path: Path) -> None:
-    assert not is_plain_gzip(str(_bgzipped(tmp_path, 1)))
+    assert not is_plain_gzip(str(_bgzipped(tmp_path, _text(1))))
 
 
 def test_a_text_file_is_not_plain_gzip(tmp_path: Path) -> None:
-    _bgzipped(tmp_path, 1)
-    assert not is_plain_gzip(str(tmp_path / "calls.vcf"))
+    assert not is_plain_gzip(str(_uncompressed(tmp_path, _text(1))))
 
 
 def test_a_file_that_is_not_there_is_not_plain_gzip(tmp_path: Path) -> None:
@@ -208,3 +454,39 @@ def test_a_bgzf_block_with_another_subfield_first_is_not_plain_gzip(tmp_path: Pa
     path = tmp_path / "both.gz"
     path.write_bytes(_member(OTHER + BGZF))
     assert not is_plain_gzip(str(path))
+
+
+# --- the text read again when pysam refuses a file ---------------------------------------------
+
+
+def test_damaged_gzip_data_has_no_record_fault_found(tmp_path: Path) -> None:
+    """zlib's error for damaged data ends the search for a record's fault as the end of
+    cut data does: no fault is named rather than an error raised. The first byte of the
+    compressed data is made a block of a type that does not exist."""
+    data = gzip.compress(_text(2).encode())
+    path = tmp_path / "damaged.vcf.gz"
+    path.write_bytes(data[:GZIP_FIXED_BYTES] + b"\xff" + data[GZIP_FIXED_BYTES + 1 :])
+    with pytest.raises(zlib.error):
+        gzip.open(path).read()
+    assert record_fault(str(path)) is None
+
+
+def test_a_line_longer_than_any_header_is_not_held_in_memory(tmp_path: Path) -> None:
+    """A file of 256 MiB with no line end (a gzip bomb) is read for its sample names
+    when pysam refuses it: the names are not looked for past ``LINE_LIMIT``."""
+    path = _bomb(tmp_path, 256)
+    tracemalloc.start()
+    try:
+        names = vcf_records._duplicated_samples(str(path))
+        peak = tracemalloc.get_traced_memory()[1]
+    finally:
+        tracemalloc.stop()
+    assert names == []
+    assert peak < 4 * LINE_LIMIT
+
+
+def test_a_sample_named_twice_on_a_long_header_line_is_still_found(tmp_path: Path) -> None:
+    names = "\t".join(f"S{number}" for number in range(100_000))
+    path = tmp_path / "twice.vcf"
+    path.write_text(HEADER + "\t" + names + "\tS7\n")
+    assert vcf_records._duplicated_samples(str(path)) == ["S7"]

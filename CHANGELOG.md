@@ -794,6 +794,16 @@ All notable changes to eveHap are written here. The format follows
   wrong and gives the commands that compress the file again with `bgzip` or decompress it
   (TASKS.md B26). `evehap info` says the same. A bgzipped VCF is read as before: 1,100
   rows compared, 0 differ. `docs/inputs.md` now says a compressed VCF must be bgzipped.
+- A VCF compressed with plain `gzip` rather than `bgzip` is now read (TASKS.md B26; owner
+  decision of 2027-01-02). It was one failed row that said "unexpected error
+  NotImplementedError: seek not implemented in files compressed by method 1 (a bug in
+  eveHap ...)". It now gives the rows of the same VCF bgzipped or uncompressed, byte for
+  byte, from `classify` and `info`, on any number of workers: compared on VCFs of 1, 2
+  and 1,100 samples and on the 1000 Genomes phase 3 chrMT VCF (2,534 samples), 0 rows
+  differ. The file is decompressed into a pipe as it is read, so no copy of it is
+  written and memory does not grow with it; an index left beside it is not used. Gzip data
+  that is cut short or damaged is one failed row that says which, and exit 1. A bgzipped
+  VCF is read as before: 1,100 and 2,534 rows compared with the version before, 0 differ.
 - `--workers` on a multi-sample VCF: a worker process that stopped (killed for memory, a
   crash in a library) while the run was handing over the next batch ended the file with
   "unexpected error BrokenProcessPool ... (a bug in eveHap ...)" and dropped the rows of up
