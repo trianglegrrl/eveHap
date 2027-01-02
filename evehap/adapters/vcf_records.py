@@ -4,6 +4,7 @@ length, and the ALTs two records dispute.
 """
 
 import errno
+import gzip
 import os
 import shlex
 import zlib
@@ -21,13 +22,14 @@ from typing import (
 import pysam
 
 from evehap.adapters.deletions import right_align_deleted
+from evehap.adapters.fasta_reading import _gzip_fault
 from evehap.adapters.htslib_quiet import htslib_silenced
 from evehap.adapters.vcf_calls import (
     allele_observations,
     inserted_bases,
 )
-from evehap.adapters.vcf_gunzip import can_gunzip, gunzipped
 from evehap.adapters.vcf_text import (
+    GZIP_MAGIC,
     LINE_LIMIT,
     VCF_FIXED_COLUMNS,
     is_plain_gzip,
@@ -39,6 +41,13 @@ from evehap.core.profile import MTDNA_LENGTH, AlleleObservation, AlleleProfile
 from evehap.core.roots import rcrs_sequence
 from evehap.errors import InputError
 
+#: How much of a gzip VCF is decompressed again after a read of it failed, to learn
+#: whether the gzip data was at fault (bytes, decompressed), and how much at a time
+GZIP_CHECK_BYTES = 1 << 28
+PIECE_BYTES = 1 << 20
+#: More zero bytes than a sound gzip file can end with: the checksum and length of an
+#: empty last member are eight
+GZIP_END_ZEROS = 8
 #: Bases a REF is compared with rCRS on; N and ambiguity codes are not compared
 PLAIN_BASES = frozenset("ACGT")
 #: The kinds of entry in an ALT's key (``_alt_key``): a base replaced or deleted, bases
@@ -80,9 +89,9 @@ def _every_record(vcf: pysam.VariantFile) -> Iterator[pysam.VariantRecord]:
 
 
 class _NamedVcf:
-    """A VCF pysam reads from a pipe, under its file's name: ``filename`` is the file's,
-    as the errors and the second reads that take it from an open VCF expect, and
-    everything else is pysam's (a pipe has no index: ``index`` is None)."""
+    """A VCF pysam reads from a descriptor, under its file's name: ``filename`` is the
+    file's, as the errors and the second reads that take it from an open VCF expect, and
+    everything else is pysam's (it looks for no index: ``index`` is None)."""
 
     def __init__(self, vcf: pysam.VariantFile, file_path: str) -> None:
         self._vcf = vcf
@@ -105,34 +114,81 @@ def _open_vcf(file_path: str) -> Iterator[pysam.VariantFile]:
     record that cannot be read in the block, raises ValueError naming the file in plain
     words instead of pysam's message.
 
-    A VCF compressed with plain gzip is read through a pipe (``vcf_gunzip``; TASKS.md
-    B26): pysam refuses one given by its path. If its gzip data is cut short or damaged,
-    that is the error, whatever else the cut text made of the block.
+    A VCF compressed with plain gzip is given to pysam as an open descriptor (TASKS.md
+    B26). Given its path, pysam asks the file's offset, which htslib has only in an
+    uncompressed file or in BGZF blocks, and refuses it; given a descriptor it does not
+    ask, and htslib decompresses the file as it is read and checks each member's
+    checksum and length. If the gzip data is cut short or damaged, that is the error,
+    whatever else the cut text made of the block.
     """
     if not is_plain_gzip(file_path):
         with _opened(file_path, file_path) as vcf:
             yield vcf
         return
-    if not can_gunzip():
-        raise InputError(_plain_gzip(file_path))
-    with gunzipped(file_path) as stream:
-        try:
-            with _opened(stream.fileno(), file_path) as vcf:
-                yield cast(pysam.VariantFile, _NamedVcf(vcf, file_path))
-        except (InputError, OSError, zlib.error) as e:
-            fault = stream.fault(failed=True)
-            if fault is None:
-                raise
-            raise InputError(fault) from e
-        fault = stream.fault(failed=False)
+    descriptor = os.open(file_path, os.O_RDONLY)
+    try:
+        with _opened(descriptor, file_path) as vcf:
+            yield cast(pysam.VariantFile, _NamedVcf(vcf, file_path))
+    except (InputError, OSError) as e:
+        fault = _gzip_data_fault(file_path)
         if fault is not None:
-            raise InputError(fault)
+            raise InputError(fault) from e
+        if isinstance(e, InputError):
+            raise
+        # the errno of a failed read through a descriptor may be an old one (pysam 0.22)
+        raise _record_error(file_path, None) from e
+    finally:
+        os.close(descriptor)
+
+
+def _gzip_data_fault(file_path: str) -> str | None:
+    """Why htslib could not read a gzip file that is at fault itself, and what to do;
+    None if nothing is found wrong with its first ``GZIP_CHECK_BYTES``. Asked only after
+    a read of the file failed.
+
+    Raises:
+        OSError: If the file cannot be read (a disk or network error)
+    """
+    left = GZIP_CHECK_BYTES
+    again = False
+    try:
+        with gzip.open(file_path, "rb") as data:
+            again = data.peek(len(GZIP_MAGIC)).startswith(GZIP_MAGIC)
+            while left > 0 and (piece := data.read(PIECE_BYTES)):
+                left -= len(piece)
+    except (EOFError, zlib.error, gzip.BadGzipFile) as e:
+        return (
+            f"{file_path}: the gzip data {_gzip_fault(e)}; check it with gzip -t "
+            f"{shlex.quote(file_path)}, then download or compress the VCF again"
+        )
+    quoted = shlex.quote(file_path)
+    if again:
+        return (
+            f"{file_path}: the VCF is compressed with gzip twice; decompress it once "
+            f"(gzip -dc {quoted} > once.vcf.gz) and classify the file written"
+        )
+    if _ends_with_zeros(file_path):
+        return (
+            f"{file_path}: the gzip data is followed by zero bytes (padding, as a copy "
+            f"from tape or in whole blocks leaves); write it again without them (gzip -dc "
+            f"{quoted} | bgzip > bgzipped.vcf.gz) and classify the file written"
+        )
+    return None
+
+
+def _ends_with_zeros(file_path: str) -> bool:
+    """Whether a file ends with more zero bytes than gzip data can (GZIP_END_ZEROS)."""
+    with open(file_path, "rb") as handle:
+        size = handle.seek(0, os.SEEK_END)
+        handle.seek(max(size - GZIP_END_ZEROS - 1, 0))
+        end = handle.read()
+    return len(end) > GZIP_END_ZEROS and not any(end)
 
 
 @contextmanager
 def _opened(source: str | int, file_path: str) -> Iterator[pysam.VariantFile]:
-    """``_open_vcf`` for ``file_path`` read from ``source``: its path, or a file
-    descriptor its text comes from."""
+    """``_open_vcf`` for ``file_path`` read from ``source``: its path, or an open
+    descriptor of it."""
     try:
         with htslib_silenced():  # a failure still raises in Python
             try:
@@ -145,14 +201,34 @@ def _opened(source: str | int, file_path: str) -> Iterator[pysam.VariantFile]:
                 if isinstance(source, str):
                     raise
                 raise InputError(_unopenable(file_path, ValueError(str(e)))) from e
-            with vcf:
+            try:
                 yield vcf
+            except BaseException:
+                _close(vcf, quietly=True)
+                raise
+            _close(vcf, quietly=False)
     except _UnreadableRecord as e:
         raise _record_error(file_path, e.contig) from e
     except OSError as e:
         if e.errno is not None:  # the file system's, not pysam's parse error
             raise
         raise _record_error(file_path, None) from e
+
+
+def _close(vcf: pysam.VariantFile, quietly: bool) -> None:
+    """Close ``vcf``. pysam says here once more that a read failed (damaged data, a disk
+    error), and from 0.23 on fails to word it for a descriptor: a TypeError, since it
+    takes the descriptor's number for a file name. After a block that read the file
+    without an error that is the file's error (``_UnreadableRecord``); ``quietly``, after
+    a block that raised, the block's own error stands and this one is dropped."""
+    try:
+        vcf.close()
+    except TypeError as e:
+        if not quietly:
+            raise _UnreadableRecord(None) from e
+    except OSError:
+        if not quietly:
+            raise
 
 
 def _record_error(file_path: str, contig: str | None) -> InputError:
@@ -210,18 +286,6 @@ def _unopenable(file_path: str, error: Exception) -> str:
     return (
         f"{file_path}: not a VCF or BCF file, or its header is malformed or truncated; "
         f"check it with bcftools view -h {shlex.quote(file_path)} > /dev/null"
-    )
-
-
-def _plain_gzip(file_path: str) -> str:
-    """Why a VCF compressed with plain gzip is not read where there is no interpreter
-    to decompress it with, and the commands that put it right (TASKS.md B26)."""
-    quoted = shlex.quote(file_path)
-    return (
-        f"{file_path}: the VCF is compressed with gzip, not bgzip, and cannot be "
-        "decompressed here (this Python has no sys.executable to run). Compress it again "
-        f"(gzip -dc {quoted} | bgzip > bgzipped.vcf.gz) or decompress it (gzip -dc "
-        f"{quoted} > plain.vcf), and classify the file written"
     )
 
 

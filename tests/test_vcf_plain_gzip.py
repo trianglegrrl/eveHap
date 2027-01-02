@@ -4,8 +4,9 @@ htslib reads a compressed VCF by seeking only in BGZF blocks, which ``bgzip`` wr
 ``gzip`` does not, and pysam (0.24.1) refuses a gzip file when it opens it: a ``.vcf.gz``
 made with ``gzip`` got one failed row saying "unexpected error NotImplementedError: seek
 not implemented in files compressed by method 1 (a bug in eveHap; ...)". The owner ruled
-that it is to be read (2027-01-02). It is decompressed into a pipe by a process of its own
-as pysam reads it, so nothing is written to disk and nothing is held in memory.
+that it is to be read (R-326, 2027-01-02). pysam is given the file as an open descriptor:
+it then does not ask the file's offset, and htslib decompresses the file as it is read and
+checks each member's checksum and length. Nothing is written to disk.
 
 What is expected of a gzip file is what the same VCF gives bgzipped and uncompressed: the
 same bytes on stdout. Damaged gzip data is one failed row that says what is wrong with it.
@@ -16,10 +17,8 @@ from __future__ import annotations
 import functools
 import gzip
 import os
-import signal
 import subprocess
 import sys
-import time
 import tracemalloc
 import zlib
 from pathlib import Path
@@ -28,12 +27,11 @@ import pysam
 import pytest
 from click.testing import CliRunner, Result
 
-from evehap.adapters import vcf_gunzip, vcf_records
+from evehap.adapters import vcf_records
 from evehap.adapters.vcf_switch import ENGINE_ENV, ENGINES
 from evehap.adapters.vcf_text import GZIP_EXTRA_AT, LINE_LIMIT, is_plain_gzip, record_fault
 from evehap.cli import main
 from evehap.core.roots import rcrs_sequence
-from evehap.errors import InputError
 
 #: The ten fixed bytes of a gzip member's header (RFC 1952); compressed data follows them
 GZIP_FIXED_BYTES = 10
@@ -222,7 +220,7 @@ def test_info_says_of_a_gzip_vcf_what_it_says_of_its_bgzipped_copy(
     assert _info(_gzipped(tmp_path, text)) == _info(_bgzipped(tmp_path, text))
 
 
-def test_an_error_names_the_file_and_not_the_pipe(tmp_path: Path, reader: str) -> None:
+def test_an_error_names_the_file_and_not_the_descriptor(tmp_path: Path, reader: str) -> None:
     """No record on an mtDNA contig: the refusal is the bgzipped copy's, word for word."""
     text = _text(2, contig="chr1")
     assert "no mtDNA contig" in _error(_bgzipped(tmp_path, text))
@@ -302,22 +300,6 @@ def test_spoiled_gzip_data_gives_no_call(
 ) -> None:
     result = _run(_spoiled(tmp_path, spoil), "classify", NAME, "-q")
     assert result.stdout.count("\n") == 2  # the header and the one failed row
-
-
-def test_gzip_data_cut_where_a_record_ends_is_still_an_error(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """The text before the cut can be a VCF that reads well, with fewer records: the
-    decompressing process is made to write one whole and then report a cut."""
-    whole_then_cut = (
-        "import sys\n"
-        f"sys.stdout.write({_text(2)!r})\n"
-        "sys.stdout.flush()\n"
-        "sys.stderr.write('EOFError\\ncut')\n"
-        f"sys.exit({vcf_gunzip.FAULT})\n"
-    )
-    monkeypatch.setattr(vcf_gunzip, "_DECOMPRESS", whole_then_cut)
-    assert "the gzip data ends early" in _error(_gzipped(tmp_path, _text(2)))
 
 
 # --- a cut at any point of the gzip data gives no call --------------------------------------
@@ -460,65 +442,7 @@ def test_a_gzip_bomb_is_said_to_be_no_vcf(tmp_path: Path) -> None:
     assert "not a VCF or BCF file" in _error(_bomb(tmp_path, 64))
 
 
-def test_a_gzip_bomb_is_not_decompressed_past_what_is_read(tmp_path: Path) -> None:
-    """Half a gigabyte would take seconds to decompress: the reader takes its first
-    megabyte and goes, and the decompressing process goes with it."""
-    path = _bomb(tmp_path, 512)
-    started = time.monotonic()
-    with vcf_gunzip.gunzipped(str(path)) as stream:
-        taken = os.read(stream.fileno(), 1 << 16)
-    assert len(taken) > 0
-    assert time.monotonic() - started < 1.5
-
-
 # --- nothing is left behind ------------------------------------------------------------------
-
-
-@pytest.fixture
-def started(monkeypatch: pytest.MonkeyPatch) -> list[subprocess.Popen[bytes]]:
-    """Every decompressing process started during the test."""
-    processes: list[subprocess.Popen[bytes]] = []
-    popen = subprocess.Popen
-
-    def recorded(*args: object, **kwargs: object) -> subprocess.Popen[bytes]:
-        process: subprocess.Popen[bytes] = popen(*args, **kwargs)  # type: ignore[call-overload]
-        processes.append(process)
-        return process
-
-    monkeypatch.setattr(vcf_gunzip.subprocess, "Popen", recorded)
-    return processes
-
-
-def _left_running(processes: list[subprocess.Popen[bytes]]) -> list[int]:
-    return [process.pid for process in processes if process.poll() is None]
-
-
-def test_every_decompressing_process_has_ended_after_a_run(
-    tmp_path: Path, started: list[subprocess.Popen[bytes]]
-) -> None:
-    _classify(_gzipped(tmp_path, _text(2)))
-    assert len(started) >= 2  # the sample list, then the records
-    assert _left_running(started) == []
-
-
-def test_every_decompressing_process_has_ended_after_an_error(
-    tmp_path: Path, started: list[subprocess.Popen[bytes]]
-) -> None:
-    _error(_spoiled(tmp_path, "cut"))
-    assert len(started) >= 1
-    assert _left_running(started) == []
-
-
-def test_the_decompressing_process_ends_when_the_read_is_interrupted(
-    tmp_path: Path, started: list[subprocess.Popen[bytes]]
-) -> None:
-    """Ctrl-C while the file is open: KeyboardInterrupt leaves through ``_open_vcf``."""
-    with pytest.raises(KeyboardInterrupt):
-        with vcf_records._open_vcf(str(_gzipped(tmp_path, _many_records()))):
-            assert _left_running(started) != []  # more text than a pipe holds
-            raise KeyboardInterrupt
-    assert len(started) == 1
-    assert _left_running(started) == []
 
 
 @pytest.mark.parametrize("spoil", [None, "cut"], ids=["read", "cut"])
@@ -535,104 +459,148 @@ def test_no_file_is_written(
     assert [entry.name for entry in path.parent.iterdir()] == [NAME]
 
 
+def _open_descriptors() -> int:
+    return len(os.listdir("/dev/fd"))
+
+
+@pytest.mark.skipif(not os.path.isdir("/dev/fd"), reason="no /dev/fd to count in")
+@pytest.mark.parametrize("spoil", [None, "cut", "damaged"], ids=["read", "cut", "damaged"])
+def test_a_run_leaves_no_descriptor_open(tmp_path: Path, reader: str, spoil: str | None) -> None:
+    path = _gzipped(tmp_path, _text(2)) if spoil is None else _spoiled(tmp_path, spoil)
+    _run(path, "classify", NAME, "-q")  # what a first run opens and keeps is not counted
+    before = _open_descriptors()
+    for _ in range(5):
+        _run(path, "classify", NAME, "-q")
+    assert _open_descriptors() == before
+
+
 def test_the_file_is_named_as_given_to_what_reads_it(tmp_path: Path) -> None:
     path = _gzipped(tmp_path, _text(1))
     with vcf_records._open_vcf(str(path)) as vcf:
         assert os.fsdecode(vcf.filename) == str(path)
 
 
-def test_without_a_python_to_run_the_file_is_refused_with_what_to_do(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """An embedded interpreter has no ``sys.executable`` to decompress with."""
-    monkeypatch.setattr(vcf_gunzip.sys, "executable", "")
-    with pytest.raises(InputError, match=r"bgzip > bgzipped\.vcf\.gz"):
-        with vcf_records._open_vcf(str(_gzipped(tmp_path, _text(1)))):
-            pass
+def test_a_reader_that_leaves_after_the_header_is_no_error(tmp_path: Path) -> None:
+    """The sample list reads the header alone: closing the file then is no fault."""
+    with vcf_records._open_vcf(str(_gzipped(tmp_path, _many_records()))) as vcf:
+        assert list(vcf.header.samples) == ["S1", "S2"]
 
 
-# --- a decompressing process that does not end well ------------------------------------------
+# --- gzip files htslib does not read through a descriptor ------------------------------------
 #
-# The text a process wrote before it died is a VCF that may read well, with fewer records:
-# only a process that ended with status 0 wrote the whole file (TASKS.md B26).
+# Each is one failed row in plain words and never a call (docs/inputs.md lists them). The
+# files hold MANY samples, so that on 4 workers the workers read them too.
 
-#: What the process runs in place of ``vcf_gunzip._DECOMPRESS``: each writes a whole,
-#: sound VCF of MANY samples first, so that a run that trusted the text would call them
-_WRITES = "import os, signal, sys\nsys.stdout.write({text!r})\nsys.stdout.flush()\n"
-ENDINGS = {
-    "SIGKILL": (
-        "os.kill(os.getpid(), signal.SIGKILL)\n",
-        "could not be decompressed (the decompressing process was ended by SIGKILL)",
+ON_WORKERS = pytest.mark.parametrize("workers", [1, 4])
+
+
+def _named_member(text: bytes, name: bytes) -> bytes:
+    """``text`` as a gzip member whose header holds the file name ``name`` (RFC 1952)."""
+    deflate = zlib.compressobj(6, zlib.DEFLATED, -zlib.MAX_WBITS)
+    body = deflate.compress(text) + deflate.flush()
+    tail = zlib.crc32(text).to_bytes(4, "little") + len(text).to_bytes(4, "little")
+    return b"\x1f\x8b\x08\x08" + bytes(6) + name + b"\x00" + body + tail
+
+
+@functools.cache
+def _many_gzip() -> bytes:
+    return gzip.compress(_text(MANY).encode())
+
+
+def _cut_bgzip_then_gzip(tmp_path: Path) -> bytes:
+    """A bgzipped VCF that lost its end, compressed again with gzip: sound gzip data
+    holding a cut file."""
+    data = _bgzipped(tmp_path, _all_sites()).read_bytes()
+    return gzip.compress(data[: len(data) // 2])
+
+
+REFUSED = {
+    "zero bytes after": (
+        lambda tmp_path: _many_gzip() + bytes(512),
+        "the gzip data is followed by zero bytes",
     ),
-    "SIGTERM": (
-        "os.kill(os.getpid(), signal.SIGTERM)\n",
-        "could not be decompressed (the decompressing process was ended by SIGTERM)",
+    "gzipped twice": (
+        lambda tmp_path: gzip.compress(_many_gzip()),
+        "the VCF is compressed with gzip twice",
     ),
-    "status 1": (
-        "sys.exit(1)\n",
-        "could not be decompressed (the decompressing process ended with status 1)",
-    ),
-    "status 3, nothing said": (
-        f"sys.exit({vcf_gunzip.FAULT})\n",
-        f"could not be decompressed (the decompressing process ended with status "
-        f"{vcf_gunzip.FAULT})",
-    ),
-    "a closed pipe claimed": (
-        f"sys.exit({vcf_gunzip.READER_LEFT})\n",
-        f"could not be decompressed (the decompressing process ended with status "
-        f"{vcf_gunzip.READER_LEFT})",
+    "a cut bgzip file gzipped": (_cut_bgzip_then_gzip, "the VCF is compressed with gzip twice"),
+    "a header of 3,000 bytes": (
+        lambda tmp_path: _named_member(_text(MANY).encode(), b"n" * 3000),
+        "not a VCF or BCF file",
     ),
 }
-#: Before the process's own code: the file opens, gives the VCF and then cannot be read
-_UNREADABLE = """
-import gzip
-class _Fails:
-    def __init__(self):
-        self.text = [{text!r}.encode()]
-    def __enter__(self):
-        return self
-    def __exit__(self, *error):
-        return False
-    def read(self, size=-1):
-        if self.text:
-            return self.text.pop()
-        raise OSError(5, "Input/output error")
-gzip.open = lambda *args, **kwargs: _Fails()
+
+
+@pytest.mark.parametrize("kind", list(REFUSED))
+@ON_WORKERS
+def test_a_gzip_file_htslib_does_not_read_is_one_failed_row_in_plain_words(
+    tmp_path: Path, reader: str, kind: str, workers: int
+) -> None:
+    make, words = REFUSED[kind]
+    result = _classify(_written(tmp_path, "refused", make(tmp_path)), workers)
+    assert result.exit_code == 1
+    assert result.stdout.count("\n") == 2  # the header and the one failed row
+    assert words in result.stdout
+    assert BUG_HINT not in result.output
+
+
+def test_zero_bytes_after_a_large_file_are_said_too(tmp_path: Path, reader: str) -> None:
+    """htslib reads every record of this one before it meets the zeros."""
+    result = _rows(_written(tmp_path, "padded", _all_sites_gzip() + bytes(4096)))
+    assert result.exit_code == 1
+    assert result.stdout.count("\n") == 2
+    assert "the gzip data is followed by zero bytes" in result.stdout
+
+
+SOUND = {
+    "an empty last member": lambda: _many_gzip() + gzip.compress(b""),
+    "an empty member between two": lambda: (
+        gzip.compress(_text(MANY)[:200].encode())
+        + gzip.compress(b"")
+        + gzip.compress(_text(MANY)[200:].encode())
+    ),
+    "a file name of 1,500 bytes in the header": lambda: _named_member(
+        _text(MANY).encode(), b"n" * 1500
+    ),
+}
+
+
+@pytest.mark.parametrize("kind", list(SOUND))
+def test_a_sound_gzip_file_of_an_unusual_make_gives_the_bgzipped_copys_rows(
+    tmp_path: Path, reader: str, kind: str
+) -> None:
+    expected = _classify(_bgzipped(tmp_path, _text(MANY))).stdout
+    assert _classify(_written(tmp_path, "sound", SOUND[kind]())).stdout == expected
+
+
+# --- a read that failed is said again when pysam closes the file ------------------------------
+
+#: pysam (0.23 on) raises TypeError from ``close()`` after a read through a descriptor
+#: failed, a disk error that happens once included: here every close of a VCF opened
+#: from a descriptor does, in every process of the run (a ``sitecustomize`` module, which
+#: each interpreter imports as it starts; workers import nothing of the command's own)
+_CLOSE_FAILS = """
+import pysam
+
+class _ClosesBadly(pysam.VariantFile):
+    def close(self):
+        super().close()
+        if isinstance(self.filename, int):
+            raise TypeError("expected bytes, int found")
+
+pysam.VariantFile = _ClosesBadly
 """
 
 
-def _decompress_script(ending: str) -> str:
-    if ending == "unreadable":
-        return _UNREADABLE.format(text=_text(MANY)) + vcf_gunzip._DECOMPRESS
-    return _WRITES.format(text=_text(MANY)) + ENDINGS[ending][0]
-
-
-def _words(ending: str) -> str:
-    if ending == "unreadable":
-        return "could not be read to its end (Input/output error)"
-    return ENDINGS[ending][1]
-
-
-def _run_with_process(
-    tmp_path: Path, script: str, reader: str = ENGINES[0], workers: int = 1, cut: bool = False
+def _run_where_close_fails(
+    tmp_path: Path, path: Path, reader: str, workers: int
 ) -> subprocess.CompletedProcess[str]:
-    """``evehap classify`` on a gzip VCF in a process of its own, where every
-    decompressing process runs ``script``: the workers' too, which import nothing of the
-    command's own, so the change is made by a ``sitecustomize`` module that each
-    interpreter imports as it starts (the decompressing process, run with ``-I``, does
-    not). With ``cut`` the file itself is cut gzip data, so that a process that read it
-    and not ``script``'s text would fail."""
-    path = _gzipped(tmp_path, _text(MANY))
-    if cut:
-        path.write_bytes(path.read_bytes()[:-20])
     site = _directory(tmp_path, "site")
-    (site / "sitecustomize.py").write_text(
-        f"from evehap.adapters import vcf_gunzip\nvcf_gunzip._DECOMPRESS = {script!r}\n"
-    )
-    command = [sys.executable, "-m", "evehap.cli", "classify", NAME, "--tree-type", "rcrs", "-q"]
+    (site / "sitecustomize.py").write_text(_CLOSE_FAILS)
+    command = [sys.executable, "-m", "evehap.cli", "classify", path.name, "--tree-type", "rcrs"]
     paths = os.pathsep.join([str(site), str(Path(__file__).parent.parent)])
     return subprocess.run(
-        [*command, "--workers", str(workers)],
+        [*command, "-q", "--workers", str(workers)],
         cwd=path.parent,
         env={**os.environ, ENGINE_ENV: reader, "PYTHONPATH": paths},
         capture_output=True,
@@ -641,75 +609,26 @@ def _run_with_process(
     )
 
 
-BAD_ENDS = pytest.mark.parametrize("ending", [*ENDINGS, "unreadable"])
-ON_WORKERS = pytest.mark.parametrize("workers", [1, 4])
-
-
-@BAD_ENDS
 @ON_WORKERS
 @pytest.mark.parametrize("engine", ENGINES)
-def test_a_process_that_ends_badly_after_a_whole_vcf_gives_no_call(
-    tmp_path: Path, ending: str, engine: str, workers: int
+def test_a_failed_read_said_at_close_is_one_failed_row_and_not_a_bug(
+    tmp_path: Path, engine: str, workers: int
 ) -> None:
-    result = _run_with_process(tmp_path, _decompress_script(ending), engine, workers)
+    path = _gzipped(tmp_path, _text(MANY))
+    result = _run_where_close_fails(tmp_path, path, engine, workers)
     assert result.returncode == 1
-    assert result.stdout.count("\n") == 2  # the header and the one failed row
-    assert _words(ending) in result.stdout
+    assert result.stdout.count("\n") == 2
+    assert "a VCF record cannot be read" in result.stdout
+    assert BUG_HINT not in result.stdout + result.stderr
 
 
 @ON_WORKERS
-def test_the_whole_vcf_those_processes_write_is_called_when_one_ends_well(
-    tmp_path: Path, workers: int
-) -> None:
-    """The control: the same text from a process that exits 0 is MANY calls, and it is
-    that text every process of the run reads, since the file itself is cut."""
-    script = _WRITES.format(text=_text(MANY))
-    result = _run_with_process(tmp_path, script, workers=workers, cut=True)
+def test_the_close_that_fails_is_only_that_of_a_gzip_file(tmp_path: Path, workers: int) -> None:
+    """The control: the bgzipped copy, opened by its path, is called in the same run."""
+    path = _bgzipped(tmp_path, _text(MANY))
+    result = _run_where_close_fails(tmp_path, path, ENGINES[0], workers)
     assert result.returncode == 0
     assert result.stdout.count("\n") == MANY + 1
-
-
-@pytest.mark.parametrize("sent", [signal.SIGKILL, signal.SIGTERM])
-def test_a_process_killed_from_outside_while_the_pipe_is_full_is_an_error(
-    tmp_path: Path, started: list[subprocess.Popen[bytes]], sent: signal.Signals
-) -> None:
-    """The process holds more text than the pipe takes when it is killed, as the
-    kernel kills one for memory: what was read of it is not a file read whole."""
-    with pytest.raises(InputError, match=f"was ended by {sent.name}"):
-        with vcf_records._open_vcf(str(_gzipped(tmp_path, _many_records()))) as vcf:
-            time.sleep(0.5)  # the pipe fills
-            started[0].send_signal(sent)
-            started[0].wait()
-            for _ in vcf:
-                pass
-
-
-def test_a_reader_that_leaves_early_is_no_error(
-    tmp_path: Path, started: list[subprocess.Popen[bytes]]
-) -> None:
-    """Only the header is read (as the sample list is): the process is stopped, and that
-    is neither a fault nor a file read whole."""
-    with vcf_records._open_vcf(str(_gzipped(tmp_path, _many_records()))) as vcf:
-        assert list(vcf.header.samples) == ["S1", "S2"]
-    assert _left_running(started) == []
-
-
-def test_a_fault_the_process_names_wrongly_is_still_an_error(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """The fault's exit code with a name that is none of gzip's errors."""
-    script = f"import sys\nsys.stderr.write('Surprise\\nwords')\nsys.exit({vcf_gunzip.FAULT})\n"
-    monkeypatch.setattr(vcf_gunzip, "_DECOMPRESS", script)
-    assert "could not be decompressed" in _error(_gzipped(tmp_path, _text(2)))
-
-
-def test_the_process_is_not_in_the_runs_process_group(
-    tmp_path: Path, started: list[subprocess.Popen[bytes]]
-) -> None:
-    """Ctrl-C goes to the run's process group: the run ends the process itself on its
-    way out, so a process the signal killed first is never taken for a fault."""
-    with vcf_records._open_vcf(str(_gzipped(tmp_path, _many_records()))):
-        assert os.getpgid(started[0].pid) != os.getpgid(0)
 
 
 # --- telling gzip from bgzip -----------------------------------------------------------------
