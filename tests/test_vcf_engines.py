@@ -120,8 +120,10 @@ def test_an_adapter_takes_the_reader_named_when_it_is_made(
 
 @pytest.mark.skipif(not CI.is_file(), reason="needs a source tree")
 def test_ci_runs_the_fast_tier_with_the_reference_reader_too() -> None:
-    """``docs/design/rust-core.md``, "Two implementations": the fast tier runs on both."""
-    steps = yaml.safe_load(CI.read_text(encoding="utf-8"))["jobs"]["test"]["steps"]
+    """``docs/design/rust-core.md``, "Two implementations": the fast tier runs on both,
+    each in a job of its own (``test`` and ``test-reference``)."""
+    jobs = yaml.safe_load(CI.read_text(encoding="utf-8"))["jobs"]
+    steps = [*jobs["test"]["steps"], *jobs["test-reference"]["steps"]]
     fast = [step for step in steps if "not slow" in step.get("run", "")]
     assert [step.get("env", {}).get(ENGINE_ENV) for step in fast] == [None, "reference"]
 
