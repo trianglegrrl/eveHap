@@ -7073,6 +7073,26 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
     the descriptor for its life; an overlong docstring line. On Linux (`devnuc`), one
     process, the six worker files with `tests/test_error_sites.py` and
     `tests/test_code_size.py`: 357 passed.
+  - **The whole suite on the VM at `5f6ee44`** (lead, detached, 24 pytest workers):
+    13,936 passed, 83 skipped, 108 xfailed, 2 failed; the three signal tests pass
+    detached. The two failures were guards the worker test files do not include, both
+    on `evehap/worker_parent.py`'s constants, and are answered here: (1)
+    `LOOK_EVERY_S` and `ORPHAN_EXIT` are in `NOT_THRESHOLDS`
+    (`tests/test_readme_thresholds.py`): how often an orphaned worker looks for its new
+    parent, and its exit status; neither decides a call, so neither is a row of
+    `docs/thresholds.md`. (2) The scan of the package's exits
+    (`tests/test_equivalence_exit_codes.py`) met `os._exit(ORPHAN_EXIT)`. It is not
+    added to the table of `evehap classify --help`: that table is what the command
+    exits with, each row must have a way to cause it, and the command never exits so
+    (the parent is dead by then, and no one reads an orphan's status). The test now
+    names it, `NOT_THE_COMMAND_S`, with that reason, holds that the name is still in
+    use and that it is used in `worker_parent.py` alone; `docs/cli.md` says under
+    `--workers` that such a worker ends with status 1, the worker's and not the
+    command's. On Linux (`devnuc`), those two files with `tests/test_code_size.py`,
+    `tests/test_error_sites.py`, `tests/test_agent_instructions.py`,
+    `tests/test_doc_links.py`, `tests/test_documented_commands.py`, the `test_readme_*`
+    and the `test_skill*` files: 652 passed, 2 skipped; `ruff`, `black` and `mypy` with
+    CI's pinned versions: clean.
   - **Left for the VM (Linux):** the kill tests there (`tests/test_workers_orphans.py`,
     slow ones included, on 44 workers too; the kill tests have run on Linux, x86-64,
     Python 3.12, above); a job scheduler's kill if one is at hand; a temporary directory
