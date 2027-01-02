@@ -330,6 +330,16 @@ def test_the_reference_run_installs_as_the_tests_do() -> None:
     assert installs[0] == installs[1] != []
 
 
+def test_the_reference_run_has_time_for_a_slow_runner() -> None:
+    """With the Python scorer and the reference readers the fast tier is 110 minutes of
+    work, 33 of the job on 4 cores (run 53342604269, 6,607 s; 64 minutes of work without
+    them). A runner a fifth slower, on a branch with 34 minutes more of new tests, was
+    cancelled at 45 minutes with about 4 left (run 53342613495). Three quarters of the
+    work is 509 tests of a second or more with no time in tests/durations.json yet, which
+    recording them takes out of the fast tier; until then the job has 60 minutes."""
+    assert _load("ci.yml")["jobs"]["test-reference"]["timeout-minutes"] == 60
+
+
 def test_the_build_waits_for_the_reference_run() -> None:
     assert "test-reference" in _load("ci.yml")["jobs"]["build"]["needs"]
 

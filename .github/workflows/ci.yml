@@ -133,7 +133,12 @@ jobs:
   # other, and the job ran out of its time
   test-reference:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    # about 33 minutes on a runner (run 53342604269: 110 minutes of work on 4 cores, 64
+    # in `test`). On a runner a fifth slower, with 34 minutes more of new tests, it was
+    # cancelled at 45 with about 4 to go (run 53342613495). Three quarters of the work
+    # is tests of a second or more that tests/durations.json has no time for, so they
+    # are not yet `slow`; once it is refreshed this can go back to 45
+    timeout-minutes: 60
     strategy:
       matrix:
         python-version: ["3.12"]
