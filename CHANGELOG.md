@@ -282,8 +282,7 @@ All notable changes to eveHap are written here. The format follows
   - Cost: the step takes 1.4 to 2.0% of the CPU time of a run of the 2,534 records (0.87
     to 1.23 s of 60 to 62 s, three runs on a shared Linux box) and 2.6% on 3,000 GenBank
     records, which have insertions; a one-record run takes as long as before (0.94 s,
-    median of five pairs). The end-to-end time against the base was not measurable on
-    that box that day (78 to 137 s for the same command).
+    median of five pairs). Not timed end to end.
 
 - **Calls on complete input can be deeper, on every tree.** A haplogroup is reported only
   if the sample supports its own branch. With a site of the branch observed against it,

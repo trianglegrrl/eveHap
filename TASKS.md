@@ -1044,9 +1044,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   it the first call, which is mostly the scorer's first-use setup that the first record
   pays without the step too; 2.8 s of 108 s on 3,000 GenBank records, which have
   insertions; a one-record run is 0.94 s at base and at the build (median of five pairs,
-  laptop). Not measured here: the end-to-end time base against build. Razorback was
-  shared that day (the same command took 78 to 137 s, base and build alike), so the
-  bulk FASTA timing against Haplogrep 3's 73.95 s is run by the lead on the VM.
+  laptop). Not timed end to end; the step's share is 1.4 to 2.0% of CPU.
   Not run: the 80,000-sample simulation (its fast slice passes).
 
 - [ ] **A40** The reference's own haplogroup cannot outrank a node that explains one private variant through a contradicted path _(found in A36, 2026-12-29)_  

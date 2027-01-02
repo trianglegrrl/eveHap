@@ -423,13 +423,11 @@ with it, and a one-record CLI run 0.94 s at `eeda120` and at the build (median o
 pairs). On mitoLeaf 1.9 s of 94 s; on 3,000 GenBank records, which have insertions, 2.8 s
 of 108 s (2.6%, under a millisecond a record).
 
-**Not measured:** the end-to-end time, base against build, on a quiet machine. Razorback
-was shared with other runs that day and the same command took 78 to 137 s, base and build
-alike (six pairs), so three interleaved runs say nothing there. The margin against
-Haplogrep 3 (51.7 s against 73.95 s on the VM) is argued from the step's share, about 1 s
-in 52, and is to be timed on the VM with the next batch. The target of draft 2, under
-0.3 s on the 2,534, is not met: the step itself is about 0.4 s there beside its first
-call.
+**Not timed end to end.** The step's share is 1.4 to 2.0% of CPU. Razorback was shared
+with other runs that day and the same command took 78 to 137 s, base and build alike (six
+pairs), so nothing is said here of the margin against Haplogrep 3: the bulk FASTA timing
+is the lead's, on the VM. The target of draft 2, under 0.3 s on the 2,534, is not met: the
+step itself is about 0.4 s there beside its first call.
 
 ## Tests and steps
 
@@ -455,6 +453,29 @@ B25, as do the 6 of gap 7: they change what is printed for every format and lose
 | `evehap/data/phylotree/rules.csv`, the 42 base-preserving rules inside the windows | Haplogrep's alignment rules | 41 on `rcrs`; built: 41 | `56.1TT 63d 64d`, read `60.1TT 64d 65d` |
 
 And on the 73,165: 0 records lose `16189C`.
+
+**The pass mark on moved calls, as decided** (lead, 2027-01-02). Every moved call on the
+73,165, on each of the four trees, is in `validation/results/a39/moved_calls.tsv` beside
+mitoLeaf's haplogroup, and every worse or unjudged move carries its group there. No worse
+call may lie outside four named groups: the near-reference back-off; `16188.1C` read as
+SWGDAM's example 14; the H to H1+16311T! back-off on `rsrs`; and "the published spelling
+exposes a scorer tie or back-off", which holds JX128061.1 (defended: Haplogrep 3 and the
+base's own HSD line have the new call) and the three `rsrs`-only losses MT554219.1,
+OL505327.1 and PX366965.1 (not defended; named as losses in the changelog, the a39 README
+and `TASKS.md` A45). The owner sees the three by name and may rule otherwise; the guard
+stays unbent. As built:
+
+| Moved calls | `rcrs` | `rsrs` | `rcrs17` | mitoLeaf |
+|---|---|---|---|---|
+| All | 185 | 176 | 130 | 155 |
+| Better | 128 | 101 | 81 | 111 |
+| Same distance | 2 | 0 | 0 | 3 |
+| Near-reference back-off | 27 | 41 (33 judged, 8 by name) | 26 | 27 |
+| H to H1+16311T! | 0 | 4 | 0 | 0 |
+| `16188.1C` as example 14 | 8 | 9 (by name) | 8 | 7 |
+| The published spelling exposes a scorer tie or back-off ("other worse") | 1 | 4 | 1 | 1 |
+| Not in mitoLeaf's list | 9 | 7 | 7 | 6 |
+| Named otherwise by the tree, mitoLeaf's own haplogroup or nearer it | 10 | 10 | 7 | 0 |
 
 **Discriminating tests on the real tree**, each reading with its own result:
 
