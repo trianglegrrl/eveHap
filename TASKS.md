@@ -1021,11 +1021,16 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   tracts; `16189C` is never given up, `310C` only for the T; no more than 18 bases inserted
   (`evehap/core/length_variants.py`, `evehap/core/length_variant_profiles.py`,
   `Classifier.read_length_variants`). An HSD line and a VCF are read as before (B25).
-  **Against the sources:** SWGDAM's 36 examples on three backgrounds, 108 of 108, and the
-  36 records; Huber 2018 3.1, 15 of 17 on `rcrs` and 11 on `rsrs`; all 46 profiles of
-  Bandelt 2008's Table 1, 44 as published on `rcrs` and 45 on `rsrs` (45 on `rcrs17`, 42
-  on mitoLeaf), none that was right broken; Haplogrep's `rules.csv`, 41 of
-  42; each miss named in `tests/test_length_variant_sets.py`. 98 of B23's 100 gap 6
+  **Against the sources**, by tree (`rcrs`, `rsrs`, `rcrs17`, mitoLeaf): SWGDAM's 36
+  examples on three backgrounds, 108, 105, 105 and 102 of 108, and the 36 records on
+  `rcrs`; Huber 2018 3.1, 15, 11, 11 and 14 of 17; all 46 profiles of Bandelt 2008's
+  Table 1, 44, 45, 45 and 42, none that was right broken on `rcrs`; Haplogrep's
+  `rules.csv`, 41 of 42 on `rcrs` (41 on each of the others, the challenge's count).
+  SWGDAM's misses off `rcrs` are example 32 on `rsrs` and `rcrs17` (`310.1T 315.1C` for
+  `311T 315.1CC`) and examples 9 and 15 on mitoLeaf (`16183C 16187.1T 16189C`; `16183d
+  16189C 16194C 16195C`): the spelling depends on the tree. The first notes gave "108 of 108"
+  and "15 of 17" with no tree. Each miss on `rcrs` and `rsrs` of Huber's and Bandelt's
+  is named in `tests/test_length_variant_sets.py`. 98 of B23's 100 gap 6
   expected failures are plain tests; the two left print `456T 456.1T` for `455.1T 456T`
   (the name, B25). 24 planted faults (V1 to V24).
   **Calls moved**, on all 73,165 public complete sequences (razorback, the step on against

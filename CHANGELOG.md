@@ -233,10 +233,22 @@ All notable changes to eveHap are written here. The format follows
   rule and `docs/design/fasta-alignment.md` the design. HSD and VCF input is read as
   before, so an HSD file written by an aligner can now differ from its FASTA (`HSD_UNALIGNED_INDEL`
   says where; TASKS.md B25).
-  - Against the sources: SWGDAM's 36 examples on three backgrounds, 108 of 108; Huber 2018
-    section 3.1, 15 of 17; all 46 profiles of Bandelt 2008's Table 1, 44 as published on
-    `rcrs` and 45 on `rsrs`; the spellings of Haplogrep's `rules.csv`, 41 of 42. Each miss
-    is named in `tests/test_length_variant_sets.py`.
+  - Against the sources, on each tree, since the spelling depends on the tree:
+
+    | As published | `rcrs` | `rsrs` | `rcrs17` | mitoLeaf |
+    |---|---|---|---|---|
+    | SWGDAM's 36 examples on three backgrounds, of 108 | 108 | 105 | 105 | 102 |
+    | Huber 2018 section 3.1, of 17 | 15 | 11 | 11 | 14 |
+    | Bandelt 2008's Table 1, of 46, an unread base aside | 44 | 45 | 45 | 42 |
+    | Haplogrep's `rules.csv`, of 42 | 41 | 41 | 41 | 41 |
+
+    The tests hold the `rcrs` and `rsrs` figures of Huber's and Bandelt's sets, with each
+    miss named (`tests/test_length_variant_sets.py`), and SWGDAM's and the rules on `rcrs`.
+    SWGDAM's misses off `rcrs`: example 32 on `rsrs` and `rcrs17`, listed `310.1T 315.1C`
+    for `311T 315.1CC`, those trees having `310.1T` as a haplogroup's own mutation; and on
+    mitoLeaf examples 9 (`16183C 16187.1T 16189C` for `16183C 16188T 16189C 16193.1C`) and
+    15 (`16183d 16189C 16194C 16195C` for `16183C 16189C 16193d 16194C 16195C`), by that
+    tree's rates.
   - On all 73,165 public complete sequences (GenBank), base against this change:
 
     | Tree | Listed differently | Calls moved | Nearer mitoLeaf's haplogroup | Further | As far | Not judged |

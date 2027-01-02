@@ -556,6 +556,19 @@ them:
    whose score falls (`TASKS.md` A45: the review's rule to keep an insertion of four or
    more bases whole is a constant tuned to two records whose call is right);
    `HSD_UNALIGNED_INDEL` on an HSD line already in the published spelling (B25).
-5. **Follow-up:** the guard's `310C` clause (planted fault V4) decides no real record;
+5. **Every acceptance figure has its tree.** "108 of 108" for SWGDAM's examples and "15 of
+   17" for Huber's were `rcrs` figures given with no tree (the challenge):
+
+   | As published | `rcrs` | `rsrs` | `rcrs17` | mitoLeaf |
+   |---|---|---|---|---|
+   | SWGDAM's 36 examples on three backgrounds, of 108 | 108 | 105 | 105 | 102 |
+   | Huber 2018 section 3.1, of 17 | 15 | 11 | 11 | 14 |
+   | Bandelt 2008's Table 1, of 46, an unread base aside | 44 | 45 | 45 | 42 |
+   | Haplogrep's `rules.csv`, of 42 | 41 | 41 | 41 | 41 |
+
+   SWGDAM's misses: example 32 on `rsrs` and `rcrs17` (`310.1T 315.1C` for `311T
+   315.1CC`); examples 9 and 15 on mitoLeaf (`16183C 16187.1T 16189C`; `16183d 16189C
+   16194C 16195C`). The `rules.csv` figures off `rcrs` are the challenge's; the rest were run here.
+6. **Follow-up:** the guard's `310C` clause (planted fault V4) decides no real record;
    seven C, G, six C reaches it (`309.1G 310C`, and `310G 315.1C` without it), and no
    source publishes that sequence (`TASKS.md` A39).

@@ -89,12 +89,16 @@ def test_that_insertion_is_one_run_of_bases() -> None:
 #: has bases inserted at 301, the anchor before the 302-318 region, and one inside it: the
 #: model put its own insertion at 301 and wrote over the record's, so that the rCRS with
 #: them was listed ``301.1C 309d`` and fell from H2a2a1 1.000 to R 0.515, and J1c with them
-#: stayed J1c with the wrong list. The rest are controls: readings that change and keep
-#: their bases
+#: stayed J1c with the wrong list. The four after them lost bases the same way in four
+#: other regions. The rest are controls: readings that change and keep their bases
 SAME_BASES = [
     pytest.param("rcrs", "301.1G 303.1A", id="an insertion at the anchor before 302-318"),
     pytest.param("rsrs", "301.1G 303.1A", id="the same on rsrs"),
     pytest.param("rcrs", motif("J1c") + " 301.1G 303.1A", id="the same in J1c"),
+    pytest.param("rcrs", "52.1A 52.2C 58d", id="an insertion before 53-73"),
+    pytest.param("rcrs", "565.1G 568.1A", id="an insertion before 566-577"),
+    pytest.param("rcrs", "953.1G 956.1A", id="an insertion before 954-967"),
+    pytest.param("rcrs", "5892.1G 5895.1A", id="an insertion before 5893-5901"),
     pytest.param("rcrs", "309.1C 315.1C", id="A39's tract"),
     pytest.param("rcrs", "310C 315d", id="SWGDAM example 27"),
     pytest.param("rcrs", "513A 523d 524d", id="M30a's repeat"),

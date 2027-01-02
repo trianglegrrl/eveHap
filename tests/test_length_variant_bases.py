@@ -41,18 +41,21 @@ def before_and_inside(window: Window) -> list[str]:
 
 
 @pytest.mark.slow
-@pytest.mark.parametrize("tree", ["rcrs", "rsrs"])
 @pytest.mark.parametrize("window", WINDOWS, ids=lambda window: f"{window.first}-{window.last}")
 def test_an_insertion_before_a_window_and_a_change_in_it_keep_their_bases(
-    tree: str, window: Window
+    window: Window,
 ) -> None:
     """Before the check, 73 of the 5,245 of these whose reader's profile has the
-    insertion before the window lost bases on rcrs, and 72 on rsrs."""
-    lost = [
-        tokens
-        for tokens in before_and_inside(window)
-        if sequence_of(classifier(tree).read_length_variants(profile_of(tokens))) != spelled(tokens)
-    ]
+    insertion before the window lost bases on rcrs, and 72 on rsrs. Each sequence is read
+    once and spelled on both trees."""
+    lost = []
+    for tokens in before_and_inside(window):
+        profile = profile_of(tokens)
+        lost += [
+            (tree, tokens)
+            for tree in ("rcrs", "rsrs")
+            if sequence_of(classifier(tree).read_length_variants(profile)) != spelled(tokens)
+        ]
     assert lost == []
 
 
