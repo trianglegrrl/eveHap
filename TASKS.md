@@ -1130,11 +1130,11 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   - **Quality.** Of the 449 on `rcrs`, 350 are `low`, 65 `medium` and 34 `high` (the
     challenge's counts); `CHANGELOG.md` said "often with high quality" and now gives them.
   - **A fragment of exactly 577-16023 does not warn** (see above); a test now holds it.
-  - **Asked of the owner, not yet answered:** to confirm the rule (exact; FASTA only), and
-    whether a record with a few coding bases written N and every other one the
-    reference's should still warn. Recommended: no. Such records are 8 of 64,581 public
-    ones, none from the two filled-in submissions, and an N is a sign that what was not
-    read was marked. If wanted: up to 10 unread bases and no differing one.
+  - **Owner decision (R-337, 2027-01-02):** "Go with your recommendations." The rule is
+    confirmed as built: exact, FASTA only, and a record with a few coding bases written N
+    and every other one the reference's does not warn. Such records are 8 of 64,581
+    public ones, none from the two filled-in submissions, and an N is a sign that what
+    was not read was marked.
   No call, score, quality or warning code moves: only the warning's words.
 
 - [x] **A42** On complete input a branch is supported when more sites are for it than against, and the contradicted-ancestor rule is not applied _(owner, 2026-12-30; measured)_  
@@ -3014,8 +3014,8 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   - **Other places that do not read plain gzip, none changed here:** an HSD file and an
     array export compressed with gzip are not recognised ("cannot tell its format"; with
     `--format`, "not a text file"); a tree file compressed with gzip is refused (exit 3).
-    The lead and the owner may want HSD and array exports to follow: they are text read
-    from start to end, as FASTA is. `--reference` is no longer an option of `classify` or
+    HSD and array exports are text read from start to end, as FASTA is: reading them
+    gzipped is B28, for a point release (owner, R-339). `--reference` is no longer an option of `classify` or
     `info` on this branch, so nothing refuses plain gzip there; the Python API's reference
     for a CRAM is opened by `pysam.FastaFile`, which needs bgzip and an index to fetch
     from, and should stay. A callable-regions BED and a FASTA are read gzipped already; a
@@ -3053,9 +3053,8 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
     uncompressed VCF cut at a line's end is read the same way.
     A test pins it and `docs/inputs.md` says it. If the first member ends inside a line,
     the cut record is refused ("4 columns where a record needs at least 8"), unless what
-    is left of the line is a whole record. **For the owner:** whether a VCF that may be
-    cut and cannot be checked (several gzip members; any text that does not end with a
-    line end) should carry a warning is not decided here.
+    is left of the line is a whole record. Whether a VCF that may be cut and cannot be
+    checked should carry a warning is B27, for a point release (owner, R-339).
   - **Gzip is told from bgzip as htslib tells it.** `is_plain_gzip` looked for BGZF's
     subfield `BC` anywhere in the first member's extra field; htslib (probed through
     pysam 0.24.1) takes a member for a BGZF block only if `BC` is the field's first
@@ -3149,6 +3148,37 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
     takes the time of its bgzipped copy.
   - **A41 on the VM:** `kg2534.fasta` on `rcrs`, `3545be0` against `270f0ac`, 2,534 rows,
     32 fields, 0 differ, none warns; the A41 test file, 57 passed.
+- [ ] **B27** Warn on a VCF whose end cannot be checked _(owner, R-339, 2027-01-02; found building B26)_  
+  For a point release after 2.0.0, not 2.0.0. **Owner decision (R-339, 2027-01-02):** "Go
+  with your recommendations.", in answer to the lead's question on what B26 left open: this
+  warning and B28 go to a point release.
+  What is known. A gzip file may hold several members, and nothing in it says how many
+  there should be: a file cut exactly where one member ends is a whole gzip file to every
+  tool (`gzip -t` passes it), and eveHap reads the shorter VCF it holds with status `ok`.
+  Measured in B26 on one-sample all-sites VCFs made from 1000 Genomes FASTA records, as
+  two members with the second gone (the file's first 8,000 lines): HG02334, `J2b1a
+  0.899 medium` whole, is called `R2'JT 0.745 medium`; HG02433, `L0a1a2 0.990 high`
+  whole, is called `L0a'b'f'g 0.556 low`. An uncompressed VCF cut at the end of a line is
+  read the same way. Every other cut of gzip data is one failed row (B26), and a bgzipped
+  file that lost its end is refused, since bgzip ends a file with an empty block.
+  `tests/test_vcf_plain_gzip.py::test_a_file_cut_between_two_members_reads_as_the_first_member`
+  pins today's behaviour and `docs/inputs.md` says it.
+  To decide when built: which files warn. Candidates: a gzip VCF of more than one member;
+  any VCF text that does not end with a line end (a cut inside a line that leaves a whole
+  record is not refused today). A one-member gzip file and a bgzipped one can be checked
+  and need none. A warning, not a refusal: `cat a.vcf.gz b.vcf.gz` is a sound file. It
+  moves no call.
+- [ ] **B28** Read HSD and consumer-array input compressed with gzip _(owner, R-339, 2027-01-02; found building B26)_  
+  For a point release after 2.0.0, not 2.0.0 (owner decision R-339, quoted under B27).
+  What is known, at B26's head: an HSD file or an array export compressed with gzip is
+  not recognised ("cannot tell its format"), and with `--format` it is "not a text file"
+  or not an export; exit 1, no call, so nothing is wrong, only unread. FASTA, a
+  callable-regions BED and now VCF are read gzipped. Both formats are text read from
+  start to end, so they can be read as a gzip FASTA is (`evehap/adapters/fasta_reading.py`:
+  cut or damaged data is one failed row that names `gzip -t`), with the limits B20 set for
+  a file that expands greatly. The format is to be told from the decompressed content, as
+  for FASTA. Expected of it: the rows of the uncompressed file, byte for byte. Not in
+  scope: a tree file compressed with gzip (refused, exit 3).
 
 ## C. Validation
 
