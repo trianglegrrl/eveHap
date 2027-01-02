@@ -120,6 +120,18 @@ has seen the shortfall and decided.
 3. **Mitotree is in scope.** The owner will write to its authors and get approval before
    release; its licence is CC BY-NC-ND. Nothing built from it is published, committed to a
    public branch or released until the owner says the approval has come.
+   _Rulings of 2027-01-02:_
+   - R-340, the tag does not wait for the reply. Asked "Can 2.0.0 be tagged without the
+     Mitotree authors' reply?", the owner: "It can be tagged without the mitotree reply."
+   - R-341, the work is non-commercial. Asked "Is the eveHap work non-commercial, as the
+     Mitotree licence (CC BY-NC-ND 4.0) requires?", the owner: "it's non-commercial".
+   - R-342, which supersedes R-16 (2026-12-29: "TASKS.md only, not user docs"). Asked "Do you
+     want R-16 lifted, so eveHap's user docs may name Mitotree, link to its repository and
+     cite it as the README asks?", the owner: "Yes."
+   - Still in force: eveHap does not bundle, mirror or convert the tree (the licence allows
+     no derivatives), and nothing built from it is published, committed or in a test. No
+     Mitotree file has been downloaded or measured by this project, so no document says
+     eveHap was tested on it or gives a result on it.
 4. **Web-only tools** are left out, each with its reason. No sample is uploaded to a
    third-party site.
 5. **Reads.** A tool that cannot read BAM or CRAM is run by the route its own authors
