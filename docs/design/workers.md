@@ -547,18 +547,36 @@ and the run fails.
 **Lifetime.** Workers are started as units are submitted, always while the pool's
 hand-over is open. A pool does not replace a worker that died: it breaks, and the run
 makes a new pool with a hand-over of its own. The descriptor costs the parent one open
-file and each worker one, for the moment it starts.
+file. A spawned worker has one for the moment it starts: it reads the bytes as its
+start-up data is unpickled, before `workers._start` runs, and closes it. A forked worker
+has the parent's descriptor with all the parent's others, reads from it in `_start` and
+keeps it for its life, so under `fork` the file lasts until the last worker has ended.
+Every read is by position (`os.pread`): the offset is the one thing the processes share,
+and a test holds that reading leaves it where it was.
 
 **The fallback is R29's.** Where the file cannot be made or written whole (no
 temporary directory that can be written to, a full disk) the bytes go down the pipe,
-and nothing is said. The same on Windows, where neither `DupFd` nor `os.pread` exists
-(by reading; not run there).
+and nothing is said. The same where a descriptor cannot be passed: on Windows, where
+neither `DupFd` nor `os.pread` exists (by reading; not run there), and on a Python
+whose `multiprocessing.reduction` has no `DupFd` (tested by taking it away), so that on
+a later Python that drops it eveHap's own hand-over is slower at its start and does not
+fail. (Python 3.11 to 3.15 send a pool's own pipes to a worker through `DupFd` too: with
+the attribute deleted outright no pool starts at all, eveHap's doing or not. Run with
+only eveHap finding it gone, the 2,534-row HSD on 2 workers was the one-worker run's
+bytes.) The bytes sent so
+carry no digest, as before R29. That is acceptable: they go down the pipe
+`multiprocessing` makes between the parent and that one worker, with the rest of the
+worker's start-up data, which is unpickled all the same; no other process can write to
+it, and there is no path or descriptor number that could come to mean something else,
+which is what the digest is for.
 
 **How private is `DupFd`.** It is in `multiprocessing.reduction.__all__` and not in the
 library's documentation. The challenge found it, the `spawn` code behind it and
 `reduce_connection` the same in Python 3.11 to 3.15; the documented sending of a
-connection to a new process goes through it. If it changed, `--workers` would fail at
-its first worker, and the kill and equality tests would show it on each Python in CI.
+connection to a new process goes through it. If it were dropped, the bytes go down
+the pipe (the fallback above). If it stayed and changed what it does, `--workers` would
+fail at its first worker, and the kill and equality tests would show it on each Python
+in CI.
 
 **Not covered,** as R30 above but for the file: a stopped parent, a worker that is
 stopped or in a call that never returns, the CRAM `evehap-no-ref-*` directory, the

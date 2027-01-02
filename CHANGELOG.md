@@ -112,8 +112,8 @@ All notable changes to eveHap are written here. The format follows
 - `evehap classify --workers N` starts its workers without waiting for each (TASKS.md
   R29). The classifier is handed to them in a temporary file with no name, passed to
   each worker as an open descriptor as it starts and checked against a digest, in place
-  of each worker's pipe; where no file can be written, and on Windows, it goes down the
-  pipe as before. Nothing is left in the temporary directory however the run ends,
+  of each worker's pipe; where no file can be written or no descriptor passed (Windows,
+  a Python without the means), it goes down the pipe as before. Nothing is left in the temporary directory however the run ends,
   killed or not (R30). On a laptop, starting 16 workers took the parent 1.3 to 2.9 s
   and now takes 0.03 to 0.06 s; the 2,534-record FASTA on 8 workers went from 8.7 s to
   5.9 s and the 2,534-row HSD from 3.1 s to 2.7 s. No output changes: 48,059 rows

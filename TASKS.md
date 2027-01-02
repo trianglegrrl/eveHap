@@ -7049,6 +7049,30 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
     22,821 rows in 12 runs, 0 differ. The weights given do reach the workers: on 4
     workers that third run's haplogroup differs from the default weights' for 60 of
     the 2,534 samples, and is the base's one-worker run's for all.
+  - **The focused review of the descriptor hand-over (2027-01-02,
+    `/tmp/r30-b-review/report.md`): accept, for 2.0.0.** On the VM at 44 workers under
+    `spawn`, `fork` and `forkserver` it found the right bytes over 50 pools, no
+    descriptor left open, the fallback identical, nothing left after 8 of 8 kills, the
+    output that of `3545be0` and no time cost (HSD 5.37 and 5.34 s, FASTA 7.42 and
+    7.45 s). Three changes, one commit, tests first: (1) reading by position is now
+    held by a test: the file's offset is where it was after `handed_bytes`. Against a
+    seek and then a read it failed 5 runs of 5, where the tests before caught that only
+    now and then (the reviewer: the digest in 2 of 12 runs). (2) A Python whose
+    `multiprocessing.reduction` has no `DupFd` is treated as Windows is: the bytes go
+    down the pipe. Before, every `--workers` run there failed with an AttributeError.
+    The test takes `DupFd` away and failed first, handed an `Opened`. The command with
+    only eveHap finding it gone (`/tmp/r30/linux/nodupfd.py`), Linux, the 2,534-row HSD
+    on 2 workers: exit 0, and TSV, JSON, stdout and stderr those of one worker. With the
+    attribute deleted outright the run still fails, and not through eveHap: Python
+    (3.12 there) sends a pool's own pipes to a worker through `DupFd`, so the
+    AttributeError the review saw was in part the library's own. The bytes sent so have no digest, as before
+    R29; the design says why that will do. (3) Stale text: the test that said a worker
+    watches before anything else is renamed and says what is true (`_start` sets the
+    watch before it takes the classifier; a spawned worker has read the bytes by
+    then); "Lifetime" in the design now tells `spawn` from `fork`, where a worker keeps
+    the descriptor for its life; an overlong docstring line. On Linux (`devnuc`), one
+    process, the six worker files with `tests/test_error_sites.py` and
+    `tests/test_code_size.py`: 357 passed.
   - **Left for the VM (Linux):** the kill tests there (`tests/test_workers_orphans.py`,
     slow ones included, on 44 workers too; the kill tests have run on Linux, x86-64,
     Python 3.12, above); a job scheduler's kill if one is at hand; a temporary directory

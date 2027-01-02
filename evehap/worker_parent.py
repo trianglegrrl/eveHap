@@ -57,8 +57,9 @@ def _parent_gone(pid: int, sentinel: int, parent_now: Callable[[], int] = os.get
 
 
 def _watch(pid: int, sentinel: int) -> None:
-    """The thread: when the parent is gone, end this process. If the watch cannot be kept the worker goes on unwatched, as before R30, and
-    says nothing: what a run says must not depend on this."""
+    """The thread: when the parent is gone, end this process. If the watch cannot be
+    kept the worker goes on unwatched, as before R30, and says nothing: what a run says
+    must not depend on this."""
     if not _parent_gone(pid, sentinel):
         return
     os._exit(ORPHAN_EXIT)

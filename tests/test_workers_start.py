@@ -220,6 +220,16 @@ def test_every_worker_reads_the_whole_file(folder: Path) -> None:
         assert (handed_bytes(handed), handed_bytes(handed)) == (FROZEN, FROZEN)
 
 
+def test_reading_leaves_the_file_s_offset_where_it_was(folder: Path) -> None:
+    """The offset is the one thing the workers of a pool share: a worker that moved it
+    to read (a seek, then a read) would move it under another that is reading."""
+    with handed_over(FROZEN) as handed:
+        assert isinstance(handed, Opened)
+        os.lseek(handed.descriptor, 7, os.SEEK_SET)
+        handed_bytes(handed)
+        assert os.lseek(handed.descriptor, 0, os.SEEK_CUR) == 7
+
+
 def test_a_read_that_gives_less_than_asked_is_read_on(
     folder: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -338,6 +348,16 @@ def test_a_write_that_takes_less_than_given_is_written_on() -> None:
     file = _Sparing()
     worker_handover._write_whole(file, FROZEN)
     assert file.taken == FROZEN
+
+
+def test_without_a_way_to_pass_a_descriptor_the_bytes_are_handed_over(
+    folder: Path, monkeypatch: Any
+) -> None:
+    """``multiprocessing.reduction.DupFd`` is not in the library's documentation: a
+    Python without it runs as Windows does, not at all."""
+    monkeypatch.delattr(worker_handover.reduction, "DupFd")
+    with handed_over(FROZEN) as handed:
+        assert handed == FROZEN
 
 
 def test_on_windows_the_bytes_are_handed_over(folder: Path, monkeypatch: Any) -> None:

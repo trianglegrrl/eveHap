@@ -28,10 +28,12 @@ does not have it, so a descriptor number that came to mean another file, or a fi
 short, is refused and not loaded.
 
 Where no file can be made or written whole (no temporary directory that can be written
-to, a full disk), and on Windows, which cannot pass a descriptor this way, the bytes go
-down the pipe as before: the run is the same, its start slower, and nothing is said,
-since what a run says must not depend on the hand-over. The temporary directory is
-Python's (``tempfile.gettempdir``): TMPDIR, then the system's, then the current directory.
+to, a full disk), and where a descriptor cannot be passed this way (Windows; a later
+Python that has dropped ``DupFd``, which its documentation does not list), the bytes go
+down the pipe as before, with no digest, as before R29 (the pipe is the worker's own):
+the run is the same, its start slower, and nothing is said, since what a run says must
+not depend on the hand-over. The temporary directory is Python's
+(``tempfile.gettempdir``): TMPDIR, then the system's, then the current directory.
 """
 
 from __future__ import annotations
@@ -90,10 +92,11 @@ def _write_whole(file: Any, frozen: bytes) -> None:
 @contextlib.contextmanager
 def handed_over(frozen: bytes) -> Iterator[Opened | bytes]:
     """What to start a pool's workers with: while this is open, the open file that holds
-    ``frozen``; ``frozen`` itself where no file can be written, and on Windows. The file
+    ``frozen``; ``frozen`` itself where no file can be written or no descriptor passed
+    (Windows, a Python without ``multiprocessing.reduction.DupFd``). The file
     has no name and is closed on the way out, by a return or an exception; if the
     process is ended by a signal the kernel closes it."""
-    if sys.platform == "win32":
+    if sys.platform == "win32" or not hasattr(reduction, "DupFd"):
         yield frozen
         return
     with contextlib.ExitStack() as stack:

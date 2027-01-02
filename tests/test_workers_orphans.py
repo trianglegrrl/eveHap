@@ -150,10 +150,14 @@ def test_a_process_that_is_no_worker_is_not_watched() -> None:
     assert (started, threading.active_count()) == (False, before)
 
 
-def test_a_worker_watches_before_it_reads_the_file(
+def test_start_sets_the_watch_before_it_takes_the_classifier(
     folder: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A worker started after its parent died ends before it does anything else."""
+    """Of what ``_start`` does, the watch comes before the classifier is taken and
+    unpickled, so a worker whose parent is already dead ends before that work. (It is
+    not the first thing a spawned worker does: its interpreter has started and the
+    classifier's bytes were read as its start-up data was unpickled, before ``_start``.
+    A forked worker reads them in ``_start``, after the watch.)"""
     order: list[str] = []
     frozen = pickle.dumps("a classifier")
 
