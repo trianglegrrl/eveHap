@@ -10,7 +10,7 @@ import os
 from collections.abc import Sequence
 from typing import Any
 
-from evehap.core import either, native_scorer
+from evehap.core import either, native_scorer, state_weights
 from evehap.core.backoff import tie_groups
 from evehap.core.indel_events import deletion_run_lengths, event_parts, shared
 from evehap.core.phylotree import PhyloNode, Phylotree
@@ -30,20 +30,13 @@ from evehap.core.state_answers import (
     state_table,
     weight_sum,
 )
+from evehap.core.state_weights import SampleVariants, ScoredState
 from evehap.core.weights import (
     chosen_weights,
     load_mutation_weights,
     low_depth_weights_path,
 )
 
-#: A node's expected state as scored: position, state key, the insertion the key names
-#: (None for any other key), the state's weight, and whether it is the first state of its
-#: event. The states of an insertion or deletion of several bases share one event's weight
-#: and are evaluated as one (``evehap.core.indel_events``, TASKS.md A34)
-ScoredState = tuple[int, str, Insertion | None, float, bool]
-#: A sample's variants, each with its weight in the sample: a deleted position's is its
-#: share of the sample's deletion, an insertion state's its share of the sample's insertion
-SampleVariants = dict[tuple[int, str], float]
 #: ``precompute_sample_info``'s result: the sample's variants and their informative weight
 SampleInfo = tuple[SampleVariants, float]
 #: A node as ``score_all`` reads it: its name, its path length, and each of its scored states
@@ -196,40 +189,9 @@ class KulczynskiScorer:
         return {**self.__dict__, "_native": None}
 
     def _get_mutation_weight(self, position: int, derived: str) -> float:
-        """Get weight for a mutation.
-
-        Looks up the mutation in format like "73G", "263G", etc.
-
-        Args:
-            position: Mutation position (1-based)
-            derived: Derived allele
-
-        Returns:
-            Weight for the mutation, or DEFAULT_WEIGHT if not found.
-        """
-        # An either state weighs what the state it adds does; with two, their mean
-        # (TASKS.md A43). Asked first: a derived table lists the symbol's own text too
-        if derived in either.MEMBERS:
-            added = [
-                self._get_mutation_weight(position, state)
-                for state in either.added_states(position, derived)
-            ]
-            return weight_sum(added) / len(added) if added else self.DEFAULT_WEIGHT
-
-        # Standard format: position + derived allele
-        mutation_str = f"{position}{derived}"
-        if mutation_str in self.weights:
-            return self.weights[mutation_str]
-
-        # Some weights file entries have format like "8281-8289d" for deletions
-        # For deletions (derived="-"), check for deletion range format
-        if derived == "-":
-            # Try single position deletion
-            del_str = f"{position}d"
-            if del_str in self.weights:
-                return self.weights[del_str]
-
-        return self.DEFAULT_WEIGHT
+        """The weight of the mutation to ``derived`` at ``position`` (1-based), or
+        DEFAULT_WEIGHT if the weights do not list it (``evehap.core.state_weights``)."""
+        return state_weights.mutation_weight(self.weights, self.DEFAULT_WEIGHT, position, derived)
 
     def _get_expected_positions(self, node: PhyloNode) -> set[tuple[int, str]]:
         """Get all expected (position, state) pairs for a haplogroup.
@@ -296,14 +258,8 @@ class KulczynskiScorer:
         poly of the tree, left out of every sample before it is classified (``16519Y``:
         TASKS.md A20, A43). Scored, each would be one more state a node that never counts."""
         if self._unanswered is None:
-            hotspots = frozenset(self.phylotree.hotspot_polys)
-            self._unanswered = frozenset(
-                (pos, key)
-                for pos, key in self._informative_states()
-                if either.is_open(pos, key)
-                and all(
-                    state_of(pos, state).poly in hotspots for state in either.added_states(pos, key)
-                )
+            self._unanswered = either.never_answered(
+                self._informative_states(), frozenset(self.phylotree.hotspot_polys)
             )
         return self._unanswered
 
@@ -594,7 +550,8 @@ class KulczynskiScorer:
             return 0.0, evaluated
 
         if weight_sample_all > 0:
-            sample_weight = self._found_sample_weight(expected, sample_variants) / weight_sample_all
+            found = state_weights.found_sample_weight(expected, sample_variants)
+            sample_weight = found / weight_sample_all
         else:
             # No variants = reference sequence = sample_weight based on haplogroup coverage
             sample_weight = haplogroup_weight
@@ -604,22 +561,6 @@ class KulczynskiScorer:
         # No depth bonus: a node outranks its ancestor only on evaluated states, and
         # equal scores are ordered in score_all (TASKS.md A22)
         return max(0.0, min(1.0, score)), evaluated
-
-    def _found_sample_weight(
-        self, expected: tuple[ScoredState, ...], sample_variants: SampleVariants
-    ) -> float:
-        """Weight of the sample's variants the node expects: the part of the sample weight
-        (what fraction of the sample's variants are explained) it explains. Each variant
-        at its weight in the sample, which is the node's unless it is part of an insertion
-        or deletion of several bases."""
-        weight_found_sample = 0.0
-        for pos, derived, _, _, _ in expected:
-            in_sample = sample_variants.get((pos, derived))
-            if in_sample is None and derived in either.MEMBERS:
-                in_sample = _explained_weight(sample_variants, pos, derived)
-            if in_sample is not None:
-                weight_found_sample += in_sample
-        return weight_found_sample
 
     def _haplogroup_weight(
         self, profile: AlleleProfile, expected: tuple[ScoredState, ...]
@@ -666,7 +607,7 @@ class KulczynskiScorer:
     ) -> tuple[float, int]:
         """``score_with_evidence`` for one node, from the sample's answers for every
         informative state. Each sum adds the node's weights in ``_scored_states``'s
-        order, as ``_expected_weights`` and ``_found_sample_weight`` do, so the score is
+        order, as ``_expected_weights`` and ``found_sample_weight`` do, so the score is
         the same to the last bit (TASKS.md G13, R5)."""
         if states:
             carried = answers.states.carried
@@ -824,16 +765,6 @@ def rank_scored(scored: list[NodeScore]) -> list[tuple[int, NodeScore]]:
         zip(groups, by_score, strict=True),
         key=lambda item: (item[0], -item[1][1], item[1][2], item[1][3]),
     )
-
-
-def _explained_weight(sample_variants: SampleVariants, pos: int, key: str) -> float | None:
-    """The weight in the sample of the variant the either state ``key`` explains at
-    ``pos``; None if the sample has none (a sample has one state at a position)."""
-    for state in either.added_states(pos, key):
-        in_sample = sample_variants.get((pos, state))
-        if in_sample is not None:
-            return in_sample
-    return None
 
 
 def _insertion(pos: int, key: str) -> Insertion | None:

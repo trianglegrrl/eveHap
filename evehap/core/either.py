@@ -22,7 +22,9 @@ read against the rCRS, so that is, state by state (``carried``):
 ``N`` contains every base and says nothing: it stays unscored (``evehap.core.polys``).
 """
 
-from evehap.core.polys import DELETED
+from collections.abc import Iterable
+
+from evehap.core.polys import DELETED, state_of
 from evehap.core.roots import rcrs_sequence
 
 _IUPAC = {
@@ -87,6 +89,20 @@ def is_open(position: int, key: str) -> bool:
     """Whether the state is an either state that contains the rCRS's base: one the
     reference sequence itself fits, so a node with only such states expects nothing."""
     return key in MEMBERS and contains_reference(position, key)
+
+
+def never_answered(
+    states: Iterable[tuple[int, str]], hotspots: frozenset[str]
+) -> frozenset[tuple[int, str]]:
+    """Those of ``states`` that are either states no sample answers for: each contains the
+    rCRS's base, and every state it adds is one of the ``hotspots`` (polys as the tree
+    writes them), which are left out of every sample before it is classified."""
+    return frozenset(
+        (pos, key)
+        for pos, key in states
+        if is_open(pos, key)
+        and all(state_of(pos, state).poly in hotspots for state in added_states(pos, key))
+    )
 
 
 def _reference_base(position: int) -> str:

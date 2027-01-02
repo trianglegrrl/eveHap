@@ -129,18 +129,7 @@ def state_table(states: Sequence[InformativeState], reference: str | None) -> St
     assumed: list[bool | None] = []
     shows = []
     firm = sum(1 for _, key, _ in states if not either.is_either(key))
-    added: dict[tuple[int, str], tuple[int, ...]] = {}
-    either_sites: dict[int, tuple[_Either, ...]] = {}
-    either_assumed: list[bool | None] = []
-    for place, (pos, key, _) in enumerate(states[firm:], firm):
-        adds = either.added_states(pos, key)
-        otherwise = None if either.contains_reference(pos, key) else False
-        for state in adds:
-            added[pos, state] = (*added.get((pos, state), ()), place)
-        either_sites[pos] = (*either_sites.get(pos, ()), (place, frozenset(adds), otherwise))
-        # Read as the reference's base where the reference reaches the position
-        shown = reference[pos - 1].upper() if reference and pos <= len(reference) else None
-        either_assumed.append(None if shown is None else True if shown in adds else otherwise)
+    added, either_sites, either_assumed = _either_table(states, firm, reference)
     for place, (pos, key, insertion) in enumerate(states[:firm]):
         reached = insertion is None and reference is not None and pos <= len(reference)
         assumed.append(reference[pos - 1].upper() == key if reference and reached else None)
@@ -170,6 +159,29 @@ def state_table(states: Sequence[InformativeState], reference: str | None) -> St
         added=added,
         reference=reference,
     )
+
+
+def _either_table(
+    states: Sequence[InformativeState], firm: int, reference: str | None
+) -> tuple[
+    dict[tuple[int, str], tuple[int, ...]], dict[int, tuple[_Either, ...]], list[bool | None]
+]:
+    """``StateTable.added`` and ``StateTable.either`` of the either states, which follow
+    the ``firm`` first of ``states``, and each one's answer for the reference's base
+    (``StateTable.assumed``), in their order."""
+    added: dict[tuple[int, str], tuple[int, ...]] = {}
+    either_sites: dict[int, tuple[_Either, ...]] = {}
+    either_assumed: list[bool | None] = []
+    for place, (pos, key, _) in enumerate(states[firm:], firm):
+        adds = either.added_states(pos, key)
+        otherwise = None if either.contains_reference(pos, key) else False
+        for state in adds:
+            added[pos, state] = (*added.get((pos, state), ()), place)
+        either_sites[pos] = (*either_sites.get(pos, ()), (place, frozenset(adds), otherwise))
+        # Read as the reference's base where the reference reaches the position
+        shown = reference[pos - 1].upper() if reference and pos <= len(reference) else None
+        either_assumed.append(None if shown is None else True if shown in adds else otherwise)
+    return added, either_sites, either_assumed
 
 
 def state_answers(
