@@ -247,7 +247,17 @@ recorded sha256, and eveHap's accuracy is measured on neither, so calls can diff
   some branches renamed. It is Haplogrep 3's default.
 - Newer trees exist: mitoLeaf (`mitoleaf`) and Mitotree. Neither is bundled. `evehap download`
   fetches mitoLeaf, or a tree file from an address you give, and `--tree` names it
-  ([cli.md](cli.md)). A tree file that is not a bundled tree is scored with its own weights
+  ([cli.md](cli.md)).
+- Mitotree (Maier et al. 2026, a preprint; <https://github.com/genebygene/mitotree>) is
+  FamilyTreeDNA's tree. Its licence is CC BY-NC-ND 4.0, so eveHap does not bundle,
+  redistribute or convert it: read the licence and get the tree from its authors. eveHap
+  reads a PhyloTree XML tree, so a tree file you have obtained in that format can be named
+  with `--tree`, and its weights file with `--weights`; `evehap download --url` takes one
+  from a Haplogrep 3 tree package, a `.zip` with `tree.xml` and `weights.txt`
+  ([A tree from a URL](cli.md#a-tree-from-a-url)). Its published `tree.xml` is
+  PhyloTree-style XML, a format eveHap reads. eveHap's calls on Mitotree have not been
+  measured or compared with any tool's, and no result on it is published.
+- A tree file that is not a bundled tree is scored with its own weights
   file when it has one (`--weights`, or the `weights.txt` downloaded with it), else with the
   weights of its `--tree-type`, and eveHap says so. The hotspot list of a tree's own yaml and
   Haplogrep's `rules.csv` are not read: every XML tree leaves out Haplogrep's hotspots for
@@ -293,6 +303,11 @@ A call can be one of these names: each is a node of the tree like any other.
 - Huber N, Hurmer N, Dür A, Parson W. mitoLEAF: mitochondrial DNA Lineage, Evolution,
   Annotation Framework. NAR Genom Bioinform 2025;7:lqaf079. doi:10.1093/nargab/lqaf079 (the
   `mitoleaf` tree). The tree and data: <https://forensicgenomics.github.io/mitoLeaf/>.
+- Maier PA, Runfeldt G, Estes RJ, Goloboff PA, Detsikas J, Burke AM, Sager MT, Vilar MG. 2026.
+  Mitotree: The universal human mitochondrial reference phylogeny at 10x the resolution.
+  bioRxiv preprint. doi:10.64898/2026.05.28.728540 (Mitotree, in the wording its repository
+  asks for: <https://github.com/genebygene/mitotree>, CC BY-NC-ND 4.0; not bundled, and
+  eveHap's calls on it are not measured).
 - The `rcrs17` tree: van Oven and Kayser 2009 (above), as published by genepi/phylotree-rcrs-17
   (<https://github.com/genepi/phylotree-rcrs-17>, MIT, Copyright (c) 2022 Institute of Genetic
   Epidemiology).

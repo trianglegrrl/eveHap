@@ -3656,6 +3656,15 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   from Mitotree is published before its authors approve (GOAL.md decision 3). Open, for the
   owner: an XML tree is scored with `--tree-type`'s weights, not Mitotree's own `weights.txt`;
   `rules.csv` is not read; nothing from Mitotree is committed, bundled or in a test.
+  _Owner's rulings (2027-01-02), after the note above:_ R-340, "It can be tagged without the
+  mitotree reply."; R-341, the work is non-commercial ("it's non-commercial"); R-342, which
+  supersedes R-16 ("TASKS.md only, not user docs"): asked whether user docs may name Mitotree,
+  link to its repository and cite it as its README asks, "Yes." `docs/method.md` now does.
+  Unchanged: the tree is not bundled, mirrored or converted; nothing built from it is
+  published, committed or in a test. The archive's `tree.xml` is PhyloTree-style XML, the
+  format eveHap reads: one trial on 2026-12-29 loaded it in a scratch folder, since deleted,
+  to see that it reads. No result on Mitotree is kept or published, and eveHap's calls on it
+  have not been measured or compared with any tool's.
   _Review fixes (tree-download, 2026-12-29):_ a second `--url` download is kept as "already
   there" only when it asks for what the manifest records (the URL with its query string, as a
   hash; the `--member` asked for, or none; `archive_sha256` read back), else it exits 1 naming
@@ -3718,7 +3727,9 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   compared with that one first); `--weights NAME` looked up in the data directory; a
   weights parameter in the pipelines. No Mitotree file was downloaded, and nothing made from
   one is committed or in a test; whether its `weights.txt` passes the check (its range and
-  spellings) is not known.
+  spellings) is not known. (2027-01-02, after the owner's R-340, R-341 and R-342: H12
+  itself fetched no Mitotree file and its `weights.txt` is still unchecked; the one trial
+  that read the tree, on 2026-12-29, is in the note under H11.)
   Proof, on a laptop (macOS arm64). Base 3545be0 against the branch, TSV, JSON and stderr
   compared byte for byte: the 129 golden FASTA records, `synthetic_samples.hsd` (4) and the
   two fixture BAMs on each of rcrs, rsrs and rcrs17; the hand-written tree given without
