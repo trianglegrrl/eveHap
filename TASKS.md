@@ -2952,6 +2952,8 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   **Owner decision (R-326, 2027-01-02, topic evehap-gzip-vcf):** "we should definitely support
   gzipped VCF." A VCF compressed with plain gzip is to be read, not refused. The refusal
   above (`d98c108`) is replaced by the build below.
+  _(The process and the pipe of the two notes that follow are gone: see "third build"
+  at the end of this task. What they say of rows, cuts and layouts still holds.)_
   _Done (a41-gzip-vcf, 2027-01-02, second build):_ a gzip VCF is read through a pipe
   (`evehap/adapters/vcf_gunzip.py`). pysam refuses a gzip file given by its path but reads
   a VCF from a file descriptor without asking its offset, as it reads standard input. So
@@ -3148,6 +3150,55 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
     takes the time of its bgzipped copy.
   - **A41 on the VM:** `kg2534.fasta` on `rcrs`, `3545be0` against `270f0ac`, 2,534 rows,
     32 fields, 0 differ, none warns; the A41 test file, 57 passed.
+  _Done (a41-gzip-vcf, 2027-01-02, third build, `10ed850`): read from an open descriptor,
+  the process and the pipe deleted._ Decided by the lead after the review of the second
+  build (`/tmp/b26-review/report.md`) and its challenge (`/tmp/b26-challenge/report.md`).
+  - **Why.** pysam refuses a gzip VCF given by its path and reads one given as an open
+    descriptor, on every pysam eveHap supports (0.21.0 to 0.24.1), and htslib then checks
+    each member's checksum and length itself. The challenge: 19,131 cut or bit-flipped
+    files on each of pysam 0.21.0, 0.22.1, 0.23.3 and 0.24.1 and 3,794 on macOS, none
+    read that gzip refuses; pysam may give thousands of records before it reports a cut
+    trailer, and eveHap writes none of them, since a pass's rows are held until the pass
+    ends; the same rows as bgzip on both readers and with workers; nothing seeks
+    (`fetch` is used only with an index, and a descriptor has none). The process cost
+    about 34 ms a file (500 files of 13 records: 21.5 s against 4.5 s bgzipped) and was
+    one more thing that could die and be taken for the file's end (the fault `b652809`
+    closed). So `evehap/adapters/vcf_gunzip.py` and its tests are deleted.
+  - **What it is.** `_open_vcf` opens the path itself and gives pysam the descriptor
+    under the file's name (`_NamedVcf`), closing it on the way out. When a read fails the
+    file is decompressed once more, at most 256 MiB, to say whether the gzip data "ends
+    early", "is damaged" or "has bytes after the compressed data": the words are
+    unchanged. A read error of the file system is let through as itself.
+  - **pysam says a failed read again when it closes the file**, as a TypeError from
+    0.23 on (it takes the descriptor's number for a file name) and a FileNotFoundError
+    with an old errno before. With the reviewer's prototype a zero-padded file and a read
+    error that happens once ended as "unexpected error TypeError ... (a bug in eveHap)".
+    Now: after a block that read without an error, the error at close is the file's
+    ("a VCF record cannot be read"); after a block that raised, the block's error stands.
+  - **Refused through a descriptor though `gzip -dc` reads them, each one failed row
+    and never a call** (`docs/inputs.md` lists them with what to do): zero bytes after
+    the gzip data ("the gzip data is followed by zero bytes"); a VCF gzipped twice ("the
+    VCF is compressed with gzip twice"), which is also what a bgzipped VCF that lost its
+    end and was gzipped again is, the review's open case; a gzip header over about 2,000
+    bytes, and on pysam 0.21 only a first member that is empty or a few bytes long ("not
+    a VCF or BCF file ..."). Zero padding is known by more than eight zero bytes at the
+    file's end, which sound gzip data cannot have.
+  - **The bomb guard is `vcf_text.LINE_LIMIT`, unchanged**, not the process: the
+    challenge measured 2 GiB of zeros refused in 0.6 s at 86 MB through a descriptor.
+    Three inputs are bounded by nothing, bgzipped or not, as before: one record of 1 GiB,
+    2 GiB of header lines, 2 GiB of short records.
+  - **Unchanged:** a file cut exactly between two gzip members reads as the shorter VCF
+    (B27); `is_plain_gzip` and htslib's rule for a BGZF block.
+  - **Tests.** Kept and passing unchanged: gzip against bgzip and text, the cuts, the
+    wrong checksum and length, the members, the layouts, `info`, no file written. Gone:
+    the process's (its endings, its session, the pipe, no `sys.executable`). New, failed
+    first on the second build, which read these files or called the close's error a bug:
+    each refused kind on both readers and 1 and 4 workers; three unusual sound files
+    against bgzip; a close that raises TypeError in every process of the run, made in a
+    `sitecustomize` module so that workers have it too, with a bgzipped control that is
+    called in the same run; no descriptor left open after 5 runs. The error-site
+    inventory has `_close` (no trigger: it needs a read that fails once) and a
+    zero-padded trigger.
 - [ ] **B27** Warn on a VCF whose end cannot be checked _(owner, R-339, 2027-01-02; found building B26)_  
   For a point release after 2.0.0, not 2.0.0. **Owner decision (R-339, 2027-01-02):** "Go
   with your recommendations.", in answer to the lead's question on what B26 left open: this

@@ -21,9 +21,17 @@ by its decompressed content.
 eveHap reads a VCF compressed with `bgzip` or with plain `gzip`, with the same calls, rows and
 warnings as the uncompressed file. It reads a gzip file from start to end as it is decompressed,
 without writing a copy of it, and does not use an index found beside one. If the gzip data is
-cut short or damaged, the file gets one failed row that says so, and the run exits 1: no
-sample of it is called from the part that could be read. The same holds if the process that
-decompresses it is killed (for memory, say) or cannot read the file to its end.
+cut short or damaged, or the file cannot be read to its end, the file gets one failed row that
+says so, and the run exits 1: no sample of it is called from the part that could be read.
+
+Some gzip files that `gzip -dc` reads are refused, each with one failed row and no call:
+
+| File | The row says | What to do |
+|---|---|---|
+| Zero bytes after the gzip data, as a copy from tape or in whole blocks leaves | "the gzip data is followed by zero bytes" | `gzip -dc FILE \| bgzip > bgzipped.vcf.gz` |
+| A VCF compressed with gzip twice, a bgzipped VCF compressed again with gzip included | "the VCF is compressed with gzip twice" | `gzip -dc FILE > once.vcf.gz` |
+| A gzip header of more than about 2,000 bytes (a stored file name or comment that long) | "not a VCF or BCF file, or its header is malformed or truncated" | `gzip -dc FILE \| bgzip > bgzipped.vcf.gz` |
+| With pysam 0.21 only: a first gzip member that is empty or a few bytes long | "not a VCF or BCF file, or its header is malformed or truncated" | `gzip -dc FILE \| bgzip > bgzipped.vcf.gz` |
 
 One cut cannot be seen. A gzip file may hold several members one after another (`cat a.gz b.gz`,
 or a tool that compresses in pieces), and nothing in it says how many there should be. A file

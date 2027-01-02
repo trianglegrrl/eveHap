@@ -802,14 +802,15 @@ All notable changes to eveHap are written here. The format follows
   eveHap ...)". It now gives the rows of the same VCF bgzipped or uncompressed, byte for
   byte, from `classify` and `info`, on any number of workers: compared on VCFs of 1, 2
   and 1,100 samples and on the 1000 Genomes phase 3 chrMT VCF (2,534 samples), 0 rows
-  differ. The file is decompressed into a pipe as it is read, so no copy of it is
-  written and memory does not grow with it; an index left beside it is not used. Gzip data
+  differ. The file is decompressed as it is read (htslib reads it from an open
+  descriptor), so no copy of it is written; an index left beside it is not used. Gzip data
   that is cut short or damaged is one failed row that says which, and exit 1, never a
   call from the part that could be read: 54 cut and damaged copies of a one-sample
   all-sites VCF, both readers, 108 runs, 0 calls. One cut cannot be seen by any tool, a
-  file of several gzip members cut exactly between two (`docs/inputs.md`). The file is
-  read whole only if the process that decompresses it exits 0: one that is killed, meets
-  an I/O error or ends with any other status is one failed row too. A bgzipped
+  file of several gzip members cut exactly between two (`docs/inputs.md`). A few gzip
+  files that `gzip -dc` reads are refused with one failed row in plain words: zero bytes
+  after the data, a VCF gzipped twice, a gzip header of thousands of bytes
+  (`docs/inputs.md`). A bgzipped
   VCF is read as before: 1,100 and 2,534 rows compared with the version before, 0 differ.
 - `--workers` on a multi-sample VCF: a worker process that stopped (killed for memory, a
   crash in a library) while the run was handing over the next batch ended the file with
