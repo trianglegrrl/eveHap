@@ -42,6 +42,12 @@ old and new call, score and quality label and the columns that differ.
   the 1,680 read rows, the 160 HSD and the 20 FASTA, 0 differ. Outcomes: exact 1,382 to
   1,384, ancestor 544, NA 69, wrong 5 to 3, wrong and high 0.
 
+After the rebase onto `eeda120` (B21 and B23: HSD notation, its warnings, `--notation`),
+2027-01-02, base `eeda120` against the rebased change: FASTA and HSD 2,534 on `rsrs`, the
+same 20 each and the same 1,402 rows differing; with `--notation empop` and `--notation
+phylotree`, the same 20; `rcrs` and `rcrs17`, 0 of 10,136 rows differ; the HSD warnings
+and stderr are the same on both sides.
+
 ## Measured before the build, every input scored with the new file
 
 What the floor was decided on; what the change does is the next section.

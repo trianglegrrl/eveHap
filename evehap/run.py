@@ -244,18 +244,12 @@ def check_options(input_files: Sequence[str], options: ClassifyOptions) -> Check
     return CheckedOptions(tree_type, bam_options, dmg_filter, callable_positions)
 
 
-def load_run(options: ClassifyOptions, checked: CheckedOptions, quiet: bool) -> PreparedRun:
-    """Check the reference, hash the tree and weights, and load the classifier;
-    ReferenceDataError (exit 3) if one cannot be read. Unless ``quiet``, say which tree
-    and reference are used."""
-    tree_type, root = checked.tree_type, options.root
-    # A tree named without its path is found in the data directory first (TASKS.md H11):
-    # the rows are then those of the same run given that path
-    tree, found_notes = resolve_tree(options.tree, tree_type == MITOLEAF_TREE_TYPE)
-    for note in () if quiet else found_notes:
-        say(note)
-    bam_options, dmg_filter = checked.bam_options, checked.dmg_filter
-    recorded = (
+def _recorded_options(
+    options: ClassifyOptions, checked: CheckedOptions, tree: str | None, tree_type: str
+) -> tuple[tuple[str, object], ...]:
+    """The options a row records in its ``options`` column, in order."""
+    bam_options, dmg_filter, root = checked.bam_options, checked.dmg_filter, options.root
+    return (
         ("format", options.input_format),
         ("method", "kulczynski"),  # auto is the same
         ("damage_filter", options.damage_filter),
@@ -272,6 +266,20 @@ def load_run(options: ClassifyOptions, checked: CheckedOptions, quiet: bool) -> 
         # those read by the default (TASKS.md B23)
         *((("notation", options.notation),) if options.notation else ()),
     )
+
+
+def load_run(options: ClassifyOptions, checked: CheckedOptions, quiet: bool) -> PreparedRun:
+    """Check the reference, hash the tree and weights, and load the classifier;
+    ReferenceDataError (exit 3) if one cannot be read. Unless ``quiet``, say which tree
+    and reference are used."""
+    tree_type, root = checked.tree_type, options.root
+    # A tree named without its path is found in the data directory first (TASKS.md H11):
+    # the rows are then those of the same run given that path
+    tree, found_notes = resolve_tree(options.tree, tree_type == MITOLEAF_TREE_TYPE)
+    for note in () if quiet else found_notes:
+        say(note)
+    bam_options, dmg_filter = checked.bam_options, checked.dmg_filter
+    recorded = _recorded_options(options, checked, tree, tree_type)
     # The reference is checked first, the quickest refusal; then the tree and weights
     # are hashed before anything is read, so the rows name the files as they were
     # loaded and a Ctrl-C here loses no finished row (TASKS.md G5)

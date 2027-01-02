@@ -1514,6 +1514,24 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   unchanged. Not done: the stored `rsrs` results of `validation/results/` and
   `tests/truth/simulation/results/` made again; Haplogrep 3 itself with the new file;
   CRAM input beyond the fixture.
+  _Rebased onto `empop-notation` (rsrs-weights, 2027-01-02):_ onto `eeda120` (B21, B23),
+  no conflict. `load_run` had grown past 50 lines with both branches' lines, so the tuple
+  of recorded options moved to `_recorded_options`; the rows are the same bytes. Proved on
+  a Mac, base `eeda120` against the rebased head, every column but the provenance, the
+  2,534 phase 3 sequences as FASTA and as HSD: on `rsrs` the same 20 calls move from each,
+  with the calls, scores and labels of `validation/results/a44/moved.tsv`, and 1,402 rows
+  differ (1,396 in score, 51 in label, 21 in `warnings` and `call_status`, where
+  `BACKED_OFF` goes from 42 rows to 31), as before the rebase; on `rcrs` and `rcrs17`, 0
+  of 10,136 rows differ. The HSD file again with `--notation empop` and with `--notation
+  phylotree` on `rsrs`: the same 20 move under each; on `rcrs`, 0 rows differ. The HSD
+  warnings are the same on both sides in every run (`HSD_UNALIGNED_INDEL` 1 row;
+  `AMBIGUOUS_BASE` 512 rows under `empop`), and so is what is printed to stderr. A made
+  HSD file of 600 of those lines, each with one token rewritten (a lower-case base, a
+  second base at the position, `D`, `d`): `HSD_LOWER_CASE`, `HSD_TWO_BASES` and
+  `HSD_CAPITAL_D` on 150 rows each on both sides, under the default and both notations;
+  2 calls move on `rsrs`, 0 rows differ on `rcrs`. `tests/test_planted_faults.py` and the
+  test files either branch touched, slow tests included: 3,768 passed, 1 skipped, 108
+  expected failures (B23's). The fast tier and the whole suite were not run on the Mac.
 
 - [ ] **A43** An ambiguous symbol in a mitoLeaf motif is read as "nothing here", not "either state" _(owner, 2026-12-30, R-162; found reading the papers against the loader; lead's helper reproduced on `depth-rule` 331e8ff)_  
   Not worked. For 2.0.0 final; design first, and the owner's rule before building, since it
