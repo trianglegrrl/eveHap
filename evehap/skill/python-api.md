@@ -24,7 +24,8 @@ adapter), and a `Classifier` that turns a profile into a `HaplogroupResult`.
 `evehap.classify(path, *, tree_type=None, input_format="auto", tree=None, root=None,
 damage_filter=False, library_type=None, method="auto", min_depth=None,
 min_major_fraction=None, top_n=None, sample_id=None, include_filtered=False,
-callable_bed=None, notation=None)` returns the rows `evehap classify PATH -q` writes for one input file,
+callable_bed=None, notation=None, weights=None)` returns the rows `evehap classify PATH -q`
+writes for one input file,
 as `HaplogroupResult`s, `tree` and `provenance` included: the command and the function
 share the steps that check the options, load the tree and read the input. Each keyword is
 the option of its name (`input_format` is `--format`), with its default; `tree_type=None`

@@ -97,7 +97,8 @@ records; if the file's sha256 is no longer the manifest's, that is a warning (al
 
 - A `--tree-version` on `classify`: a non-pinned tree is named by its file name.
 - Weights for a downloaded tree: a JSON tree is unweighted; an XML tree takes the
-  `--tree-type` weights, as any `--tree` does today.
+  `--tree-type` weights, as any `--tree` does today. (Since H12 a tree is scored with its
+  own weights file: `tree-own-weights.md`. A mitoLeaf tree derives its weights, A35.)
 - The tables of a non-pinned mitoLeaf version; pruning the data directory; a build cache
   (R2, dropped); changing the pinned commit or the default tree (GOAL.md decision 2).
 
@@ -113,6 +114,8 @@ records; if the file's sha256 is no longer the manifest's, that is a warning (al
   already reads. No new reader was written: `--url` with the archive, then `--tree NAME
   --tree-type rcrs`. No result of running eveHap on it is recorded here: nothing built from
   Mitotree is published before its authors approve.
+- Since H12 (`tree-own-weights.md`) the `weights.txt` of such an archive is saved with the
+  tree and scores it. What follows is as it was on 2026-12-29.
 - Not done, and the owner's to decide: Mitotree's own `weights.txt` is not used (an XML
   `--tree` is scored with the `--tree-type` weights), its `rules.csv` is not read, and its
   accuracy on eveHap is not measured. FamilyTreeDNA's own JSON endpoint is a different,

@@ -46,6 +46,14 @@ without one, 70 moved and wrong calls went from 597 to 607
 ([design/rsrs-weights.md](design/rsrs-weights.md#known-limit-a-sparse-low-depth-vcf)). For a VCF
 called from shallow reads, give `--callable-bed`: the missing coverage costs far more than
 either weights file.
+A tree file given with `--tree` can be scored with its own weights file (`--weights`, or the
+`weights.txt` that `evehap download` saved from the tree's archive; [cli.md](cli.md)). A
+mutation the file does not list weighs 5.0, the middle of Haplogrep's scale, which is why a
+weight outside 1 to 10 is refused. Such a file scores every sample, low-depth reads included:
+the 5x floor above was measured for the weights eveHap derives itself, and nothing is
+measured for a file it is given. `--weights none` scores a run with every mutation weighing
+the same.
+
 
 The best-scoring haplogroup is not always the call. These rules decide what eveHap reports:
 
@@ -224,8 +232,11 @@ recorded sha256, and eveHap's accuracy is measured on neither, so calls can diff
   some branches renamed. It is Haplogrep 3's default.
 - Newer trees exist: mitoLeaf (`mitoleaf`) and Mitotree. Neither is bundled. `evehap download`
   fetches mitoLeaf, or a tree file from an address you give, and `--tree` names it
-  ([cli.md](cli.md)). A tree file that is not a bundled tree is scored with the weights of its
-  `--tree-type`, and eveHap says so.
+  ([cli.md](cli.md)). A tree file that is not a bundled tree is scored with its own weights
+  file when it has one (`--weights`, or the `weights.txt` downloaded with it), else with the
+  weights of its `--tree-type`, and eveHap says so. The hotspot list of a tree's own yaml and
+  Haplogrep's `rules.csv` are not read: every XML tree leaves out Haplogrep's hotspots for
+  PhyloTree 17.
 
 The same sample can get a different name on each tree. On the 129 golden 1000 Genomes records,
 `rcrs` and `rcrs17` give the same name for 114: NA11893 is `V23` on `rcrs` and `V+@72` on

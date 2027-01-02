@@ -58,6 +58,10 @@ MANIFEST_TEXT = (
     "member",
     "member_requested",
     "archive_sha256",
+    # The weights.txt saved from the same archive (TASKS.md H12, evehap.tree_weights)
+    "weights_file",
+    "weights_member",
+    "weights_sha256",
 )
 
 #: The command that fetches the pinned mitoLeaf tree

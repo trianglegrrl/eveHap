@@ -22,6 +22,7 @@ from evehap.exit_codes import EXIT_INTERRUPTED
 from evehap.output.result import as_typed_line
 from evehap.tree_fetch import LATEST, PINNED, BadRequest, Fetched
 from evehap.tree_store import SHORT_COMMIT, read_manifest, source_text, versioned_tree_name
+from evehap.tree_weights import MANIFEST_SHA256, weights_name
 
 #: What each of these options does, for the refusal of one given beside another that
 #: makes it do nothing
@@ -206,7 +207,7 @@ def _url_tree(request: TreeRequest, download_dir: Path, force: bool) -> bool:
         click.echo(f"✓ Already exists at {as_typed_line(str(dest))}")
         _say_how_to_use(dest, download_dir)
         return True
-    if dest.exists() and not force:
+    if (dest.exists() or dest.with_name(weights_name(dest.name)).exists()) and not force:
         click.echo(f"  ✗ Failed: {_taken_text(dest)}", err=True)
         return False
     click.echo(f"↓ Downloading {as_typed_line(request.name)}...")
@@ -228,6 +229,8 @@ def _url_tree(request: TreeRequest, download_dir: Path, force: bool) -> bool:
 def _taken_text(dest: Path) -> str:
     """Why the file at ``dest`` is not the one a --url request asks for, what it is, and
     how to replace it: it is never reported as the tree asked for."""
+    if not dest.exists():  # only a weights file of the tree's name is there
+        dest = dest.with_name(weights_name(dest.name))
     try:
         there = source_text(dest, file_sha256(dest))
     except OSError:
@@ -236,7 +239,8 @@ def _taken_text(dest: Path) -> str:
     member = f", archive member {manifest['member']!r}" if "member" in manifest else ""
     return (
         f"{as_typed_line(str(dest))} is already there, and is not what this command asks "
-        f"for (another URL or query string, --member or --sha256, or a file changed since): "
+        f"for (another URL or query string, --member or --sha256, or a file changed or "
+        f"removed since): "
         f"it is {as_typed_line(there + member)}. Give --force to replace it, or another --name"
     )
 
@@ -249,12 +253,17 @@ def _say_saved(dest: Path, fetched: Fetched, manifest: dict[str, Any]) -> None:
         click.echo(f"     read from {as_typed_line(fetched.member)} in the archive")
         click.echo(f"     archive sha256 {manifest['archive_sha256']}")
     click.echo(f"     sha256 {manifest['sha256']}")
+    if fetched.weights_member is not None:
+        weights = as_typed_line(str(dest.with_name(weights_name(dest.name))))
+        click.echo(f"     its weights, {as_typed_line(fetched.weights_member)}, saved as {weights}")
+        click.echo(f"     weights sha256 {manifest[MANIFEST_SHA256]}")
     click.echo(f"     manifest {as_typed_line(str(dest))}.manifest.json")
 
 
 def _say_how_to_use(dest: Path, download_dir: Path) -> None:
     """The classify command that reads the tree: by name when it is in the data
-    directory, else by path. An XML tree is scored with a --tree-type's weights."""
+    directory, else by path. An XML tree is scored with the weights saved with it, else
+    with a --tree-type's."""
     try:
         by_name = download_dir.resolve() == data_dir().resolve()
     except (NoDataDirectory, OSError):
@@ -264,8 +273,16 @@ def _say_how_to_use(dest: Path, download_dir: Path) -> None:
     if dest.name.lower().endswith(".json"):
         click.echo(f"  evehap classify sample.bam --tree {tree}")
         return
+    if MANIFEST_SHA256 in (read_manifest(dest) or {}):
+        click.echo(f"  evehap classify sample.bam --tree {tree}")
+        click.echo(
+            "The tree is scored with the weights saved with it (--weights gives another "
+            "file, or none); give --root rsrs for a tree rooted at RSRS."
+        )
+        return
     click.echo(f"  evehap classify sample.bam --tree {tree} --tree-type rcrs")
     click.echo(
         "An XML tree is scored with the weights of --tree-type (rcrs, rsrs or rcrs17), not "
-        "its own; give --root rsrs for a tree rooted at RSRS."
+        "its own: give its weights file with --weights. Give --root rsrs for a tree rooted "
+        "at RSRS."
     )

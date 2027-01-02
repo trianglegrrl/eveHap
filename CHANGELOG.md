@@ -48,6 +48,25 @@ All notable changes to eveHap are written here. The format follows
   the skill's `empop-notation.md` is written from it (`scripts/notation_page.py`), and a test
   fails when the two differ. It has a section for each sentence eveHap prints about a reading
   that depends on the notation (TASKS.md B23).
+- A tree file can be scored with its own weights (TASKS.md H12). `evehap classify --tree
+  TREE --weights PATH` scores a PhyloTree XML tree with the weights file given, in
+  Haplogrep's format, as Haplogrep 3 tree packages ship one beside `tree.xml`; `--weights
+  none` scores it with every mutation weighing the same. `evehap download --url` of a `.zip`
+  archive now also saves the `weights.txt` that lies beside the tree in the archive, as
+  `<tree name>.weights.txt`, records it in the tree's manifest, and `classify --tree` then
+  scores the tree with it without being told; if that file is gone or changed the run exits
+  3. The file is checked before anything is scored (size, text, every mutation's spelling,
+  weights from 1 to 10, no mutation with two weights, at least one mutation of the tree),
+  and a warning counts the tree's mutations without a line and the lines that name no
+  mutation of the tree. The rows record the file's `weights_sha256` and `weights=` in
+  `options`. `evehap.classify(path, tree=..., weights=...)` is the same option. The file
+  scores every row, reads below 5x mean depth included. Not read: a tree package's
+  `rules.csv` and the hotspot list of its yaml. **No call moves on a bundled tree, on a
+  mitoLeaf tree, or on a tree file given without `--weights` that was not downloaded with
+  weights**: the same bytes are written as before (129 golden FASTA records, four HSD
+  samples and two BAMs on each of rcrs, rsrs and rcrs17; 2,534 FASTA records on rcrs). A
+  tree file that is scored with the weights of its `--tree-type` still is, and the warning
+  of it now names a `weights.txt` lying beside the tree and `--weights`.
 - A downloaded tree can be named without its path (TASKS.md H11). `evehap download` without
   `--outdir` writes to the data directory (`$EVEHAP_DATA_DIR`, else `$XDG_DATA_HOME/evehap`,
   else `~/.local/share/evehap`); `evehap classify --tree-type mitoleaf` without `--tree` reads

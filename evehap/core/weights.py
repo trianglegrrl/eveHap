@@ -67,7 +67,7 @@ def _read_weights(path: Path) -> dict[str, float]:
     only). A line without a weight, or whose weight is not a number, is skipped, as are
     blank and ``#`` lines."""
     weights: dict[str, float] = {}
-    with open(path) as f:
+    with open(path, encoding="utf-8") as f:
         for line in f:
             line = line.strip()
             if not line or line.startswith("#"):

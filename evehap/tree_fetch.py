@@ -7,7 +7,9 @@ eveHap records no checksum for either, so each is saved with a manifest beside i
 and the messages say it is not verified unless ``--sha256`` was given. The body is read
 within the limits of ``evehap.downloads``, checked in memory, written to a temporary file
 and renamed. A file name never comes from the server; nothing fetched is executed, and
-an archive is never unpacked: one member is read, up to its limit.
+an archive is never unpacked: the tree member is read, up to its limit, and the
+``weights.txt`` beside it, if there is one, which is checked line by line and saved under
+the tree's name (TASKS.md H12, ``evehap.tree_weights``).
 """
 
 import hashlib
@@ -49,6 +51,17 @@ from evehap.tree_store import (
     read_manifest,
     versioned_tree_name,
     write_manifest,
+)
+from evehap.tree_weights import (
+    MANIFEST_FILE,
+    MANIFEST_MEMBER,
+    MANIFEST_SHA256,
+    MAX_WEIGHTS_BYTES,
+    PACKAGE_WEIGHTS_NAME,
+    WeightsRefused,
+    checked_text,
+    weights_name,
+    weights_of_text,
 )
 
 #: The schemes a URL, and a redirect from it, may have
@@ -95,11 +108,14 @@ class BadRequest(ValueError):
 
 class Fetched(NamedTuple):
     """A tree fetched and checked, not yet saved: its bytes, what was downloaded (the
-    archive, when the tree was read out of one) and the archive member it was."""
+    archive, when the tree was read out of one) and the archive member it was; the
+    ``weights.txt`` that lay beside it in the archive, checked, and its member name."""
 
     tree: bytes
     downloaded: bytes
     member: str | None = None
+    weights: bytes | None = None
+    weights_member: str | None = None
 
 
 def checked_version(value: str) -> str:
@@ -285,34 +301,87 @@ def _tree_member(archive: zipfile.ZipFile, member: str | None) -> zipfile.ZipInf
     return chosen[0]
 
 
-def tree_from_archive(content: bytes, member: str | None, most: int) -> tuple[bytes, str]:
-    """The tree in the zip archive ``content`` and its member name: one member read, at
-    most ``most`` bytes; nothing is unpacked to disk.
+def _member_bytes(archive: zipfile.ZipFile, info: zipfile.ZipInfo, most: int, what: str) -> bytes:
+    """The member ``info`` of ``archive``, at most ``most`` bytes; ``what`` names what it
+    would be.
 
     Raises:
-        DownloadFailed: If it is not a zip, the member is not found, or it is too large
+        DownloadFailed: If it is compressed in a way eveHap does not read, or too large
     """
+    if info.compress_type not in ARCHIVE_COMPRESSIONS:
+        raise DownloadFailed(
+            f"{info.filename!r} in the archive is compressed in a way eveHap does "
+            "not read (only stored and deflated members are): unpack it yourself "
+            "and give the tree with --tree PATH"
+        )
+    if info.file_size > most:
+        raise DownloadFailed(
+            f"{info.filename!r} in the archive is {info.file_size} bytes, more than "
+            f"the {most} {what} can be"
+        )
+    with archive.open(info) as handle:
+        content = handle.read(most + 1)
+    if len(content) > most:
+        raise DownloadFailed(f"{info.filename!r} in the archive is more than {most} bytes")
+    return content
+
+
+def _weights_beside(archive: zipfile.ZipFile, tree: zipfile.ZipInfo) -> zipfile.ZipInfo | None:
+    """The one ``weights.txt`` in the directory of ``archive`` that holds the XML tree
+    member ``tree``, as a Haplogrep 3 tree package has it; None if there is none, two of
+    that name, or the tree is not XML."""
+    if not tree.filename.lower().endswith(".xml"):
+        return None
+    wanted = tree.filename.rpartition("/")[0:2]
+    beside = [
+        info
+        for info in archive.infolist()
+        if not info.is_dir()
+        and info.filename.rpartition("/")[0:2] == wanted
+        and info.filename.rpartition("/")[2] == PACKAGE_WEIGHTS_NAME
+    ]
+    return beside[0] if len(beside) == 1 else None
+
+
+def _checked_weights(content: bytes, member: str) -> bytes:
+    """``content``, the archive member ``member``, if it passes the check of a weights
+    file someone gives (``evehap.tree_weights``).
+
+    Raises:
+        DownloadFailed: If it does not: a tree is not kept with weights that cannot score it
+    """
+    try:
+        weights_of_text(checked_text(content))
+    except WeightsRefused as e:
+        raise DownloadFailed(
+            f"{member!r} in the archive, the tree's weights, cannot be used: {e}"
+        ) from e
+    return content
+
+
+def tree_from_archive(content: bytes, member: str | None, most: int) -> Fetched:
+    """The tree in the zip archive ``content`` with its member name, and the weights
+    beside it: the tree member read, at most ``most`` bytes, and its ``weights.txt``;
+    nothing is unpacked to disk.
+
+    Raises:
+        DownloadFailed: If it is not a zip, the member is not found, or it is too large;
+            if the weights beside the tree cannot be used
+    """
+    weights, weights_member = None, None
     try:
         with zipfile.ZipFile(io.BytesIO(content)) as archive:
             info = _tree_member(archive, member)
-            if info.compress_type not in ARCHIVE_COMPRESSIONS:
-                raise DownloadFailed(
-                    f"{info.filename!r} in the archive is compressed in a way eveHap does "
-                    "not read (only stored and deflated members are): unpack it yourself "
-                    "and give the tree with --tree PATH"
-                )
-            if info.file_size > most:
-                raise DownloadFailed(
-                    f"{info.filename!r} in the archive is {info.file_size} bytes, more than "
-                    f"the {most} a tree can be"
-                )
-            with archive.open(info) as handle:
-                tree = handle.read(most + 1)
+            tree = _member_bytes(archive, info, most, "a tree")
+            beside = _weights_beside(archive, info)
+            if beside is not None:
+                weights_member = beside.filename
+                weights = _member_bytes(archive, beside, MAX_WEIGHTS_BYTES, "a weights file")
     except (zipfile.BadZipFile, zlib.error, NotImplementedError, RuntimeError, EOFError) as e:
         raise DownloadFailed(f"the file is not a zip archive eveHap can read: {e}") from e
-    if len(tree) > most:
-        raise DownloadFailed(f"{info.filename!r} in the archive is more than {most} bytes")
-    return tree, info.filename
+    if weights is not None and weights_member is not None:
+        weights = _checked_weights(weights, weights_member)
+    return Fetched(tree, content, info.filename, weights, weights_member)
 
 
 def fetch_url_tree(url: str, name: str, sha256: str | None, member: str | None) -> Fetched:
@@ -331,9 +400,13 @@ def fetch_url_tree(url: str, name: str, sha256: str | None, member: str | None) 
         raise DownloadFailed(f"sha256 {found} ({len(downloaded)} bytes), expected {sha256}")
     if member is not None and not is_archive:
         raise DownloadFailed("--member names a file in a .zip archive; the URL is not one")
-    tree, inside = tree_from_archive(downloaded, member, most) if is_archive else (downloaded, None)
-    _check_tree(tree, name)
-    return Fetched(tree, downloaded, inside)
+    fetched = (
+        tree_from_archive(downloaded, member, most)
+        if is_archive
+        else Fetched(downloaded, downloaded)
+    )
+    _check_tree(fetched.tree, name)
+    return fetched
 
 
 def fetch_mitoleaf_tree(commit: str) -> Fetched:
@@ -349,10 +422,21 @@ def fetch_mitoleaf_tree(commit: str) -> Fetched:
     return Fetched(content, content)
 
 
-def save_tree(dest: Path, fetched: Fetched, record: dict[str, Any]) -> dict[str, Any]:
-    """Write the fetched tree to ``dest`` through a temporary file, then its manifest
-    (``record`` and the sha256, size, date and version); the manifest written."""
+def _write_whole(dest: Path, content: bytes) -> None:
+    """Write ``content`` to ``dest`` through a temporary file beside it, then rename."""
     part = dest.with_name(f".{dest.name}.{uuid.uuid4().hex}.part")
+    try:
+        with open(part, "xb") as handle:
+            handle.write(content)
+        os.replace(part, dest)
+    finally:
+        part.unlink(missing_ok=True)
+
+
+def save_tree(dest: Path, fetched: Fetched, record: dict[str, Any]) -> dict[str, Any]:
+    """Write the fetched tree to ``dest`` through a temporary file, the weights fetched
+    with it under the tree's name (``weights_name``), then its manifest (``record`` and
+    the sha256, size, date and version); the manifest written."""
     manifest = {
         **record,
         "file": dest.name,
@@ -364,20 +448,37 @@ def save_tree(dest: Path, fetched: Fetched, record: dict[str, Any]) -> dict[str,
     if fetched.member is not None:
         archive_sha256 = hashlib.sha256(fetched.downloaded).hexdigest()
         manifest = {**manifest, "member": fetched.member, "archive_sha256": archive_sha256}
-    try:
-        with open(part, "xb") as handle:
-            handle.write(fetched.tree)
-        os.replace(part, dest)
-    finally:
-        part.unlink(missing_ok=True)
+    if fetched.weights is not None:
+        manifest = {
+            **manifest,
+            MANIFEST_FILE: weights_name(dest.name),
+            MANIFEST_MEMBER: fetched.weights_member,
+            MANIFEST_SHA256: hashlib.sha256(fetched.weights).hexdigest(),
+        }
+        _write_whole(dest.with_name(weights_name(dest.name)), fetched.weights)
+    _write_whole(dest, fetched.tree)
     write_manifest(dest, manifest)
     return manifest
 
 
+def _weights_kept(dest: Path, manifest: dict[str, Any]) -> bool:
+    """Whether the weights the manifest of ``dest`` records are there unchanged; True when
+    it records none."""
+    recorded = manifest.get(MANIFEST_SHA256)
+    if recorded is None:
+        return True
+    try:
+        weights = dest.with_name(weights_name(dest.name)).read_bytes()
+    except OSError:
+        return False
+    return bool(hashlib.sha256(weights).hexdigest() == recorded)
+
+
 def kept_as_recorded(dest: Path, expected: dict[str, str | None]) -> bool:
-    """Whether ``dest`` is there, unchanged since its manifest was written, and the
-    manifest's fields are ``expected``. A None is not compared: only a --sha256 not given
-    is passed so, since the same request without it asks for the same file."""
+    """Whether ``dest`` is there, unchanged since its manifest was written, as are the
+    weights saved with it, and the manifest's fields are ``expected``. A None is not
+    compared: only a --sha256 not given is passed so, since the same request without it
+    asks for the same file."""
     manifest = read_manifest(dest) if dest.is_file() else None
     if manifest is None:
         return False
@@ -385,6 +486,5 @@ def kept_as_recorded(dest: Path, expected: dict[str, str | None]) -> bool:
         unchanged = hashlib.sha256(dest.read_bytes()).hexdigest() == manifest["sha256"]
     except OSError:
         return False
-    return unchanged and all(
-        manifest.get(key) == value for key, value in expected.items() if value is not None
-    )
+    asked = all(manifest.get(k) == value for k, value in expected.items() if value is not None)
+    return unchanged and _weights_kept(dest, manifest) and asked

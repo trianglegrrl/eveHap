@@ -3594,6 +3594,64 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   `tests/test_tree_weights_warning.py`). The Build 17 warning (E6) stands alone where it
   applies. No weights option was added.
 
+- [x] **H12** A tree file is scored with its own weights _(lead, 2027-01-02 UTC, owner's R-300: it stays in 2.0.0)_
+  Left open by H11: an XML `--tree` was scored with the weights of its `--tree-type`, made for
+  another tree, never with the `weights.txt` that Haplogrep 3 tree packages (and Mitotree's
+  archives) ship beside `tree.xml`. Design: `docs/design/tree-own-weights.md`.
+  _Done (tree-own-weights, 2027-01-02):_ `evehap classify --tree TREE --weights PATH|none`
+  and `evehap.classify(..., weights=...)`; `evehap download --url` of a `.zip` saves the
+  `weights.txt` beside the tree member as `<tree name>.weights.txt`, records it in the
+  manifest (`weights_file`, `weights_member`, `weights_sha256`), and `classify --tree` then
+  scores the tree with it (exit 3 if the file is gone or has another sha256; its name is
+  worked out from the tree's, never read from the manifest). Precedence: `--weights`, then
+  the recorded weights, then the `--tree-type`'s as before. A `weights.txt` merely lying
+  beside a `--tree PATH` is not read; the H11 warning names it. `--weights` without `--tree`,
+  with a mitoLeaf tree, or empty exits 2.
+  The file is untrusted (`evehap/tree_weights.py`): at most 16 MiB of UTF-8 text, each line a
+  mutation spelled as Haplogrep spells one at a position 1-16569, a tab, a weight from 1 to
+  10 (a mutation without a line weighs 5.0, which means something only on that scale), no
+  mutation with two weights, at least one line naming a mutation of the tree; else exit 3
+  and no row. Mutations of the tree without a line and lines naming no mutation of the tree
+  are counted in one warning, under `-q` too (each bundled tree with its own file: 0 of the
+  first; with another bundled tree's file: 3 to 658). The bundled files are read by the
+  lenient reader as before, now as UTF-8.
+  Output: `weights_sha256` is the file's (empty for `none`); `options` gains `weights=` only
+  on such a run. Scorers, workers and the R29 hand-over: nothing new, the weights are in
+  the classifier's table before it is handed on.
+  **For the owner to rule: no depth floor.** A file given scores every row, reads below 5x
+  included, as `Phylotree.load(tree, weights_path)` always did: the 5x floor was measured
+  for weights eveHap derives (R-39, R-312), and nothing is measured for a file it is given.
+  The other reading of R-39 (any weights but a bundled tree's are kept from low-depth
+  reads) is one condition in `Classifier.__init__`; not built.
+  Not done: `rules.csv`; the hotspot list of a tree's yaml (every XML tree leaves out
+  Haplogrep's list for PhyloTree 17; a separate task, and for Mitotree its list should be
+  compared with that one first); `--weights NAME` looked up in the data directory; a
+  weights parameter in the pipelines. No Mitotree file was downloaded, and nothing made from
+  one is committed or in a test; whether its `weights.txt` passes the check (its range and
+  spellings) is not known.
+  Proof, on a laptop (macOS arm64). Base 3545be0 against the branch, TSV, JSON and stderr
+  compared byte for byte: the 129 golden FASTA records, `synthetic_samples.hsd` (4) and the
+  two fixture BAMs on each of rcrs, rsrs and rcrs17; the hand-written tree given without
+  weights and with no `weights.txt` beside it (5); the mitoLeaf fragment (4); 2,534 FASTA
+  records (`kg2534.fasta`, sha256 6df01302...) on rcrs with 2 workers: 12 runs, 2,948 rows,
+  0 bytes differ. On the hand-written tree (`tests/fixtures/own_weights`, its README works
+  the example): 5 calls, 1 moved against `--weights none`, `between` from P2 at 0.881 to P1
+  at 0.968, both as worked by hand; against the rcrs weights the same one call moves.
+  Real data, from the CLI: Haplogrep 3's `phylotree-rcrs` package files (the bundled Build 17
+  tree and weights byte for byte, MIT, copied out as `tree.xml` and `weights.txt`) on the
+  129 golden records: with `--weights weights.txt` 129 rows, 0 differ from `--tree-type
+  rcrs17` on any field but `tree` and `options`; scored as before H12 with the rcrs weights
+  1 of 129 calls differs (NA11893: V23, with its own weights V+@72), and unweighted 4 of
+  129. Both engines (`EVEHAP_SCORER=python`) and 1 against 4 workers: the same bytes, on the
+  5 and on the 129.
+  Will conflict with `rsrs-weights` (A44, 940b52f): `evehap/run.py` (`load_run`,
+  `_tree_line`, `_provenance`'s weights, the imports), `evehap/core/weights.py` (one line
+  each, apart), `docs/outputs.md` (`weights_sha256`), `docs/python-api.md` (Weights),
+  `docs/method.md`, `evehap/skill/commands/classify.md`, `CHANGELOG.md`, `TASKS.md`. At the
+  merge `_low_depth_weights_sha256` and `_tree_line`'s "reads below 5x" note must follow the
+  weights chosen (`Weights.path`, `Weights.own`), not `TREE_TYPES[tree_type]["weights"]`: a
+  custom tree with its own weights under `--tree-type rsrs` has no stand-in.
+
 ## I. Structure
 
 - [x] **H10** Support CircularMapper's output and reference _(owner, 2026-12-09; 1.1.0 requirement)_  
