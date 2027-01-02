@@ -73,7 +73,10 @@ SENTENCES = {
 }
 #: What follows from an indel the tree writes another way: where what the tree writes holds
 #: a state of a node, and where it is hotspots only
-UNMATCHED_STATES = "nothing matches the tree's {states} and the call may be shallower"
+UNMATCHED_STATES = (
+    "nothing matches the tree's {states}; if the sample's haplogroup has a mutation in "
+    "these bases, the call may be shallower"
+)
 NO_HOTSPOT_LEFT_OUT = "the row does not leave out {tree} as a hotspot"
 #: What comes between a sentence and its link
 LEAD = {EMPOP: "How to write one:"}

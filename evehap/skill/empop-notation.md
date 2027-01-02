@@ -387,8 +387,8 @@ is read as written, the row carries `HSD_UNALIGNED_INDEL`, and stderr says, once
 such place of the sample:
 
 > 513d 514d is read where the tree writes the same bases as 513A 523d 524d. eveHap does not
-> re-align an HSD line to the tree's spelling, so nothing matches the tree's 513A and the
-> call may be shallower.
+> re-align an HSD line to the tree's spelling, so nothing matches the tree's 513A; if the
+> sample's haplogroup has a mutation in these bases, the call may be shallower.
 
 Where what the tree writes is only a hotspot, which is left out of every row, no mutation
 of the tree is unmatched and the sentence ends another way (H1+16189's motif with `16183d
@@ -400,8 +400,9 @@ of the tree is unmatched and the sentence ends another way (H1+16189's motif wit
 
 - The call is not changed by the warning. M30a's motif written `513d 514d` is `M30`; written
   `513A 523d 524d` it is `M30a`. Re-aligning the line is planned for a later version.
-- "May be shallower": the unmatched mutation may or may not be on the sample's branch. A
-  sample of F1a1a that writes `513d 514d` is F1a1a either way.
+- "If the sample's haplogroup has a mutation in these bases": often it has none, and the
+  call is right. A sample of F1a1a that writes `513d 514d` is F1a1a either way. The spelling
+  named is the tree's shortest one, which may be another haplogroup's than the sample's.
 - How it is decided, with no list of such pairs. A line is looked at if it deletes a
   position, or inserts bases, where no haplogroup and no hotspot of the tree has that. The
   bases of the 12 positions either side are then compared with every spelling the tree
@@ -414,6 +415,29 @@ of the tree is unmatched and the sentence ends another way (H1+16189's motif wit
   `310.1T 315.1C` (`311T 315.1C 315.2C`) and `309.1CT 310C` (`309.1C 315.1C`) are kept as
   written in silence. The tree has no haplogroup with the first three spellings, and the
   fourth gives up `310C`.
+- **No code does not mean the call is safe.** Each insertion or deletion that is new on a
+  branch of the default tree (263 of them) was moved to every other placement within 30
+  positions that gives the same bases, and the motif classified:
+
+  | Lines | Warned | Silent, same call | Silent, another call |
+  |---|---|---|---|
+  | Placements with no more differences than the tree's spelling | 0 | 1,183 | 4 |
+  | Placements with up to 2 more differences (the row above included) | 299 | 2,450 | 57 |
+  | Motifs with a hotspot length variant added | 377 | 2,066 | 45 |
+
+  So most silent lines keep their call, and 4, 57 and 45 lose it with no
+  `HSD_UNALIGNED_INDEL`. Read a shallow call on an HSD line with an insertion or deletion
+  against the tree's spelling yourself.
+- A line can lose a call in silence. B4d3's motif with `16185d 16186T` for its `16185T
+  16193d` is `B4d1'2'3`, with `BACKED_OFF` and no `HSD_UNALIGNED_INDEL`: the tree's spelling
+  gives up `16186T`. V27's motif with `568.1T` for `569T 573.1C` is `V`, with no code: the
+  tree writes the insertion after 573 without saying how long it is, and such an insertion
+  is not offered as a spelling. A spelling of the tree that reaches past the 12 positions,
+  and a line whose own insertion or deletion the tree has elsewhere (`309.1C` with `300C
+  303A` for U5a1a2b*'s `299.1C`), are not found either.
+- An insertion and a deletion that cancel (`312.1C 313d` is the rCRS) are kept as written in
+  silence: the tree writes nothing there. A window of more than 200 positions, which takes
+  an insertion or deletion the tree does not have every few positions, is not judged.
 - A window that is not one known sequence is not judged: a position outside the range, an
   ambiguity code, two tokens at one position, or 3107 within the 12 positions.
 - The warning is given under `--notation` too.

@@ -308,7 +308,8 @@ CLAIMS = [
     ),
     Claim(
         UNALIGNED,
-        "nothing matches the tree's STATES and the call may be shallower",
+        "nothing matches the tree's STATES; if the sample's haplogroup has a mutation in "
+        "these bases, the call may be shallower",
         "M30a",
         "513d 514d",
         "M30",

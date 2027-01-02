@@ -1965,10 +1965,10 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   _Progress (hsd-unaligned-warning, 2027-01-01):_ the warning is built
   (`evehap/core/unaligned.py`, `evehap/adapters/hsd_unaligned.py`; the rule and what it
   leaves in silence are in `docs/design/hsd-notation.md`, "An indel the tree writes
-  another way"). From the CLI on the 1000 Genomes HSD file (2,534 rows), base 0d6a84a
+  another way"). From the CLI on the 1000 Genomes HSD file (2,534 rows), base 2937688
   against the branch on `rcrs`, `rsrs`, `rcrs17` and mitoLeaf: 1 row gains the code on
-  each tree (HG01842, `513d 514d` for `513A 523d 524d`) and no other field of any row
-  differs; one worker and four give the same bytes; `EVEHAP_SCORER=python` the same rows.
+  each tree (HG01842, `513d 514d` for `513A 523d 524d`; the file has no insertions) and
+  no other field of any row differs; one worker and four give the same bytes; `EVEHAP_SCORER=python` the same rows.
   Four of the five gap 7 rows warn; H5'36 with `456.1T` does not, since the tree writes
   `456T 456.1T` itself and both spellings give the same row.
   - **Reference:** `evehap/skill/empop-notation.md`, linked from `SKILL.md`: every rule with
@@ -2594,7 +2594,18 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   xfails that name this task, the six B23 counts and two the warning adds (M37+152+151
   and H1+16189 carry `HSD_UNALIGNED_INDEL` until they are re-aligned, so 107 stay red); the warning's tests (`tests/test_hsd_unaligned.py`) then assert no
   code on those lines. On the 1000 Genomes HSD file one row of 2,534 is such a line
-  (HG01842, `513d 514d`, F1a1a either way).
+  (HG01842, `513d 514d`, F1a1a either way); that file has no insertion token.
+  _From the combined review (2027-01-02):_ the warning is silent on lines that lose their
+  call. Of the tree's own indels moved to another placement of the same bases: 4 of 1,187
+  with no more differences than the tree's spelling, 57 of 2,806 with up to 2 more, 45 of
+  2,488 motifs with a hotspot length variant. Two widenings measured, neither made in
+  2.0.0: allowing a spelling that gives up a state the line has (the 4 are B4d3 and R24
+  with `16185d 16186T` for `16185T 16193d`, which gives up `16186T`) cuts the silent
+  losses from 57 to 26 and from 45 to 6 and catches the 4, and adds 159 warnings, 70 of
+  them on lost calls, none on the 1000 Genomes file or the 1,611 motifs with an indel; it
+  reverses a rule the design chose. A reach of 14 for 12 catches 10 more of the 57 and
+  none of the 4. `568.1T` on V27 (for `569T 573.1C`) is called V with no code: the tree
+  writes 573's insertion with no stated length, which is not offered as a spelling.
 
 ## C. Validation
 

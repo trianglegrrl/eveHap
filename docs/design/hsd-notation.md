@@ -684,7 +684,16 @@ spelling of the tree is one the reader keeps: written on the line, it is read as
 trees and 17,000 lines with a planted indel it never decided.)
 
 Then X less Y is what the sentence calls read, and Y less X what the tree writes. Y less X
-is never empty: X holds an unknown indel and Y holds none.
+can be empty: an insertion and a deletion that cancel (`312.1C 313d`, `315d 315.1C`,
+`523d 524d 523.1A 523.2C`) are the sequence without them, and the tree writes nothing
+there. There is then no spelling to name and no warning (the first build said "the same
+bases as ." on such a line; found in review).
+
+**The widest window.** Windows that touch are merged, so a line with an unknown indel
+every few positions makes one window of any width, and the search goes one call deeper a
+position: 60 cancelling pairs 20 positions apart were an error row (`RecursionError`)
+where the base called H. A merged window of more than 200 positions is not judged. The
+widest on the 1000 Genomes file and on the review's 5,294 shifted and hotspot lines is 40.
 
 **Both directions** are covered by comparing bases, not positions: the tree's place may be
 5' or 3' of the line's. **A deletion of several bases** is a run of unknown positions and
@@ -733,17 +742,25 @@ re-align an HSD line to the tree's spelling, so EFFECT. See PAGE#unaligned-indel
 
 - READ is X less Y and TREE is Y less X, as HSD tokens in position order (`513d 514d`,
   `311T 315.1C`; bases inserted at one place as one token, `309.1CT`).
-- EFFECT, where TREE holds a state of a node: "nothing matches the tree's STATES and the
-  call may be shallower", STATES being those states (`513A`).
+- EFFECT, where TREE holds a state of a node: "nothing matches the tree's STATES; if the
+  sample's haplogroup has a mutation in these bases, the call may be shallower", STATES
+  being those states (`513A`).
 - EFFECT, where TREE is hotspots only (`16183d 16189C 16193.1C`, whose tree spelling is the
   hotspot `16183C`): "the row does not leave out TREE as a hotspot". No node's state is
   unmatched there, so the call is not said to be at risk.
 
-"May be shallower" is what can be said without re-aligning: the unmatched state may or
-may not be on the sample's branch. HG01842 of the 1000 Genomes file writes `513d 514d`
-and is F1a1a either way; written `513A 523d 524d` its score is 0.959, not 0.968, since
-`513A` is not F1a1a's. The sentence says what was read and what the tree writes, and
-gives no advice.
+"If the sample's haplogroup has a mutation in these bases" is the condition the review
+measured: on 676 warned lines whose true call is known, 168 lose the call, all to a
+shallower one, and on each of the 168 the true haplogroup has a mutation within the bases
+named. Most warned lines have none and keep their call: HG01842 of the 1000 Genomes file
+writes `513d 514d` and is F1a1a either way (written `513A 523d 524d` its score is 0.959,
+not 0.968, since `513A` is not F1a1a's). The condition is not "if the sample's branch has
+STATES": the spelling named is the tree's shortest, which may be another lineage's.
+M5b2b1 written `464.1A 464C` is called M5b2b, and the warning names `459.1C`, where
+M5b2b1 itself has `455.1T 460C`. Nor does the warning fire only when the named state is at
+or below the call: that would silence HG01842, the hotspot lines and that M5b2b1 line, and
+R-306 asks for a warning when the tree writes the indel elsewhere. The first build said
+"and the call may be shallower" with no condition, which was true and misleading.
 
 ### Where it sits, and the cost
 
@@ -754,7 +771,10 @@ gives no advice.
   for an HSD profile after the call, so the CLI, `evehap.classify` and every worker give
   the code; a worker's sentence is replayed by the parent in row order, as its other
   lines are.
-- The call is made before and without it: no row's haplogroup, score or list can move.
+- The call is made before and without it, so no row's haplogroup, score or list moves
+  while the search returns. That it always returns is the cap's doing: before it, a line
+  of many cancelling pairs became an error row. `inputs._classified` does not catch an
+  error of the search; the tests hold 60 and 500 pairs to the base's call.
 - The answer for a window is kept by its tokens, so rows that write the same indel the
   same way are searched once.
 
@@ -772,9 +792,10 @@ joins them.
 
 ### Measured (hsd-unaligned-warning, 2027-01-01)
 
-- The 1000 Genomes HSD file, 2,534 rows, base 0d6a84a against the branch, by the CLI on
+- The 1000 Genomes HSD file, 2,534 rows, base 2937688 against the branch, by the CLI on
   `rcrs`, `rsrs`, `rcrs17` and mitoLeaf: 1 row gains the code on each tree (HG01842, `513d
-  514d`), and no other field of any row differs. 52 rows have an unknown indel and are
+  514d`), and no other field of any row differs. The file has no insertion token at all,
+  so this count says nothing of insertions; the planted lines below do. 52 rows have an unknown indel and are
   looked at; 51 have no spelling of the tree's to name.
 - Every motif of the tree written the tree's way (`tests.truth`): `rcrs` 6,380 lines, 0
   warned; `rsrs` 5,435, 0. The `rcrs` motifs read on `rcrs17`: 1, L0d2b1b*, whose
@@ -789,3 +810,10 @@ joins them.
   are noted for each row), and the whole run is within its own spread: seven runs each,
   taken in turn on a laptop in use, have a median CPU time of 9.91 s at the base and
   9.90 s on the branch.
+- What it misses (the combined review, 2027-01-02): each of the 263 indels new on a branch
+  of `rcrs`, moved to every other placement within 30 positions that gives the same bases.
+  No more differences than the tree's spelling: 0 warned, 1,183 silent with the same call,
+  4 silent with another. Up to 2 more differences: 299, 2,450, 57. Motifs with a hotspot
+  length variant added: 377, 2,066, 45. The 4 are B4d3 and R24 with `16184d 16186T` or
+  `16185d 16186T` for `16185T 16193d`, whose tree spelling gives up `16186T`; `568.1T` on
+  V27 is called V with no code. The page says so; the widening is B25's.

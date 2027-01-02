@@ -17,7 +17,10 @@ CAPITAL_D = "HSD_CAPITAL_D"
 #: The warning code of a line whose insertion or deletion the tree writes another way
 UNALIGNED = "HSD_UNALIGNED_INDEL"
 #: What follows from it, by whether a state of a node is among what the tree writes
-UNMATCHED = "nothing matches the tree's {states} and the call may be shallower"
+UNMATCHED = (
+    "nothing matches the tree's {states}; if the sample's haplogroup has a mutation in "
+    "these bases, the call may be shallower"
+)
 NOT_LEFT_OUT = "the row does not leave out {tree} as a hotspot"
 #: The values of ``--notation``: PhyloTree's and Haplogrep's reading of an HSD line, and
 #: ISFG's and EMPOP's (TASKS.md B23, R-292)

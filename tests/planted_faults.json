@@ -21,7 +21,9 @@
   "tests/test_adapters/test_hsd_shared_reference.py",
   "tests/test_adapters/test_hsd_skipped_note.py",
   "tests/test_adapters/test_hsd_split_range.py",
-  "tests/test_adapters/test_hsd_two_tokens.py"
+  "tests/test_adapters/test_hsd_two_tokens.py",
+  "tests/test_hsd_unaligned.py",
+  "tests/test_core/test_unaligned.py"
  ],
  "faults": [
   {
@@ -2539,6 +2541,143 @@
      "file": "tests/notation_claims.py",
      "old": "        AT_3107,\n        \"neither is read: a base and a deletion\",",
      "new": "        TWO_BASES,\n        \"neither is read: a base and a deletion\","
+    }
+   ]
+  },
+  {
+   "id": "U1",
+   "what": "an HSD indel the tree writes another way: any spelling is one a tree writes (half a hotspot, a reducible pair)",
+   "edits": [
+    {
+     "file": "evehap/core/unaligned.py",
+     "old": "            if not _is_written(spelling, window, tree, reference):",
+     "new": "            if False:"
+    }
+   ]
+  },
+  {
+   "id": "U2",
+   "what": "the tree's spelling may give up a state of the tree the line has (B4d3's 16186T, 309.1CT 310C)",
+   "edits": [
+    {
+     "file": "evehap/core/unaligned.py",
+     "old": "            if not kept <= spelling or (fewest is not None and cost > fewest):",
+     "new": "            if fewest is not None and cost > fewest:"
+    }
+   ]
+  },
+  {
+   "id": "U3",
+   "what": "an insertion the tree writes with no stated length (965.XC) is an unknown indel",
+   "edits": [
+    {
+     "file": "evehap/core/unaligned.py",
+     "old": "        if not state.startswith(INSERTED):\n            return False\n        return any(",
+     "new": "        return False and any("
+    }
+   ]
+  },
+  {
+   "id": "U4",
+   "what": "of two tree spellings with as few differences, one is named",
+   "edits": [
+    {
+     "file": "evehap/core/unaligned.py",
+     "old": "    if len(best) != 1 or sample in best:",
+     "new": "    if not best or sample in best:"
+    }
+   ]
+  },
+  {
+   "id": "U5",
+   "what": "a node's local motif is taken in pieces, not whole",
+   "edits": [
+    {
+     "file": "evehap/core/unaligned.py",
+     "old": "        for spelling in _spellings(sequence, window, motif, in_window | own, reference):",
+     "new": "        for spelling in _spellings(sequence, window, frozenset(), in_window | own | motif, reference):"
+    }
+   ]
+  },
+  {
+   "id": "U6",
+   "what": "the window is 5 positions either side, not 12",
+   "edits": [
+    {
+     "file": "evehap/core/unaligned.py",
+     "old": "REACH = 12",
+     "new": "REACH = 5"
+    }
+   ]
+  },
+  {
+   "id": "U7",
+   "what": "a hotspot the tree writes is named as an unmatched state of the tree",
+   "edits": [
+    {
+     "file": "evehap/core/unaligned.py",
+     "old": "        unmatched=tuple(token for token in written if tree.is_state(token)),",
+     "new": "        unmatched=written,"
+    }
+   ]
+  },
+  {
+   "id": "U8",
+   "what": "a window that is not one known sequence (3107, a position not observed, a refused range) is judged",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd_unaligned.py",
+     "old": "        if shown is None:\n            continue\n        sample = tokens_of(shown)",
+     "new": "        if shown is None:\n            raise AssertionError('judged')\n        sample = tokens_of(shown)"
+    }
+   ]
+  },
+  {
+   "id": "U9",
+   "what": "a cancelling insertion and deletion is warned of with no tree spelling to name",
+   "edits": [
+    {
+     "file": "evehap/core/unaligned.py",
+     "old": "    if not written:  # an insertion and a deletion that cancel: the tree writes nothing there\n        return None\n",
+     "new": ""
+    }
+   ]
+  },
+  {
+   "id": "U10",
+   "what": "a merged window of any width is searched (RecursionError on many cancelling pairs)",
+   "edits": [
+    {
+     "file": "evehap/core/unaligned.py",
+     "old": "    if last - first + 1 > WIDEST:\n        return None\n",
+     "new": ""
+    }
+   ]
+  },
+  {
+   "id": "U11",
+   "what": "the unmatched ending says the call may be shallower with no condition",
+   "edits": [
+    {
+     "file": "evehap/adapters/hsd_guidance.py",
+     "old": "    \"nothing matches the tree's {states}; if the sample's haplogroup has a mutation in \"\n    \"these bases, the call may be shallower\"\n",
+     "new": "    \"nothing matches the tree's {states} and the call may be shallower\"\n"
+    }
+   ]
+  },
+  {
+   "id": "U12",
+   "what": "the page quotes the unaligned sentence without its condition",
+   "edits": [
+    {
+     "file": "docs/notation.md",
+     "old": "> re-align an HSD line to the tree's spelling, so nothing matches the tree's 513A; if the\n> sample's haplogroup has a mutation in these bases, the call may be shallower.",
+     "new": "> re-align an HSD line to the tree's spelling, so nothing matches the tree's 513A and the\n> call may be shallower."
+    },
+    {
+     "file": "evehap/skill/empop-notation.md",
+     "old": "> re-align an HSD line to the tree's spelling, so nothing matches the tree's 513A; if the\n> sample's haplogroup has a mutation in these bases, the call may be shallower.",
+     "new": "> re-align an HSD line to the tree's spelling, so nothing matches the tree's 513A and the\n> call may be shallower."
     }
    ]
   }

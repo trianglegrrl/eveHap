@@ -30,6 +30,9 @@ INSERTED = "+"
 REACH = 12
 #: More spellings of one window than this and none is named
 MOST_SPELLINGS = 64
+#: A merged window of more positions than this is not judged: only a line with an unknown
+#: indel every few positions makes one, and the search goes one call deeper a position
+WIDEST = 200
 
 
 class Respelling(NamedTuple):
@@ -293,6 +296,8 @@ def respelling(
     given up.
     """
     first, last = window
+    if last - first + 1 > WIDEST:
+        return None
     sample = tokens_of(shown)
     sequence = _sequence(sample, window, reference)
     own = frozenset(token for token in sample if not is_indel(token))
@@ -319,6 +324,8 @@ def respelling(
         return None
     (spelling,) = best
     written = tuple(sorted(spelling - sample))
+    if not written:  # an insertion and a deletion that cancel: the tree writes nothing there
+        return None
     return Respelling(
         read=tuple(sorted(sample - spelling)),
         tree=written,

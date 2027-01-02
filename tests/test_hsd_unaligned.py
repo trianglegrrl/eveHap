@@ -15,6 +15,7 @@ No expected value is eveHap's own output:
 
 from __future__ import annotations
 
+import itertools
 import os
 from pathlib import Path
 
@@ -23,6 +24,7 @@ from click.testing import CliRunner
 
 from evehap.adapters.hsd_guidance import page_link
 from evehap.cli import main
+from evehap.core.roots import rcrs_sequence
 from tests.empop_notation_forms import FORMS, Form, motif, spelled
 from tests.hsd_lines import Ran, run_lines
 from tests.truth.haplotype import all_haplotypes
@@ -33,6 +35,11 @@ HOTSPOT = "HOTSPOT_VARIANT"
 TWO_BASES = "HSD_TWO_BASES"
 LINK = page_link("unaligned-indels")
 NOT_REALIGNED = "eveHap does not re-align an HSD line to the tree's spelling, so"
+#: The call is at risk only then: most warned lines keep their call (HG01842 of the 1000
+#: Genomes file is F1a1a written either way)
+IF_IN_THESE_BASES = (
+    "if the sample's haplogroup has a mutation in these bases, the call may be shallower"
+)
 
 #: The gap 7 rows that are warned of: what the sentence names as read, what the tree writes
 #: for the same bases (the published alignment), what follows, and the row's codes
@@ -40,19 +47,19 @@ WARNED = {
     "M37+152+151:151d 152.1C": (
         "151d 152.1C",
         "151T 152C",
-        "nothing matches the tree's 151T 152C and the call may be shallower",
+        f"nothing matches the tree's 151T 152C; {IF_IN_THESE_BASES}",
         [UNALIGNED],
     ),
     "M30a:513d 514d": (
         "513d 514d",
         "513A 523d 524d",
-        "nothing matches the tree's 513A and the call may be shallower",
+        f"nothing matches the tree's 513A; {IF_IN_THESE_BASES}",
         [UNALIGNED],
     ),
     "J2a1a1a:310.1T": (
         "310.1T",
         "311T 315.1C",
-        "nothing matches the tree's 311T and the call may be shallower",
+        f"nothing matches the tree's 311T; {IF_IN_THESE_BASES}",
         [UNALIGNED],
     ),
     "H1+16189:16183d 16189C 16193.1C": (
@@ -308,6 +315,90 @@ def test_a_window_that_is_not_all_in_the_range_is_not_judged(tmp_path: Path) -> 
     out = tmp_path / "out.tsv"
     result = CliRunner().invoke(main, ["classify", str(hsd), "--output", str(out), "-q"])
     assert (result.exit_code, UNALIGNED in out.read_text(encoding="utf-8")) == (0, False)
+
+
+# --- nothing to name, and lines that are silent though a call is lost
+
+#: An insertion and a deletion that cancel: each line is H's own sequence
+CANCELLING = ["312.1C 313d", "523d 524d 523.1A 523.2C", "315d 315.1C"]
+
+
+def _position(token: str) -> int:
+    return int("".join(itertools.takewhile(str.isdigit, token)))
+
+
+def _pairs(count: int) -> str:
+    """``count`` cancelling pairs 20 positions apart, from 4800: the base at each position
+    inserted before it and the position deleted. The motif's own tokens there are left
+    out, so that no position is written twice."""
+    rcrs = rcrs_sequence()
+    positions = range(4800, 4800 + 20 * count, 20)
+    taken = set(positions) | {p - 1 for p in positions}
+    kept = [token for token in motif("H").split() if _position(token) not in taken]
+    pairs = [f"{p - 1}.1{rcrs[p - 1]} {p}d" for p in positions]
+    return " ".join([*kept, *pairs])
+
+
+@pytest.fixture(scope="module")
+def nothing(tmp_path_factory: pytest.TempPathFactory) -> Ran:
+    lines = {tokens: f"{motif('H')} {tokens}" for tokens in CANCELLING}
+    lines["60 pairs"] = _pairs(60)
+    lines["500 pairs"] = _pairs(500)
+    # B4d3's `16185T 16193d` written another way: the tree's spelling gives up `16186T`
+    lines["B4d3"] = f"{motif('B4d3', '16185T 16193d')} 16185d 16186T"
+    # V27's `569T` with the hotspot `573.1C`, written as one insertion: the tree writes
+    # the insertion after 573 without a length, which is not offered as a spelling
+    lines["V27"] = f"{motif('V27', '569T')} 568.1T"
+    return run_lines(tmp_path_factory.mktemp("nothing"), lines)
+
+
+@pytest.mark.parametrize("tokens", CANCELLING)
+def test_a_cancelling_pair_is_the_sequence_without_it(tokens: str) -> None:
+    assert spelled(f"{motif('H')} {tokens}") == spelled(motif("H"))
+
+
+@pytest.mark.parametrize("tokens", CANCELLING)
+def test_a_cancelling_pair_carries_no_code(tokens: str, nothing: Ran) -> None:
+    assert UNALIGNED not in nothing.rows[tokens]["warnings"]
+
+
+def test_no_sentence_names_nothing(nothing: Ran) -> None:
+    """Where the tree writes nothing, there is no spelling to name: no sentence with an
+    empty TREE."""
+    assert [line for line in nothing.warnings_said() if NOT_REALIGNED in line] == []
+
+
+@pytest.mark.parametrize("key", ["60 pairs", "500 pairs"])
+def test_many_cancelling_pairs_are_still_a_row(key: str, nothing: Ran) -> None:
+    """A row the reader classifies is never made an error row by the warning: a window
+    wider than ``WIDEST`` positions is not judged."""
+    assert nothing.rows[key]["status"] == "ok"
+
+
+@pytest.mark.parametrize("key", ["60 pairs", "500 pairs"])
+def test_many_cancelling_pairs_are_the_call_of_the_sequence(key: str, nothing: Ran) -> None:
+    assert nothing.rows[key]["haplogroup"] == "H"
+
+
+def test_the_silent_b4d3_line_is_the_same_bases_as_its_motif() -> None:
+    written = f"{motif('B4d3', '16185T 16193d')} 16185d 16186T"
+    assert spelled(written) == spelled(motif("B4d3"))
+
+
+def test_a_line_can_lose_its_call_with_no_code(nothing: Ran) -> None:
+    """What ``docs/notation.md`` says of the warning's silence: B4d3 written another way
+    is backed off to B4d1'2'3 and carries no HSD_UNALIGNED_INDEL."""
+    row = nothing.rows["B4d3"]
+    assert (row["haplogroup"], UNALIGNED in row["warnings"]) == ("B4d1'2'3", False)
+
+
+def test_the_silent_v27_line_is_the_same_bases_as_its_motif() -> None:
+    assert spelled(f"{motif('V27', '569T')} 568.1T") == spelled(f"{motif('V27')} 573.1C")
+
+
+def test_an_insertion_the_tree_writes_with_no_length_is_silent(nothing: Ran) -> None:
+    row = nothing.rows["V27"]
+    assert (row["haplogroup"], row["warnings"]) == ("V", [])
 
 
 # --- the option, the trees, the workers, the output
