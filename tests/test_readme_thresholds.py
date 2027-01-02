@@ -67,6 +67,7 @@ THRESHOLDS: dict[str, tuple[Any, str | Callable[[Any], str]]] = {
     "core.length_variants.UNSEEN_COST": (2667, "a repeat unit; 2000 and {} |"),
     "core.length_variants.MOST_UNREAD": (2, "| {} unread bases, 18 inserted bases |"),
     "core.length_variants.MOST_INSERTED": (18, "| 2 unread bases, {} inserted bases |"),
+    "core.length_variants.KEPT_WHOLE_FROM": (3, "| an insertion of {} bases kept whole |"),
     "core.unaligned.REACH": (12, "| {} bases either side, 64 spellings, 200 positions |"),
     "core.unaligned.MOST_SPELLINGS": (
         64,

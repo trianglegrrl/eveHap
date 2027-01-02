@@ -16,7 +16,7 @@ import pytest
 from evehap.adapters.fasta import FASTAAdapter
 from evehap.adapters.fasta_switch import FAST, REFERENCE
 from evehap.adapters.hsd import HSDAdapter
-from evehap.core.length_variants import MOST_INSERTED
+from evehap.core.length_variants import KEPT_WHOLE_FROM, MOST_INSERTED, WINDOWS
 from evehap.core.profile import AlleleProfile
 from tests.empop_notation_forms import motif, spelled
 from tests.length_variant_reading import (
@@ -123,29 +123,61 @@ def test_a_spelling_that_is_not_the_record_s_bases_is_refused() -> None:
     assert read("301.1G 303.1A") == aligned("301.1G 303.1A")
 
 
+# --- an insertion nobody publishes stays whole (review of the build; was TASKS.md A45)
+
 #: Six C inserted after 16195, past the tract's last C (MZ459839.1 and MZ460087.1): one
-#: event of the sequence, which no source writes in pieces
+#: event of the sequence, which no source writes in pieces. It came out ``16191.1CCA
+#: 16192T 16193.1CCC 16194C 16195C``, five private variants for one, and the rCRS with it
+#: fell from 1.000 high to 0.500 low
 SIX_C = " ".join(f"16195.{index}C" for index in range(1, 7))
+#: Insertions of ``KEPT_WHOLE_FROM`` bases or more that are no units of a repeat and that
+#: no tree has, each with the pieces the model made of it
+WHOLE = [
+    pytest.param(SIX_C, id="six C after 16195, in five pieces"),
+    pytest.param("8280.1G 8280.2C 8280.3A", id="8280.1GCA, as 8280.1G 8281.1A 8285.1C"),
+    pytest.param("573.1T 573.2C 573.3C 573.4C", id="573.1TCCC, as 572.1C 573T 573.1CCC"),
+]
 
 
 def test_the_reader_writes_six_inserted_c_as_one_insertion() -> None:
     assert aligned(SIX_C) == ["16195.1CCCCCC"]
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="TASKS.md A45, a known issue: it comes out 16191.1CCA 16192T 16193.1CCC 16194C "
-    "16195C, five private variants for one, and the rCRS with it falls from 1.000 high to "
-    "0.500 low (MZ459839.1, MZ460087.1; the call, H2a2a1, stays)",
-)
 @pytest.mark.parametrize("tree", ["rcrs", "rsrs"])
-def test_an_insertion_no_source_publishes_is_not_cut_into_pieces(tree: str) -> None:
-    assert read(SIX_C, tree) == ["16195.1CCCCCC"]
+@pytest.mark.parametrize("tokens", WHOLE)
+def test_an_insertion_no_source_publishes_is_not_cut_into_pieces(tokens: str, tree: str) -> None:
+    assert read(tokens, tree) == aligned(tokens)
 
 
-def test_cut_into_pieces_it_is_still_the_record_s_bases() -> None:
-    profile = classifier("rcrs").read_length_variants(profile_of(SIX_C))
-    assert sequence_of(profile) == spelled(SIX_C)
+def test_two_inserted_bases_are_still_read_as_published() -> None:
+    """Under the bound: 8 C, T, T, 5 C, which the reader writes ``309.1CT``, is Huber
+    2018's ``311T 315.1C`` with a C more, three tokens for one."""
+    assert (aligned("309.1C 311T 315.1C"), read("309.1C 311T 315.1C")) == (
+        ["309.1CT"],
+        ["309.1C", "311T", "315.1C"],
+    )
+
+
+def test_a_long_insertion_with_units_of_a_repeat_in_it_is_still_split() -> None:
+    """One more token, not two: ``5894.1AACCCC`` is two A and four C of the C run."""
+    tokens = "5894.1A 5894.2A 5899.1C 5899.2C 5899.3C 5899.4C"
+    assert (aligned(tokens), read(tokens)) == (["5894.1AACCCC"], ["5894.1AA", "5899.1CCCC"])
+
+
+@pytest.mark.parametrize("tree", ["rcrs", "rsrs"])
+def test_no_tree_inserts_as_many_bases_in_a_region_but_the_nine_base_repeat(tree: str) -> None:
+    """Where the bound comes from: the longest insertion a bundled tree has in the eleven
+    regions, units of the nine-base repeat after 8289 aside, is one base shorter. A tree
+    that has a longer one fails here, and the bound is to be looked at again."""
+    unit = "CCCCCTCTA"
+    rates = classifier(tree)._length_variants._rates
+    longest = max(
+        len(bases)
+        for anchor, bases in rates.insertions
+        if any(window.first - 1 <= anchor <= window.last for window in WINDOWS)
+        and bases != unit * (len(bases) // len(unit))
+    )
+    assert longest == KEPT_WHOLE_FROM - 1
 
 
 # --- an unread base (TASKS.md A38)

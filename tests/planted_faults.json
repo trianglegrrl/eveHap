@@ -2964,6 +2964,39 @@
      "new": "    return new\n"
     }
    ]
+  },
+  {
+   "id": "V25",
+   "what": "an insertion of three or more bases that nobody publishes is cut into pieces (MZ459839.1: six C after 16195 as five private variants, 1.000 high to 0.500 low)",
+   "edits": [
+    {
+     "file": "evehap/core/length_variants.py",
+     "old": "    if cut_into_pieces(window, old, new, rates):\n        return False\n",
+     "new": ""
+    }
+   ]
+  },
+  {
+   "id": "V26",
+   "what": "an insertion is kept whole from four bases, not three (the trees' longest in a region is two)",
+   "edits": [
+    {
+     "file": "evehap/core/length_variants.py",
+     "old": "KEPT_WHOLE_FROM = 3\n",
+     "new": "KEPT_WHOLE_FROM = 4\n"
+    }
+   ]
+  },
+  {
+   "id": "V27",
+   "what": "an insertion nobody publishes is kept whole when the new spelling has one more variant, not two (5894.1AACCCC is not read 5894.1AA 5899.1CCCC)",
+   "edits": [
+    {
+     "file": "evehap/core/length_variants.py",
+     "old": "    return whole and more >= 2\n",
+     "new": "    return whole and more >= 1\n"
+    }
+   ]
   }
  ]
 }

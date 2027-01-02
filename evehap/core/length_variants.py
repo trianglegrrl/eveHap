@@ -17,7 +17,9 @@ small, with rates counted on the tree in use:
 - a guard (``accepted``): the reader's spelling stands unless the new one has fewer
   steps (or as many, in the two C tracts with a T), or the reader's holds an indel nobody
   publishes, and never at the price of ``16189C`` or of ``310C`` turned into anything but
-  the rCRS's T. No more than ``MOST_INSERTED`` bases inserted are looked at;
+  the rCRS's T. No more than ``MOST_INSERTED`` bases inserted are looked at, and an
+  insertion of ``KEPT_WHOLE_FROM`` bases or more that nobody publishes is not cut into
+  pieces;
 - a last check (``_decided``): a spelling that does not give the record's own bases back
   is refused, whatever the guard says of it.
 
@@ -59,6 +61,12 @@ MOST_UNREAD = 2
 #: trees' longest insertion in a window is 18 bases (two units after 8289), and a longer
 #: one (an 80-base insertion at 72) is no length variant of a repeat
 MOST_INSERTED = 18
+#: An insertion of the reader's of this many bases or more that nobody publishes (no units
+#: of a listed repeat, no insertion of the tree) is not cut into pieces: the trees'
+#: longest insertion in a window, the nine-base repeat after 8289 aside, is two bases
+#: (``60.1TT``), so a longer one is no length variant the model knows, and its pieces
+#: are private variants for one event
+KEPT_WHOLE_FROM = 3
 
 
 @dataclass(frozen=True)
@@ -379,22 +387,39 @@ def unpublished_indels(
         )
         count += not unit and (first, last) not in rates.deletions
     for anchor, bases in spelling.insertions:
-        unit = any(
-            run.first <= anchor <= run.last
-            and len(bases) % len(run.motif) == 0
-            and bases == run.motif * (len(bases) // len(run.motif))
-            for run in window.runs
-        )
-        count += not unit and (anchor, bases) not in rates.insertions
+        count += not _is_published(window, anchor, bases, rates)
     return count
+
+
+def _is_published(window: Window, anchor: int, bases: str, rates: TreeRates) -> bool:
+    """Whether an insertion is whole units of a listed repeat or one the tree writes."""
+    unit = any(
+        run.first <= anchor <= run.last and bases == run.motif * (len(bases) // len(run.motif))
+        for run in window.runs
+    )
+    return unit or (anchor, bases) in rates.insertions
+
+
+def cut_into_pieces(window: Window, old: Combination, new: Combination, rates: TreeRates) -> bool:
+    """Whether ``new`` makes pieces of an insertion of the reader's that is one event: of
+    ``KEPT_WHOLE_FROM`` bases or more, nobody's published length variant, and ``new``
+    has at least two more tokens than ``old`` (one more is a repeat's units taken out of
+    it, ``5894.1AACCCC`` as ``5894.1AA 5899.1CCCC``)."""
+    whole = any(
+        len(bases) >= KEPT_WHOLE_FROM and not _is_published(window, anchor, bases, rates)
+        for anchor, bases in old.insertions
+    )
+    more = len(new.insertions) + len(new.alleles) - len(old.insertions) - len(old.alleles)
+    return whole and more >= 2
 
 
 def accepted(
     window: Window, old: Combination, new: Combination, rates: TreeRates, reference: str
 ) -> bool:
     """Whether ``new`` may take the place of the reader's ``old``: least differences,
-    unless the reader's is a spelling nobody publishes (SWGDAM 2024, 4.4), and never at
-    the price of the base a long C tract is scored with."""
+    unless the reader's is a spelling nobody publishes (SWGDAM 2024, 4.4), never at
+    the price of the base a long C tract is scored with, and never as pieces of one
+    long insertion."""
     if window.fixed is not None:
         position, base = window.fixed
         rcrs = reference[position - 1]
@@ -403,6 +428,8 @@ def accepted(
         allowed = (base,) if window.keeps_fixed else (base, rcrs)
         if was == base and now not in allowed:
             return False
+    if cut_into_pieces(window, old, new, rates):
+        return False
     if unpublished_indels(window, old, rates, reference):
         return True
     before, after = steps(window, old), steps(window, new)
