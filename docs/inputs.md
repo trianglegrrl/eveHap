@@ -40,6 +40,45 @@ reports the share of bases that match rCRS under each table.
 In an HSD file, a line starting with `#` is a comment and is skipped. So eveHap does not read a
 sample whose id starts with `#`.
 
+### `--notation phylotree|empop`
+
+An HSD line does not say which notation it is written in, and two of them use the same letters
+for different things. PhyloTree and Haplogrep write a transversion in lower case (`4763a`) and a
+deletion with `d`. ISFG and EMPOP write a mixture of a base with a deletion in lower case
+(`152c`), and use `D` for A, G or T.
+
+- Without the option, eveHap reads a lower-case transversion as the firm base. Any other
+  lower-case base is unclear and is not scored. `d` and `D` are a deletion. The row carries
+  `HSD_LOWER_CASE` or `HSD_CAPITAL_D`, and stderr says once for the file what was done.
+- `--notation phylotree` reads every base as firm whatever its case, and `d` and `D` as a
+  deletion, with no warning. This is how Haplogrep reads the file.
+- `--notation empop` reads a lower-case base as a mixture with a deletion, `D` as A, G or T, and
+  `d` as that or a deletion. Each is a mixed site that is not scored. A range with `d`
+  (`8281-8289d`) is refused aloud. The output is still written as Haplogrep writes it, and is
+  not an EMPOP profile.
+
+The option applies to every line of every HSD file in the run, and is recorded in the rows'
+`options` as `notation=`. With any other input it exits 2. Two different tokens at one
+position (`152C 152T`) are both kept under every reading, with `HSD_TWO_BASES`.
+[notation.md](notation.md) has the table of every token and the sources.
+
+### HSD lines are read as written
+
+One sequence can be written several ways in a repeat: a lost AC unit as `513d 514d` or, as the
+tree writes M30a's, as `513A 523d 524d`. eveHap reads an HSD line as written, as Haplogrep 3
+does. It moves an insertion or deletion to the 3' end of its repeat in the rCRS, and reads the
+tree's own spelling where the tree's mutations lie within a few bases of each other (`247d` as
+`247A 249d`). It does not re-align the line any further. So a line that writes an insertion or
+deletion another way than the tree does can miss that mutation and get a shallower call.
+
+When eveHap finds that a line's insertion or deletion is the same bases as a spelling the tree
+has, the row carries `HSD_UNALIGNED_INDEL`, and stderr names what was read and what the tree
+writes. The call is the one made from the line as written. No warning does not mean that the
+line is written as the tree writes it: eveHap warns only when the tree has exactly one such
+spelling. [notation.md](notation.md#unaligned-indels) says how that is decided, and
+[notation.md](notation.md#where-an-indel-is-written-3-and-phylogenetic-alignment) how the
+repeat regions are written.
+
 ## VCF coverage: gVCF and callable regions
 
 A plain VCF lists variants and never says which positions were sequenced. Two inputs say which

@@ -20,6 +20,7 @@ from typing import (
 )
 
 from evehap.adapters.bam import DEFAULT_MIN_DEPTH
+from evehap.adapters.hsd_guidance import NOTATIONS
 from evehap.adapters.vcf_calls import MIN_MAJOR_ALLELE_FRACTION
 from evehap.core.classifier import UNWEIGHTED_LOW_DEPTH, WEIGHTS_MIN_READ_DEPTH, Classifier
 from evehap.core.damage import DamageFilter
@@ -41,6 +42,7 @@ from evehap.inputs import (
     check_callable_bed,
     file_error_reason,
     refuse_include_filtered,
+    refuse_notation,
     refuse_sample_id,
     run_apart,
 )
@@ -81,6 +83,7 @@ OPTION_CHOICES: dict[str, tuple[str, ...]] = {
     "input_format": FORMAT_CHOICES,
     "root": tuple(ROOT_CHOICES),
     "library_type": LIBRARY_TYPES,
+    "notation": NOTATIONS,
 }
 
 
@@ -165,6 +168,7 @@ class ClassifyOptions(NamedTuple):
     sample_id: str | None = None
     include_filtered: bool = False
     callable_bed: str | None = None
+    notation: str | None = None
 
 
 class CheckedOptions(NamedTuple):
@@ -216,6 +220,7 @@ def check_options(input_files: Sequence[str], options: ClassifyOptions) -> Check
     )
     refuse_sample_id(options.sample_id, input_files, options.input_format)
     refuse_include_filtered(options.include_filtered, input_files, options.input_format)
+    refuse_notation(options.notation, input_files, options.input_format)
     callable_positions = check_callable_bed(options.callable_bed, input_files, options.input_format)
     if options.tree == "":
         raise OptionError(
@@ -251,6 +256,9 @@ def load_run(options: ClassifyOptions, checked: CheckedOptions, quiet: bool) -> 
         *((("tree_type", tree_type),) if tree else ()),
         *((("root", root),) if root else ()),
         *((("callable_bed", options.callable_bed),) if options.callable_bed else ()),
+        # Recorded only when given: rows read by a stated notation differ visibly from
+        # those read by the default (TASKS.md B23)
+        *((("notation", options.notation),) if options.notation else ()),
     )
     # The reference is checked first, the quickest refusal; then the tree and weights
     # are hashed before anything is read, so the rows name the files as they were
@@ -267,6 +275,7 @@ def load_run(options: ClassifyOptions, checked: CheckedOptions, quiet: bool) -> 
         options.include_filtered,
         bam_options,
         checked.callable_positions,
+        options.notation,
     )
     provenance = _naming_derived_weights(provenance, classifier.phylotree)
     return PreparedRun(classifier, dmg_filter, adapter_args, tree or tree_type, provenance)

@@ -62,6 +62,12 @@ THRESHOLDS: dict[str, tuple[Any, str | Callable[[Any], str]]] = {
     "adapters.region_alleles.EXTEND_GAP_SCORE": (-0.5, "extension {} |"),
     "adapters.region_alleles.MAX_GAPLESS_MISMATCHES": (3, "| {} mismatches |"),
     "core.tree_spellings.CLUSTER_REACH": (3, "| {} bases from an indel |"),
+    "core.unaligned.REACH": (12, "| {} bases either side, 64 spellings, 200 positions |"),
+    "core.unaligned.MOST_SPELLINGS": (
+        64,
+        "| 12 bases either side, {} spellings, 200 positions |",
+    ),
+    "core.unaligned.WIDEST": (200, "| 12 bases either side, 64 spellings, {} positions |"),
     "adapters.vcf_callers.AF_SUM_TOLERANCE": (0.01, lambda v: f"| {1 + v:.2f} |"),
     "core.damage.DEFAULT_END_POSITIONS": (3, "| {} bases |"),
     "adapters.fasta_columns.FRAGMENT_END_MARGIN": (40, "| {} bases, 8 matching |"),
@@ -149,12 +155,14 @@ THRESHOLDS: dict[str, tuple[Any, str | Callable[[Any], str]]] = {
     "adapters.array_coordinates.FIT_MARGIN": (0.10, lambda v: f"| {v * 100:.0f} points |"),
     "adapters.array_coordinates.MIN_MATCH": (0.80, "| {:.0%} | Below this share of bases"),
     "adapters.microarray.FIRST_SHIFTED_POSITION": (310, "| {} | First position the old"),
+    "adapters.hsd_line.LONGEST_RUN": (9, "| {} positions | In an HSD line, a dash"),
 }
 
 #: Numeric constants that are not thresholds, and why
 NOT_THRESHOLDS = {
     "adapters.microarray.NAMES_SHOWN": "printing",
-    "adapters.hsd.SKIPPED_SHOWN": "printing",
+    "adapters.hsd_notes.SKIPPED_SHOWN": "printing",
+    "adapters.hsd_notes.PLACEHOLDER": "the rCRS's position without a base, not a limit",
     "adapters.microarray.HEAD_LINES": "how much of a file is read to tell its format",
     # How numbers are printed (docs/outputs.md)
     "output.result.CONFIDENCE_DECIMALS": "printing",

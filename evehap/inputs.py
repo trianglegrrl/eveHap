@@ -13,7 +13,9 @@ from typing import Any, NamedTuple
 from evehap.adapters.bam import BAMAdapter
 from evehap.adapters.base import SampleProfile
 from evehap.adapters.fasta import FASTAAdapter
-from evehap.adapters.hsd import HSDAdapter
+from evehap.adapters.hsd import HSD_FORMAT, HSDAdapter
+from evehap.adapters.hsd_guidance import UNALIGNED
+from evehap.adapters.hsd_unaligned import unaligned_notes
 from evehap.adapters.microarray import MicroarrayAdapter
 from evehap.adapters.samples import describe_error
 from evehap.adapters.vcf import VCFAdapter
@@ -92,6 +94,25 @@ def refuse_include_filtered(
             )
 
 
+def refuse_notation(notation: str | None, input_files: Sequence[str], input_format: str) -> None:
+    """Refuse --notation (when given) if any input is not an HSD file: no other format is
+    written in either notation, so it would do nothing (TASKS.md B23). An input whose
+    format is unknown gets its failed row instead.
+
+    Raises:
+        OptionError: Naming the first such input and its format
+    """
+    for input_file in input_files if notation is not None else ():
+        fmt = input_format if input_format != "auto" else detect_format(input_file)
+        if fmt not in ("hsd", UNKNOWN, SAM):
+            raise OptionError(
+                "--notation says how an HSD file's polymorphisms are read; "
+                f"{as_typed_line(input_file)} is {fmt}, which is not written in either "
+                "notation, so it would do nothing; leave --notation out"
+                f"{run_apart(input_files, 'HSD files')}"
+            )
+
+
 def check_callable_bed(
     callable_bed: str | None, input_files: Sequence[str], input_format: str
 ) -> frozenset[int] | None:
@@ -125,6 +146,7 @@ def get_adapter(
     include_filtered: bool = False,
     bam_options: dict[str, Any] | None = None,
     callable_positions: frozenset[int] | None = None,
+    notation: str | None = None,
 ):
     """Get the appropriate adapter for a format. Every input is read against the bundled
     rCRS, and a CRAM is decoded with it under the CRAM's own contig name.
@@ -138,6 +160,7 @@ def get_adapter(
             min_major_fraction)
         callable_positions: VCF only: the positions the calls cover (a callable-regions
             BED, ``read_callable_bed``)
+        notation: HSD only: the convention its polymorphisms are read by (``--notation``)
 
     Returns:
         InputAdapter instance
@@ -154,7 +177,7 @@ def get_adapter(
     elif format_name == "fasta":
         return FASTAAdapter(reference_path=str(BUNDLED_REFERENCE), sample_id=sample_id)
     elif format_name == "hsd":
-        return HSDAdapter(sample_id=sample_id)
+        return HSDAdapter(sample_id=sample_id, notation=notation)
     elif format_name == "microarray":
         return MicroarrayAdapter()
     elif format_name == SAM:
@@ -419,11 +442,28 @@ def _classified(
 ) -> HaplogroupResult:
     """The classified row of one sample's profile, with its progress lines."""
     result = classifier.classify(profile)
+    if profile.source_format == HSD_FORMAT:
+        result = _warned_of_unaligned(input_file, profile, classifier, result)
     if dmg_filter is not None:
         result = warn_on_library_mismatch(input_file, dmg_filter.library, result, quiet)
     if not quiet:
         _echo_result(result)
     return result
+
+
+def _warned_of_unaligned(
+    input_file: str, profile: AlleleProfile, classifier: Classifier, result: HaplogroupResult
+) -> HaplogroupResult:
+    """``result``, or, when the HSD line writes an insertion or deletion another way than
+    the tree writes the same bases, a copy with HSD_UNALIGNED_INDEL and a line on stderr
+    for each such place (under -q too, as the line's other notes). The line is not
+    re-aligned and the call is the one already made (TASKS.md B23, R-306)."""
+    notes = unaligned_notes(input_file, profile, classifier)
+    if not notes:
+        return result
+    for note in notes:
+        say(f"  Warning: {as_typed_line(note)}")
+    return replace(result, warnings=[*result.warnings, UNALIGNED])
 
 
 def _echo_result(result: HaplogroupResult) -> None:

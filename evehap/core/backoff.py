@@ -126,7 +126,7 @@ from evehap.core.contradicted import (
 from evehap.core.indel_events import event_count, missing_positions, run_starts
 from evehap.core.phylotree import PhyloNode, Phylotree
 from evehap.core.polys import DELETED, state_of
-from evehap.core.profile import AlleleProfile
+from evehap.core.profile import AlleleProfile, other_states_apart
 from evehap.core.ranking import Ranking
 from evehap.core.roots import rcrs_sequence
 
@@ -492,6 +492,8 @@ def differences_from(profile: AlleleProfile, carries: Carries) -> Differences:
     other than rCRS's and the node expects rCRS's. A deletion of several bases is one
     difference, the node's or the sample's (``evehap.core.indel_events``, TASKS.md A34)."""
     rcrs = rcrs_sequence()
+    # read once, if a count is asked (TASKS.md B23 on A42)
+    beside = cache(partial(other_states_apart, profile.observations, rcrs, _SHOWN))
 
     def differences(states: set[StateKey]) -> int:
         expects = _by_position(states)
@@ -502,6 +504,7 @@ def differences_from(profile: AlleleProfile, carries: Carries) -> Differences:
             and obs.major_allele in _SHOWN
             and obs.major_allele != rcrs[pos - 1]
         ]
+        extra += [(pos, state) for pos, state in beside() if pos not in expects]
         starts = run_starts(pos for pos, allele in extra if allele == DELETED)
         counted = sum(1 for pos, allele in extra if allele != DELETED or pos in starts)
         return len(missing_positions(expects, carries)) + counted

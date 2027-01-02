@@ -216,6 +216,33 @@ def _combination(states: list[StateKey]) -> Combination | None:
     return Combination(tuple(sorted(alleles.items())), tuple(sorted(insertions.items())))
 
 
+def combination_of(states: Iterable[StateKey]) -> Combination | None:
+    """The states as one Combination, or None if they cannot be one sequence."""
+    return _combination(list(states))
+
+
+def local_sequence(
+    first: int,
+    last: int,
+    alleles: Mapping[int, str],
+    insertions: Mapping[int, str],
+    reference: str,
+) -> str:
+    """The sequence over reference positions ``first..last`` with the bases inserted
+    after each of them."""
+    return _local_sequence(first, last, alleles, insertions, reference)
+
+
+def shown_in(profile: AlleleProfile, first: int, last: int, reference: str) -> Combination | None:
+    """What ``profile`` reads in ``first..last`` as a Combination; None if any position
+    there is not called as one state, any insertion there is not known, or the reference
+    holds a placeholder there."""
+    if PLACEHOLDER in reference[first - 1 : last]:
+        return None
+    shown = _shown_combination(profile, Cluster(first, last, MappingProxyType({})), reference)
+    return None if shown is None else shown[1]
+
+
 def _spellings(
     first: int, last: int, combinations: set[tuple[Combination, Combination]], reference: str
 ) -> Mapping[str, Combination]:
@@ -357,9 +384,10 @@ def _shown_combination(
 def _allele(profile: AlleleProfile, position: int, reference: str) -> str | None:
     """The allele the scorer reads at ``position`` (``AlleleProfile.called_allele``);
     None where it reads none, or the observation is heteroplasmic (an ambiguity code in
-    FASTA input): such a site is not one sequence."""
+    FASTA input) or holds two states an HSD line wrote (TASKS.md B23): such a site is not
+    one sequence, so no other spelling is read over it."""
     observation = profile.observations.get(position)
-    if observation is not None and observation.is_heteroplasmic:
+    if observation is not None and (observation.is_heteroplasmic or observation.other_states):
         return None
     return profile.called_allele(position, reference)
 
@@ -381,7 +409,7 @@ def _apply(
         allele = alleles.get(position, ref)
         old = observations.get(position)
         if old is not None:
-            observations[position] = replace(old, alleles={allele: 1.0})
+            observations[position] = replace(old, alleles={allele: 1.0}, other_states=())
         elif allele != ref:
             observations[position] = AlleleObservation(
                 position, ref, {allele: 1.0}, source=profile.source_format

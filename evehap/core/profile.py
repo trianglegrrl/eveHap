@@ -6,7 +6,7 @@ from any input source (BAM, VCF, FASTA, etc.).
 
 import copy
 import math
-from collections.abc import Iterable, Mapping
+from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass
 from functools import cached_property
 from types import MappingProxyType
@@ -60,6 +60,10 @@ class AlleleObservation:
             among the reads showing the called base (soft clips counted as part of the
             read, as the damage filter counts them); None unless the BAM adapter read
             each read (``--damage-filter``)
+        other_states: The other states written at the position beside the observation's
+            own: an HSD line that writes two different tokens there (``152C 152A``) keeps
+            both, and the tree chooses (TASKS.md B23, R-286). A state the tree expects is
+            carried if it is the major allele or one of these. Empty for every other input
     """
 
     position: int
@@ -69,6 +73,7 @@ class AlleleObservation:
     quality: float | None = None
     source: str = "unknown"
     read_end_distance: int | None = None
+    other_states: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         """Validate the observation."""
@@ -130,6 +135,35 @@ class AlleleObservation:
 #: One placement of a deletion beside ambiguity codes: the observation at each position
 #: it may cover, None for one with none
 DeletionReading = dict[int, AlleleObservation | None]
+
+
+def other_states_apart(
+    observations: Mapping[int, "AlleleObservation"], reference: str, shown: Collection[str]
+) -> list[tuple[int, str]]:
+    """(position, state) where an HSD line wrote two states and the observation's own is
+    the ``reference`` base there, or is not one of ``shown``, and another of its states
+    (``AlleleObservation.other_states``) is shown and is not that base: the first such.
+    The position is then a variant of the sample though its own state is not one, as its
+    row lists it, whichever token was written first (TASKS.md B23, R-286 and R-293)."""
+    found = []
+    for position, obs in observations.items():
+        base = reference[position - 1]
+        if obs.other_states and (obs.major_allele == base or obs.major_allele not in shown):
+            apart = [state for state in obs.other_states if state in shown and state != base]
+            found += [(position, apart[0])] if apart else []
+    return found
+
+
+def other_variants(observations: Iterable[AlleleObservation]) -> list[tuple[int, str, str]]:
+    """(position, ref, state) of each other state written at a position beside its
+    observation's own (``AlleleObservation.other_states``) that is not the reference base."""
+    return [
+        (obs.position, obs.ref_allele, state)
+        for obs in observations
+        if obs.other_states
+        for state in obs.other_states
+        if state != obs.ref_allele
+    ]
 
 
 class AlleleProfile:
@@ -245,12 +279,14 @@ class AlleleProfile:
         for position in positions:
             self.mark_unobserved(position)
 
-    def add_insertion(self, anchor: int, bases: str) -> None:
+    def add_insertion(self, anchor: int, bases: str, placed: bool = False) -> None:
         """Record bases inserted after ``anchor`` (replaces any earlier record there).
 
         The insertion is stored at its 3'-most equivalent anchor in rCRS, where the
         tree's insertions are compared (``evehap.core.indels``): ``56.1T`` is kept as
-        ``60.1T``.
+        ``60.1T``. A reader that has ``placed`` it says so, and it is stored where given:
+        the HSD reader stops an insertion before a position its line lists, where the
+        sample is not the rCRS (TASKS.md B23 gap 10).
 
         Raises:
             ValueError: If the anchor is out of range or the bases are not A, C, G, T, N
@@ -260,7 +296,8 @@ class AlleleProfile:
             raise ValueError(f"Insertion anchor {anchor} out of range [1, {MTDNA_LENGTH}]")
         if not bases or not set(bases) <= INSERTED_BASES:
             raise ValueError(f"Inserted bases must be A, C, G, T or N, got {bases!r}")
-        anchor, bases = right_align_insertion(anchor, bases, rcrs_sequence())
+        if not placed:
+            anchor, bases = right_align_insertion(anchor, bases, rcrs_sequence())
         if anchor not in self.unknown_insertion_anchors:
             self.insertions[anchor] = bases
 
@@ -436,14 +473,16 @@ class AlleleProfile:
 
         Returns:
             List of tuples (position, ref_allele, alt_allele) for all
-            positions where the major allele differs from reference
+            positions where the major allele differs from reference, then each other
+            state written at a position (``AlleleObservation.other_states``) that differs
         """
         # ``is_variant``, asked here of every observation without a call for each (R15)
-        return [
+        variants = [
             (pos, obs.ref_allele, obs.major_allele)
             for pos, obs in self.observations.items()
             if obs.major_allele != obs.ref_allele
         ]
+        return variants + other_variants(self.observations.values())
 
     def __repr__(self) -> str:
         """Return string representation."""

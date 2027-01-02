@@ -78,6 +78,7 @@ SITES = {
     "adapters/hsd.py:HSDAdapter.extract_profile": 3,
     "adapters/hsd.py:HSDAdapter.chosen_rows": 1,
     "adapters/hsd.py:HSDAdapter._profile": 1,
+    "adapters/hsd_notation.py:checked": 1,
     "adapters/microarray.py:MicroarrayAdapter._read": 4,
     "adapters/region_alleles.py:_index": 1,
     "adapters/region_alleles.py:_pair": 1,
@@ -179,6 +180,7 @@ SITES = {
     "downloads.py:_check_updates": 2,
     "inputs.py:refuse_sample_id": 1,
     "inputs.py:refuse_include_filtered": 1,
+    "inputs.py:refuse_notation": 1,
     "inputs.py:check_callable_bed": 2,
     "inputs.py:get_adapter": 2,
     "worker_handover.py:handed_bytes": 1,
@@ -273,6 +275,7 @@ EXEMPT = {
         "reader: the CLI reports the message as an unexpected error (tests/test_vcf_engines.py)"
     ),
     "adapters/hsd.py:HSDAdapter.list_samples": API_ONLY,
+    "adapters/hsd_notation.py:checked": API_ONLY,
     "adapters/hsd.py:HSDAdapter.extract_profile": API_ONLY,
     "adapters/hsd.py:HSDAdapter.chosen_rows": API_ONLY,
     "worker_handover.py:handed_bytes": (

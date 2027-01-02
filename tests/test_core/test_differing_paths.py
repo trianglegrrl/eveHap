@@ -241,6 +241,13 @@ def _hsd_without_a_range(directory: Path) -> AlleleProfile:
     return hsd_profile(directory, "?", "73G", "263G")
 
 
+def _hsd_two_tokens(directory: Path) -> AlleleProfile:
+    """Two tokens at 152 and at 249, states the tree holds (TASKS.md B23)."""
+    return hsd_profile(
+        directory, "16024-16569;1-576", "73G", "152C", "152A", "249d", "249G", "263G"
+    )
+
+
 def _by_hand(directory: Path) -> AlleleProfile:
     """Every base of the sequence, each observation made here: none is a shared one."""
     read("FASTA", directory)  # so that the fast reader's observations are registered
@@ -265,6 +272,7 @@ IN_FULL = {
     "FASTA, a fragment": _fragment,
     "HSD, the control region": _hsd_control_region,
     "HSD, no range": _hsd_without_a_range,
+    "HSD, two tokens at a position": _hsd_two_tokens,
     "every observation made by hand": _by_hand,
     "a format with no shared observations": _another_format,
 }
@@ -300,6 +308,44 @@ def test_a_profile_read_in_full_is_answered_state_by_state(name: str, tmp_path: 
     scorer = scorer_of("rcrs")
     answers = scorer.state_answers(profile, profile_facts(profile).apart)
     assert (answers.carried, answers.shows_reference) == one_by_one(scorer, profile)
+
+
+TWO_TOKENS = ("73G", "152C", "152A", "249d", "249G", "263G")
+
+
+def test_a_row_with_two_tokens_at_a_position_is_read_short(tmp_path: Path) -> None:
+    assert profile_facts(hsd_profile(tmp_path, "1-16569", *TWO_TOKENS)).apart is not None
+
+
+@pytest.mark.parametrize("tokens", [TWO_TOKENS, TWO_TOKENS[::-1]], ids=["written", "reversed"])
+def test_two_tokens_read_short_are_answered_state_by_state(
+    tokens: tuple[str, ...], tmp_path: Path
+) -> None:
+    """The short reading of a whole-range row answers for both states of a position, as
+    asking each state of the profile does (TASKS.md B23)."""
+    profile = hsd_profile(tmp_path, "1-16569", *tokens)
+    scorer = scorer_of("rcrs")
+    answers = scorer.state_answers(profile, profile_facts(profile).apart)
+    assert (answers.carried, answers.shows_reference) == one_by_one(scorer, profile)
+
+
+def test_two_tokens_read_short_are_both_carried(tmp_path: Path) -> None:
+    profile = hsd_profile(tmp_path, "1-16569", *TWO_TOKENS)
+    scorer = scorer_of("rcrs")
+    answers = scorer.state_answers(profile, profile_facts(profile).apart)
+    carried = {
+        (pos, key)
+        for (pos, key, _), held in zip(scorer._ordered_informative(), answers.carried, strict=True)
+        if held and pos in (152, 249)
+    }
+    # 152A is in no motif of the tree (the weights file has no line for it), so it is no
+    # state to answer for
+    assert carried == {(152, "C"), (249, "-"), (249, "G")}
+
+
+def test_two_tokens_read_short_have_get_variants_for_variants(tmp_path: Path) -> None:
+    profile = hsd_profile(tmp_path, "1-16569", *TWO_TOKENS)
+    assert sorted(profile_facts(profile).variants) == sorted(profile.get_variants())
 
 
 def test_the_reference_reader_is_chosen_by_the_environment(

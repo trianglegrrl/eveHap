@@ -7,19 +7,29 @@ HSD files contain tab-delimited polymorphism data with notation like:
   - 523d or 523DEL (deletion at position 523)
 """
 
-import dataclasses
 import re
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Set as AbstractSet
 from functools import lru_cache
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, NamedTuple
 
 from evehap.adapters.base import InputAdapter, SampleProfile
-from evehap.adapters.deletions import placements_across_codes, right_align_deleted
+from evehap.adapters.deletions import placements_across_codes
 from evehap.adapters.fasta import IUPAC_CODES
+from evehap.adapters.hsd_guidance import EMPOP, TWO_BASES, said
+from evehap.adapters.hsd_line import Parsed, by_stored_anchor, read_states, refusals
+from evehap.adapters.hsd_notation import by_convention, checked, joined
+from evehap.adapters.hsd_notes import (
+    SKIPPED_POLYS_KEY,
+    SKIPPED_REASONS_KEY,
+    TWO_TOKENS_KEY,
+    record_deleted,
+    tokens_of,
+    with_notes,
+)
 from evehap.adapters.samples import SelectedSample, read_sample, select_samples
-from evehap.core.indels import right_align_insertion
-from evehap.core.polys import DELETED, Deletion, Insertion, State, Substitution
+from evehap.core.polys import Deletion, Insertion, State, Substitution
 from evehap.core.profile import MTDNA_LENGTH, AlleleObservation, AlleleProfile
 from evehap.core.roots import rcrs_sequence
 from evehap.core.shared_observations import register
@@ -58,6 +68,19 @@ INSERT_PATTERN = re.compile(r"^(\d+)\.(\d+)([ACGTRYSWKMBDHVN]+)$", re.IGNORECASE
 # Deletion: position(s) + d/del/DEL (e.g., "523d", "523DEL", "8281-8289d")
 DELETE_PATTERN = re.compile(r"^(\d+)(?:-(\d+))?[dD](?:EL)?$", re.IGNORECASE)
 
+# The spellings ISFG, EMPOP and SWGDAM write and Haplogrep's HSD does not (TASKS.md B21;
+# docs/notation.md has the source of each).
+# The rCRS base before the position and nothing after: no difference ("T152", ISFG 3.2)
+REFERENCE_PATTERN = re.compile(r"^([ACGT])(\d+)$", re.IGNORECASE)
+# A deletion of one base as a dash, with or without the rCRS base first ("249-", "A249-")
+DASH_PATTERN = re.compile(r"^([ACGT])?(\d+)-$", re.IGNORECASE)
+# A deletion with the deleted base before the position or after del ("A249del", "249delA")
+DELETED_BASE_PATTERN = re.compile(r"^(?:([ACGT])(\d+)del|(\d+)del([ACGT]))$", re.IGNORECASE)
+# An insertion after a dash ("-315.1C"), and with + or ins, numbered from 1 ("315+C",
+# "309+CC", "490insT")
+DASH_INSERT_PATTERN = re.compile(r"^-(\d+)\.(\d+)([ACGTRYSWKMBDHVN]+)$", re.IGNORECASE)
+PLUS_INSERT_PATTERN = re.compile(r"^(\d+)(?:\+|ins)([ACGTRYSWKMBDHVN]+)$", re.IGNORECASE)
+
 # One segment of the range column: "16024-16569" or "73"
 RANGE_PATTERN = re.compile(r"^(\d+)(?:-(\d+))?$")
 # Between range segments: ";" (Haplogrep), "," or whitespace; spaces around "-" are dropped.
@@ -81,17 +104,14 @@ MIN_HSD_COLUMNS = 2
 # QC warning codes this adapter raises (keys of evehap.output.result.QC_WARNINGS)
 NO_RANGE_WARNING = "HSD_NO_RANGE"
 SKIPPED_WARNING = "HSD_SKIPPED_POLYS"
-#: Profile metadata key: the polymorphisms skipped with SKIPPED_WARNING, as written
-SKIPPED_POLYS_KEY = "hsd_skipped_polys"
-#: How many skipped polymorphisms a note names before "and N more"
-SKIPPED_SHOWN = 5
 
 
 def parse_polymorphism(poly_str: str) -> tuple[str | None, State]:
     """Parse a polymorphism notation string.
 
     Args:
-        poly_str: Polymorphism string (e.g., "73G", "A73G", "315.1C", "523d", "8281-8289d")
+        poly_str: Polymorphism string (e.g., "73G", "A73G", "315.1C", "523d", "8281-8289d"),
+            or one of ISFG's and EMPOP's other spellings ("249-", "A249del", "315+C", "T152")
 
     Returns:
         (the reference base written before the position, or None; the typed state). A
@@ -118,7 +138,36 @@ def parse_polymorphism(poly_str: str) -> tuple[str | None, State]:
         start = int(match.group(1))
         return None, Deletion(start, int(match.group(2)) if match.group(2) else start)
 
-    raise InputError(f"Cannot parse polymorphism: {poly_str}")
+    other = _other_spelling(poly_str)
+    if other is None:
+        raise InputError(f"Cannot parse polymorphism: {poly_str}")
+    return other
+
+
+def _other_spelling(token: str) -> tuple[str | None, State] | None:
+    """``token`` as (the base written for the reference, the state) if it is one of the
+    spellings ISFG and EMPOP write and Haplogrep's HSD does not (TASKS.md B21), else None.
+    The rCRS base alone (``T152``) is that base at the position: no difference, and
+    observed. A base that is not the rCRS's is refused by the line's reader
+    (``hsd_line.refusals``), as ``A3010G`` is."""
+    match = REFERENCE_PATTERN.match(token)
+    if match:
+        return match.group(1).upper(), Substitution(int(match.group(2)), match.group(1).upper())
+    match = DASH_PATTERN.match(token)
+    if match:
+        ref = match.group(1).upper() if match.group(1) else None
+        return ref, Deletion(int(match.group(2)), int(match.group(2)))
+    match = DELETED_BASE_PATTERN.match(token)
+    if match:
+        position = int(match.group(2) or match.group(3))
+        return (match.group(1) or match.group(4)).upper(), Deletion(position, position)
+    match = DASH_INSERT_PATTERN.match(token)
+    if match:
+        return None, Insertion(int(match.group(1)), int(match.group(2)), match.group(3).upper())
+    match = PLUS_INSERT_PATTERN.match(token)
+    if match:
+        return None, Insertion(int(match.group(1)), 1, match.group(2).upper())
+    return None
 
 
 #: Range column values that say nothing about which positions were observed
@@ -267,53 +316,51 @@ def deleted_positions(deletion: Deletion, poly_str: str) -> range:
     return range(deletion.position, deletion.end + 1)
 
 
-def _unclear_calls(polymorphisms: list[str]) -> tuple[list[str], dict[int, str]]:
+def _unclear_calls(
+    polymorphisms: list[str], said: dict[int, str]
+) -> tuple[list[str], dict[int, str]]:
     """The tokens other than an ambiguity code or N (``AMBIGUOUS_PATTERN``), and the
-    bases each of those stands for by position ("" for N)."""
+    bases each of those stands for by position ("" for N), with the positions ``said``
+    unclear already. Two unclear tokens at a position join their bases (``247R 247Y``: any
+    base), so the order they are written in says nothing."""
     kept: list[str] = []
-    unclear: dict[int, str] = {}
+    unclear = dict(said)
     for token in polymorphisms:
         match = AMBIGUOUS_PATTERN.match(token.strip())
         position = int(match.group(2)) if match else 0
         if match and 1 <= position <= MTDNA_LENGTH:
-            unclear[position] = IUPAC_CODES[match.group(3).upper()]
+            bases = IUPAC_CODES[match.group(3).upper()]
+            unclear[position] = joined(unclear.get(position), bases)
         else:
             kept.append(token)
     return kept, unclear
 
 
-#: The position, or start-end span, a token names wherever it stands in the token
-NAMED_SPAN = re.compile(r"(\d+)(?:-(\d+))?")
+def _parsed(token: str) -> Parsed:
+    """``token`` as written, the base before its position and its state; no state if it
+    cannot be parsed.
 
-
-def _unreadable_positions(polymorphisms: list[str]) -> set[int]:
-    """Positions in 1-16569 named by tokens that cannot be read (``73G!``, a back
-    mutation; ``(16519C)``; ``188U``). They are skipped (HSD_SKIPPED_POLYS) and say nothing
-    usable: unobserved, not read as the reference base inside the range."""
-    positions: set[int] = set()
-    for token in polymorphisms:
-        try:
-            parse_polymorphism(token)
-            continue
-        except InputError:
-            pass
-        match = NAMED_SPAN.search(token)
-        if match is not None:
-            start = int(match.group(1))
-            end = int(match.group(2)) if match.group(2) else start
-            # clamped first: a junk span may be far longer than the genome
-            positions.update(range(max(start, 1), min(end, MTDNA_LENGTH) + 1))
-    return positions
+    Raises:
+        ValueError: If it is a deletion range that ends before it starts
+    """
+    try:
+        ref, state = parse_polymorphism(token)
+    except InputError:
+        return token, None, None
+    if isinstance(state, Deletion):
+        deleted_positions(state, token)
+    return token, ref, state
 
 
 def _beside_calls(
-    variants: dict[int, AlleleObservation], unclear: dict[int, str]
+    variants: dict[int, AlleleObservation], unclear: dict[int, str], lower: AbstractSet[int]
 ) -> tuple[dict[int, AlleleObservation], dict[int, str]]:
     """(variants, unclear) where a position has both a call and an unclear token. An
     ambiguity code beside a call (``188R 188G``) leaves a mixed site and no call: the call
-    is one reading of the code, or against it. An N beside a call leaves the call: N says
-    nothing, as a VCF's N record beside a G record."""
-    mixed = {p for p, bases in unclear.items() if bases}
+    is one reading of the code, or against it. So does a lower-case base that is unclear
+    (``lower``; ``152C 152c``, TASKS.md B23): it may be a mixture. An N beside a call leaves
+    the call: N says nothing, as a VCF's N record beside a G record."""
+    mixed = {p for p, bases in unclear.items() if bases or p in lower}
     kept = {p: obs for p, obs in variants.items() if p not in mixed}
     return kept, {p: bases for p, bases in unclear.items() if bases or p not in variants}
 
@@ -374,14 +421,26 @@ class HSDAdapter(InputAdapter):
     Polymorphisms describe differences from the rCRS reference.
     """
 
-    def __init__(self, sample_id: str | None = None) -> None:
+    def __init__(self, sample_id: str | None = None, notation: str | None = None) -> None:
         """Initialize HSD adapter.
 
         Args:
             sample_id: The one sample ``extract_profiles`` reads (None: every sample), and
                 ``extract_profile``'s default (None: the first)
+            notation: ``--notation``: the convention the polymorphisms are read by,
+                ``phylotree`` or ``empop`` (None: eveHap's default reading, with a warning
+                where the conventions differ; ``evehap.adapters.hsd_notation``)
+
+        Raises:
+            ValueError: If ``notation`` is neither
         """
         self.sample_id = sample_id
+        self.notation = checked(notation)
+
+    def file_notes(self, file_path: str) -> list[str]:
+        """What ``--notation empop`` says of the file's reading and of the output, which
+        is not an EMPOP profile (TASKS.md B23, R-287); nothing without the option."""
+        return [f"{file_path}: {said(EMPOP)}"] if self.notation == EMPOP else []
 
     def can_handle(self, file_path: str) -> bool:
         """Check if file is an HSD file."""
@@ -527,7 +586,7 @@ class HSDAdapter(InputAdapter):
         """One of ``chosen_rows`` as a sample: its profile, or why it has none, with the
         note of what its line skipped."""
         sample = self._sample_profile(sample_id, sample_data, error)
-        return _with_skipped_note(file_path, sample)
+        return with_notes(file_path, sample)
 
     def _sample_profile(
         self, sample_id: str, sample_data: dict, error: str | None
@@ -553,25 +612,21 @@ class HSDAdapter(InputAdapter):
 
         profile = AlleleProfile(sample_id=target_id, source_format=self.format_name)
         profile.mixed_site_warning = AMBIGUOUS_BASE
-        polymorphisms, unclear = _unclear_calls(sample_data.get("polymorphisms", []))
-        unreadable = _unreadable_positions(polymorphisms)
+        convention = by_convention(sample_data.get("polymorphisms", []), self.notation)
+        profile.input_warnings.extend(convention.warnings)
+        polymorphisms, unclear = _unclear_calls(convention.tokens, convention.unclear)
+        parsed = [_parsed(token) for token in polymorphisms]
+        refused, unreadable = refusals(parsed, convention.refused)
         said_unclear = frozenset(unclear.keys() | unreadable)
         if observed_range is not None and said_unclear:
             observed_range = observed_range - said_unclear
-        variant_positions, inserted, skipped = self._read_polymorphisms(
-            polymorphisms, observed_range
+        variant_positions, inserted, skipped, contradicted = read_states(
+            parsed, refused, observed_range, self.format_name
         )
-        variant_positions, unclear = _beside_calls(variant_positions, unclear)
-        # HSD lists insertions like any variant: an observed anchor without one has none
-        profile.observes_insertions = True
-        stored = _by_stored_anchor(inserted)
-        for anchor, bases in stored.items():
-            if set(bases) <= set("ACGT"):
-                profile.add_insertion(anchor, bases)
-        for anchor, bases in stored.items():
-            if not set(bases) <= set("ACGT"):
-                profile.add_unknown_insertion(anchor, bases)
-
+        lower = convention.unclear.keys()
+        variant_positions, unclear = _beside_calls(variant_positions, unclear, lower)
+        is_listed = _listed_positions(variant_positions, unclear, unreadable)
+        _add_insertions(profile, by_stored_anchor(inserted, is_listed))
         if observed_range is None:
             profile.input_warnings.append(NO_RANGE_WARNING)
         profile.observations = _observed(variant_positions, reading, said_unclear)
@@ -582,57 +637,10 @@ class HSDAdapter(InputAdapter):
         for position in unreadable - variant_positions.keys():
             profile.mark_unobserved(position)
         _keep_placements(profile, unclear)
-        if skipped:
-            profile.input_warnings.append(SKIPPED_WARNING)
-            profile.metadata[SKIPPED_POLYS_KEY] = tuple(skipped)
+        _record_two_tokens(profile, variant_positions, contradicted)
+        record_deleted(profile.metadata, variant_positions)
+        _record_skipped(profile, skipped, refused, convention.written)
         return profile
-
-    def _read_polymorphisms(
-        self, polymorphisms: list[str], observed_range: frozenset[int] | None
-    ) -> tuple[dict[int, AlleleObservation], dict[int, dict[int, str]], list[str]]:
-        """Substitution and deletion observations by position, inserted bases by anchor and
-        index, and the polymorphisms skipped (unreadable or outside 1-16569), as written.
-
-        A deletion is moved towards its 3'-most placement across unlisted positions inside
-        ``observed_range``, the only ones known to be reference, never outside it. With no
-        range (None) it is moved across any unlisted position: reporting a deletion means
-        that stretch was sequenced, so only a variant listed on the line stops it
-        (TASKS.md A24, owner decision of 2026-12-03).
-        """
-        rcrs = rcrs_sequence()
-        variants: dict[int, AlleleObservation] = {}
-        inserted: dict[int, dict[int, str]] = {}
-        deleted: list[int] = []
-        skipped: list[str] = []
-        for poly in polymorphisms:
-            try:
-                ref, state = parse_polymorphism(poly)
-            except InputError:
-                skipped.append(poly)
-                continue
-            pos = state.position
-            if isinstance(state, Deletion):
-                span = deleted_positions(state, poly)
-            else:
-                span = range(pos, pos + 1)
-            if not (1 <= span[0] and span[-1] <= MTDNA_LENGTH):
-                skipped.append(poly)
-            elif isinstance(state, Substitution):
-                variants[pos] = AlleleObservation(
-                    position=pos,
-                    ref_allele=ref or rcrs[pos - 1],
-                    alleles={state.base: 1.0},
-                    source=self.format_name,
-                )
-            elif isinstance(state, Insertion):
-                # an N or code at an index is kept over a base there, in either order
-                at_anchor = inserted.setdefault(pos, {})
-                if set(at_anchor.get(state.index, "")) <= set("ACGT"):
-                    at_anchor[state.index] = state.bases
-            else:
-                deleted.extend(span)
-        placed = _with_deletions(variants, deleted, observed_range, self.format_name)
-        return placed, inserted, skipped
 
     def _parse_hsd(self, file_path: str) -> dict[str, dict]:
         """Parse HSD file into dictionary.
@@ -703,64 +711,64 @@ def _line_data(parts: list[str]) -> dict:
     }
 
 
-def _with_deletions(
-    variants: dict[int, AlleleObservation],
-    deleted: list[int],
-    observed_range: frozenset[int] | None,
-    source: str,
-) -> dict[int, AlleleObservation]:
-    """``variants`` with a deletion at each ``deleted`` position, each run of them moved
-    to its 3'-most placement in rCRS, where the tree's deletions are compared
-    (evehap.core.indels): only across positions in ``observed_range``, or across any
-    unlisted position with no range (``HSDAdapter._read_polymorphisms``)."""
-    if not deleted:
-        return dict(variants)
-    rcrs = rcrs_sequence()
-    deletions = {
-        pos: AlleleObservation(
-            position=pos,
-            ref_allele=rcrs[pos - 1],
-            alleles={DELETED: 1.0},
-            source=source,
-        )
-        for pos in deleted
-    }
-    outside: frozenset[int] = frozenset()
-    if observed_range is not None:
-        outside = frozenset(range(1, MTDNA_LENGTH + 1)) - observed_range
-    return right_align_deleted({**variants, **deletions}, rcrs, True, outside)
+def _listed_positions(
+    variants: dict[int, AlleleObservation], unclear: dict[int, str], unreadable: AbstractSet[int]
+) -> Callable[[int], bool]:
+    """Whether a position is one the line lists as not the rCRS base: a variant, two
+    tokens, an unclear token or one that cannot be read. An insertion is not moved past
+    one (``by_stored_anchor``)."""
+
+    def is_listed(position: int) -> bool:
+        found = variants.get(position)
+        if found is not None:
+            return found.major_allele != found.ref_allele or bool(found.other_states)
+        return position in unclear or position in unreadable
+
+    return is_listed
 
 
-def _by_stored_anchor(inserted: dict[int, dict[int, str]]) -> dict[int, str]:
-    """Inserted bases by the anchor ``AlleleProfile.add_insertion`` stores them at (their
-    3'-most placement). Insertions written at two anchors of one repeat end at one
-    anchor (``59.1T`` and ``60.1T 60.2T`` at 60): their bases are joined, the 5'-most
-    anchor's first, so no inserted base is lost."""
-    rcrs = rcrs_sequence()
-    stored: dict[int, str] = {}
-    for anchor in sorted(inserted):
-        by_index = inserted[anchor]
-        bases = "".join(by_index[i] for i in sorted(by_index)).upper()
-        moved, rotated = right_align_insertion(anchor, bases, rcrs)
-        stored[moved] = stored.get(moved, "") + rotated
-    return stored
+def _record_two_tokens(
+    profile: AlleleProfile, variants: dict[int, AlleleObservation], contradicted: frozenset[int]
+) -> None:
+    """HSD_TWO_BASES on ``profile`` and, for its note, the tokens of each ``contradicted``
+    position that is still read (one said unclear too is a mixed site, not two tokens)."""
+    twice = sorted(contradicted & variants.keys()) if contradicted else ()
+    if twice:
+        profile.input_warnings.append(TWO_BASES)
+        profile.metadata[TWO_TOKENS_KEY] = tuple(tokens_of(variants[p]) for p in twice)
 
 
-def _with_skipped_note(file_path: str, sample: SampleProfile) -> SampleProfile:
-    """``sample`` with a note naming the polymorphisms its line skipped, if any: the row's
-    HSD_SKIPPED_POLYS says some were, the note says which (TASKS.md M7)."""
-    if sample.profile is None:
-        return sample
-    skipped = sample.profile.metadata.get(SKIPPED_POLYS_KEY, ())
+def _record_skipped(
+    profile: AlleleProfile,
+    skipped: list[str],
+    refused: dict[str, str],
+    written: Mapping[str, tuple[str, ...]],
+) -> None:
+    """HSD_SKIPPED_POLYS on ``profile`` and, for its note, the tokens skipped and why each
+    ``refused`` one was; nothing if none was skipped. A token the notation's rules gave the
+    reader another way (``written``: ``5752.2N`` for ``5752.2a``) is named as the line
+    writes it, which is what the user can find in the file."""
     if not skipped:
-        return sample
-    shown = ", ".join(repr(poly) for poly in skipped[:SKIPPED_SHOWN])
-    more = len(skipped) - SKIPPED_SHOWN
-    if more > 0:
-        shown += f" and {more} more"
-    note = (
-        f"{file_path}: sample {sample.sample_id!r}: skipped HSD polymorphisms that cannot be "
-        f"read or lie outside 1-{MTDNA_LENGTH}: {shown}; write each as 16519C, 315.1C or "
-        "8281-8289d"
-    )
-    return dataclasses.replace(sample, notes=sample.notes + (note,))
+        return
+    profile.input_warnings.append(SKIPPED_WARNING)
+    left = {given: list(tokens) for given, tokens in written.items()}
+    named = [left[token].pop(0) if left.get(token) else token for token in skipped]
+    profile.metadata[SKIPPED_POLYS_KEY] = tuple(named)
+    reasons = {
+        name: refused[token] for name, token in zip(named, skipped, strict=True) if token in refused
+    }
+    if reasons:
+        profile.metadata[SKIPPED_REASONS_KEY] = reasons
+
+
+def _add_insertions(profile: AlleleProfile, stored: dict[int, str]) -> None:
+    """The line's insertions on the profile, each at the anchor it is ``stored`` at
+    (``by_stored_anchor``). HSD lists insertions like any variant: an observed anchor
+    without one has none."""
+    profile.observes_insertions = True
+    for anchor, bases in stored.items():
+        if set(bases) <= set("ACGT"):
+            profile.add_insertion(anchor, bases, placed=True)
+    for anchor, bases in stored.items():
+        if not set(bases) <= set("ACGT"):
+            profile.add_unknown_insertion(anchor, bases)

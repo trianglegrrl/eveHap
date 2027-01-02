@@ -383,7 +383,11 @@ class KulczynskiScorer:
         # VCF mode: a position not in the profile is the reference allele, unless the
         # input marked it unobserved (no-call, ambiguous or heteroplasmic site)
         called = profile.called_allele(pos, self.reference if uses_reference else None)
-        return None if called is None else called == key
+        if called is None or called == key:
+            return None if called is None else True
+        # a state written beside another at the position is carried too (TASKS.md B23)
+        found = profile.observations.get(pos)
+        return found is not None and key in found.other_states
 
     def expected_states(self, node: PhyloNode) -> set[tuple[int, str]]:
         """The node's expected (position, state key) pairs."""

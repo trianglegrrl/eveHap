@@ -23,7 +23,8 @@ for result in evehap.classify("sample.bam"):
 evehap.classify(path, *, tree_type=None, input_format="auto", tree=None, root=None,
                 damage_filter=False, library_type=None, method="auto", min_depth=None,
                 min_major_fraction=None, top_n=None, sample_id=None,
-                include_filtered=False, callable_bed=None) -> list[HaplogroupResult]
+                include_filtered=False, callable_bed=None,
+                notation=None) -> list[HaplogroupResult]
 ```
 
 Each keyword is the `evehap classify` option of its name (`input_format` is `--format`),

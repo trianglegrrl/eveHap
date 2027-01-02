@@ -1,8 +1,8 @@
 # evehap install-skill
 
-Install this agent skill (SKILL.md, one file per command and python-api.md, shipped inside
-the eveHap package) into `~/.claude/skills/evehap`, where Claude Code finds personal
-skills, or into any directory.
+Install this agent skill (SKILL.md, one file per command, python-api.md, example-data.md and
+the notation reference empop-notation.md, shipped inside the eveHap package) into
+`~/.claude/skills/evehap`, where Claude Code finds personal skills, or into any directory.
 
 ## Synopsis
 
@@ -22,7 +22,7 @@ evehap install-skill [--dest DIR] [--force]
 Copies the skill files from the package (`evehap/skill/`) into `--dest` and prints:
 
 ```text
-Installed the eveHap 2.0.0rc2 skill (9 files) to <your home>/.claude/skills/evehap
+Installed the eveHap 2.0.0rc2 skill (10 files) to <your home>/.claude/skills/evehap
 ```
 
 It fills a missing or empty directory. It refuses, with one `Error: ...` line on stderr and

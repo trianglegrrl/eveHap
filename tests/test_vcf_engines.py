@@ -120,8 +120,10 @@ def test_an_adapter_takes_the_reader_named_when_it_is_made(
 
 @pytest.mark.skipif(not CI.is_file(), reason="needs a source tree")
 def test_ci_runs_the_fast_tier_with_the_reference_reader_too() -> None:
-    """``docs/design/rust-core.md``, "Two implementations": the fast tier runs on both."""
-    steps = yaml.safe_load(CI.read_text(encoding="utf-8"))["jobs"]["test"]["steps"]
+    """``docs/design/rust-core.md``, "Two implementations": the fast tier runs on both,
+    each in a job of its own (``test`` and ``test-reference``)."""
+    jobs = yaml.safe_load(CI.read_text(encoding="utf-8"))["jobs"]
+    steps = [*jobs["test"]["steps"], *jobs["test-reference"]["steps"]]
     fast = [step for step in steps if "not slow" in step.get("run", "")]
     assert [step.get("env", {}).get(ENGINE_ENV) for step in fast] == [None, "reference"]
 
@@ -416,6 +418,19 @@ def test_a_whole_number_for_a_fraction_is_a_difference() -> None:
 
 def test_comparing_puts_the_reader_back() -> None:
     before = VCFAdapter._read_profiles
+    with comparing():
+        pass
+    assert VCFAdapter._read_profiles is before
+
+
+def test_comparing_puts_back_the_reader_it_found(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The reader that was there, not the module's copy of it: a test that patches that
+    copy (the one below) would otherwise leave its patch as the adapter's reader for
+    every test after it on the worker."""
+    before = VCFAdapter._read_profiles
+    # put back when the test ends, whatever comparing() leaves
+    monkeypatch.setattr(VCFAdapter, "_read_profiles", before)
+    monkeypatch.setattr(vcf_engines, "_unwrapped_profiles", lambda self, vcf, targets: [])
     with comparing():
         pass
     assert VCFAdapter._read_profiles is before

@@ -112,7 +112,7 @@ def _moved_run(
     if absent_is_reference:
         return old - new, placed
     for p in old - new:
-        placed[p] = replace(observed[p], alleles={observed[p].ref_allele: 1.0})
+        placed[p] = replace(observed[p], alleles={observed[p].ref_allele: 1.0}, other_states=())
     return set(), placed
 
 
@@ -141,7 +141,7 @@ def _carried_codes(
         if q in mixed
     }
     placed: dict[int, AlleleObservation] = {
-        q: replace(observed[q], alleles={reference[q - 1]: 1.0})
+        q: replace(observed[q], alleles={reference[q - 1]: 1.0}, other_states=())
         for q in crossed
         if q in mixed and q not in reached and q not in carried
     }

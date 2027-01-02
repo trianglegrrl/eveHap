@@ -129,6 +129,7 @@ def _described(value: Any) -> Any:
             value.quality,
             value.source,
             value.read_end_distance,
+            value.other_states,
             value.major_allele,
         )
     if value is None or isinstance(value, (str, int, float)):

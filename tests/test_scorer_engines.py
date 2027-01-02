@@ -133,8 +133,10 @@ def test_the_unweighted_scorer_has_its_weighted_one_s_engine(
 
 @pytest.mark.skipif(not CI.is_file(), reason="needs a source tree")
 def test_ci_runs_the_fast_tier_with_the_python_scorer_too() -> None:
-    """``docs/design/rust-core.md``, "Two implementations": the fast tier runs on both."""
-    steps = yaml.safe_load(CI.read_text(encoding="utf-8"))["jobs"]["test"]["steps"]
+    """``docs/design/rust-core.md``, "Two implementations": the fast tier runs on both,
+    each in a job of its own (``test`` and ``test-reference``)."""
+    jobs = yaml.safe_load(CI.read_text(encoding="utf-8"))["jobs"]
+    steps = [*jobs["test"]["steps"], *jobs["test-reference"]["steps"]]
     fast = [step for step in steps if "not slow" in step.get("run", "")]
     assert [step.get("env", {}).get(ENGINE_ENV) for step in fast] == [None, "python"]
 

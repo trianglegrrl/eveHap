@@ -154,7 +154,7 @@ Details:
   type a `--tree` file was read as and whose weights scored it (`mitoleaf`: weights derived from
   the tree), follows when `--tree` is given;
   `root` and `callable_bed`, with the paths as given, follow when `--root` or `--callable-bed` is
-  given.
+  given; `notation` follows when `--notation` is given.
 
 ## JSON
 
@@ -298,6 +298,22 @@ program's own message, word for word, so some are long.
 For `HSD_SKIPPED_POLYS`, a warning on stderr names the skipped polymorphisms of each sample (the
 first five, then how many more) and how to write one.
 
+For `HSD_TWO_BASES`, a warning on stderr names the tokens of each sample (those of the first
+five positions, then how many more positions), says what was done with them and links the
+section of [notation.md](notation.md#two-tokens) that explains it.
+
+For `HSD_UNALIGNED_INDEL`, a warning on stderr names, for each such place of a sample, the
+tokens that were read and the tokens the tree writes for the same bases, says that the line
+was not re-aligned, and links [notation.md](notation.md#unaligned-indels). The row's call is
+the one made from the line as written.
+
+For `HSD_LOWER_CASE`, a warning on stderr says once for the file how a lower-case base was
+read, and links [notation.md](notation.md#lower-case). For `HSD_CAPITAL_D` it says once for
+the file that `D` was read as a deletion, and links [notation.md](notation.md#d-and-d). Neither
+is carried or said under `--notation`. With `--notation empop`, a warning says once for the
+file how it was read and that the output is not an EMPOP profile, and links
+[notation.md](notation.md#empop).
+
 | Code | Meaning |
 |------|---------|
 | `LOW_COVERAGE` | Coverage below 50% - the score is scaled down. |
@@ -321,6 +337,10 @@ first five, then how many more) and how to write one.
 | `ARRAY_COORDINATES_SHIFTED` | The array export's mtDNA positions fit another sequence than rCRS (the Yoruba sequence of hg18 and hg19 chrM, in older exports) and were moved to rCRS (stderr names the table and the share of bases that match rCRS under each). |
 | `ARRAY_COORDINATES_UNKNOWN` | The array export has too few mtDNA bases to tell whether its positions are on rCRS or the Yoruba sequence, and some lie at 310 or above, where the two differ: they were read as rCRS. |
 | `ARRAY_REFERENCE_MISMATCH` | Fewer than 80% of the array export's mtDNA bases match rCRS under any known coordinate table: its positions or alleles may be on another reference or strand. |
+| `HSD_LOWER_CASE` | A lower-case base in the HSD line was read by eveHap's default: unclear and not scored unless it is a transversion; --notation phylotree or empop reads one way. |
+| `HSD_CAPITAL_D` | A capital D in the HSD line was read as a deletion; ISFG and EMPOP mean A, G or T by it; --notation phylotree or empop reads one way. |
+| `HSD_TWO_BASES` | Two different tokens at one position of the HSD line were both kept: a state the called haplogroup expects counts for it; any other is listed as private, unless it is the rCRS base or an excluded hotspot. |
+| `HSD_UNALIGNED_INDEL` | An insertion or deletion of the HSD line is written another way than the tree writes the same bases; the line is not re-aligned, so a mutation of the tree may go unmatched and the call be shallower. |
 | `HSD_SKIPPED_POLYS` | HSD polymorphisms that could not be read, or lie outside 1-16569, were skipped. |
 | `TOO_FEW_SITES` | Too few informative tree positions observed - no haplogroup called. |
 | `UNWEIGHTED_LOW_DEPTH` | Reads with a mean depth below 5x on a mitoLeaf tree: scored with every mutation weighing the same, not with the weights derived from the tree; `weights_sha256` is empty on this row. A row no score decided (`TOO_FEW_SITES`, no data) does not carry it. |

@@ -213,11 +213,13 @@ def comparing() -> Iterator[Tally]:
             raise reading.outcome
         return reading.outcome
 
+    # the reader that is there now, not ``_unwrapped_profiles``: a test patches that name
+    before = VCFAdapter._read_profiles
     VCFAdapter._read_profiles = compared  # type: ignore[method-assign]
     try:
         yield tally
     finally:
-        VCFAdapter._read_profiles = _unwrapped_profiles  # type: ignore[method-assign]
+        VCFAdapter._read_profiles = before  # type: ignore[method-assign]
 
 
 # --- which lines of the fast reader a pass reached --------------------------------------------

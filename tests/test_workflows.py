@@ -273,8 +273,9 @@ def test_every_python_version_runs_the_tests_that_are_not_slow() -> None:
         assert re.search(r'-m "[^"]*not slow"', _script(_load(name)["jobs"]["test"])), name
 
 
-#: CI's suite shards (TASKS.md L16): with the 5 test jobs and lint, pipelines and
-#: installed, 18 jobs, within the 20 a free account runs at once
+#: CI's suite shards (TASKS.md L16): with the 5 test jobs (4 versions and the reference
+#: run), lint, rust, pipelines and installed, 19 jobs, within the 20 a free account runs
+#: at once
 SHARDS = 10
 
 
@@ -291,6 +292,46 @@ def test_the_whole_suite_runs_in_shards_one_job_each() -> None:
         needs = workflow["jobs"]["build"]["needs"]
         assert "suite" in needs, name
         assert "test" in needs, name
+
+
+def test_ci_runs_at_most_the_jobs_a_free_account_runs_at_once() -> None:
+    """Every job but ``build``, which waits for the others, each entry of a matrix one."""
+    jobs = _load("ci.yml")["jobs"]
+    entries = 0
+    for name, job in jobs.items():
+        matrix = job.get("strategy", {}).get("matrix", {})
+        entries += 0 if name == "build" else max([len(v) for v in matrix.values()] or [1])
+    assert entries == 19
+
+
+def test_the_reference_run_is_a_job_of_its_own() -> None:
+    """Run as a second step of ``test``, the two runs of the fast tier took 20 and about
+    26 minutes one after the other and the job ran out of its 45."""
+    scripts = [step.get("run", "") for step in _load("ci.yml")["jobs"]["test"]["steps"]]
+    assert sum("not slow" in script for script in scripts) == 1
+
+
+def test_the_reference_run_is_the_fast_tier_on_every_core() -> None:
+    script = _script(_load("ci.yml")["jobs"]["test-reference"])
+    assert re.search(r'pytest [^\n]*-n auto[^"]*-m "[^"]*not slow"', script.replace("\\\n", " "))
+
+
+def test_the_reference_run_is_on_one_python_version() -> None:
+    matrix = _load("ci.yml")["jobs"]["test-reference"]["strategy"]["matrix"]
+    assert matrix["python-version"] == ["3.12"]
+
+
+def test_the_reference_run_installs_as_the_tests_do() -> None:
+    jobs = _load("ci.yml")["jobs"]
+    installs = [
+        [step["run"] for step in jobs[name]["steps"] if step.get("name") == "Install package"]
+        for name in ("test", "test-reference")
+    ]
+    assert installs[0] == installs[1] != []
+
+
+def test_the_build_waits_for_the_reference_run() -> None:
+    assert "test-reference" in _load("ci.yml")["jobs"]["build"]["needs"]
 
 
 def test_every_job_has_a_timeout(workflow: dict[str, Any]) -> None:

@@ -7,6 +7,47 @@ All notable changes to eveHap are written here. The format follows
 
 ### Added
 
+- `evehap classify --notation phylotree|empop`, for HSD input (TASKS.md B23, R-292), and
+  the keyword `notation` of `evehap.classify` and `HSDAdapter`. An HSD line does not say
+  which notation it is written in. `phylotree` reads every base as firm whatever its case,
+  and `d` and `D` as a deletion, as Haplogrep does, with no warning of a convention. `empop`
+  reads the file as ISFG and EMPOP write it: a lower-case base or code is a mixture with a
+  deletion, `D` is A, G or T, `d` is that or a deletion (or the deletion part of the
+  mixture the other tokens at its position spell, as in `152C 152d`), each a mixed site
+  that is not scored; a range with `d` is refused aloud. The option is recorded in the
+  rows' `options` as `notation=`, and is refused with exit 2 for any input that is not an
+  HSD file. With `empop`, stderr says once for the file how it was read and that the
+  output is not an EMPOP profile. A run without the option gives the rows it gave.
+- An HSD line whose insertion or deletion is written another way than the tree writes the
+  same bases carries `HSD_UNALIGNED_INDEL`, and stderr names what was read and what the
+  tree writes (TASKS.md B23; owner, R-306: "Warn only in 2.0.0"). M30a's motif with
+  Bandelt 2008's `513d 514d` says "513d 514d is read where the tree writes the same bases
+  as 513A 523d 524d. eveHap does not re-align an HSD line to the tree's spelling, so
+  nothing matches the tree's 513A; if the sample's haplogroup has a mutation in these
+  bases, the call may be shallower." The line is not
+  re-aligned and no call moves: that is B25, for a later version. It is decided from the
+  line, the rCRS and the tree, with no list of such pairs: the bases 12 positions either
+  side of an insertion or deletion the tree does not have are compared with what each
+  haplogroup of the tree carries there. On the 2,534 rows of the 1000 Genomes HSD file, 1
+  row gains the code on each of the four trees (HG01842, `513d 514d`) and no other field
+  of any row differs; that file has no insertions. A line with no code can still lose its
+  call: of 2,806 placements of the tree's own insertions and deletions with up to two
+  more differences than the tree's spelling, 32 are called another haplogroup in silence
+  (none of the 1,187 that are as short as the tree's).
+  `docs/notation.md#unaligned-indels` says how it is decided and which lines it leaves in
+  silence.
+- The agent skill has a reference for EMPOP and ISFG notation, `empop-notation.md`: how
+  substitutions, mixtures, insertions, deletions, length variants and ranges are written,
+  each rule with its source, and which forms eveHap's HSD input reads, refuses or misreads
+  today, beside Haplogrep 3 (TASKS.md B23). `evehap install-skill` installs it. No call
+  changes: the audit's gaps are listed in TASKS.md and held as expected failures in
+  `tests/test_empop_notation.py`. The reference says that eveHap's output is not an
+  EMPOP profile (the lists leave out the length variants PhyloTree does not use) and how to
+  give EMPOP one.
+- `docs/notation.md` is that reference as a page of the documentation, and the one source:
+  the skill's `empop-notation.md` is written from it (`scripts/notation_page.py`), and a test
+  fails when the two differ. It has a section for each sentence eveHap prints about a reading
+  that depends on the notation (TASKS.md B23).
 - A downloaded tree can be named without its path (TASKS.md H11). `evehap download` without
   `--outdir` writes to the data directory (`$EVEHAP_DATA_DIR`, else `$XDG_DATA_HOME/evehap`,
   else `~/.local/share/evehap`); `evehap classify --tree-type mitoleaf` without `--tree` reads
@@ -175,6 +216,69 @@ All notable changes to eveHap are written here. The format follows
     3 calls; on made sequences it backed off at 188 haplogroups where this rule does not,
     and Haplogrep 3 calls the deeper haplogroup at 164 of them.
   - Not measured: CRAM input, and the mitoLeaf tree.
+- **The row of an HSD line with one of these tokens changes** (TASKS.md B23, B21;
+  `docs/notation.md`). On lines without them nothing moves. Against the commit before,
+  row by row on every field but provenance: the 2,534 1000 Genomes rows as HSD on `rcrs`,
+  `rsrs`, `rcrs17` and a mitoLeaf tree, 0 differ on each; the same file without `3107`
+  tokens, 2,534 rows, 0 differ; Haplogrep 3's 120 example rows, 0 differ; the 4 rows of
+  the fixture, 0 differ; the 130 rows of another local set, 2 differ, in `warnings` alone,
+  both named below.
+  - A base written before the position that is not the rCRS base (`A3010G`, `A3010A`) is
+    refused aloud: the token is skipped with `HSD_SKIPPED_POLYS`, the note on stderr says
+    why, and the position is not observed. It was read as if the base were the reference,
+    so `A3010G` listed the rCRS base as a private variant.
+  - An insertion not numbered from 1 (`5752.2A` with no `5752.1`) is refused aloud and its
+    position is not observed. It was read as `5752.1A`, which moved H40 to H40a.
+  - Two insertion tokens that give different bases for one inserted place (`5752.1A
+    5752.1C`, `5752.1A 5752.1AA`, `309.1CC 309.2C`) are refused aloud, in either order. The
+    last token won in silence, so the call depended on the order (H40 or H40a). Haplogrep
+    3.3.2 stops on such a file.
+  - An insertion written 5' of a variant the line lists (`16191.1C 16192T`, `5748.1A
+    5750G`) is moved 3' along the rCRS up to that position and no further. It was moved past
+    it, which stored another sequence: `16191.1C 16192T` became the hotspot `16193.1C` and
+    was left out, and H40 with `5748.1A 5750G` was called H40a. A FASTA record of such a
+    sequence is not changed by this (TASKS.md B23 gap 6).
+  - Two different tokens at one position (`152C 152T`, `152C 152A`, `152C 152d`) are both
+    kept, in either order, as Haplogrep 3 keeps them (TASKS.md B23, R-286, R-293): a state
+    the called haplogroup expects counts for it, and any other is listed as private unless
+    it is the rCRS base or an excluded hotspot. The row carries the new warning
+    `HSD_TWO_BASES` and stderr names the tokens, with a link to `docs/notation.md`. The
+    last base won in silence and a deletion won over a base, so H's motif with `152C 152T`
+    was `H` and with `152T 152C` was `H+152`. 2 of the 130 rows write such a pair (`16183C
+    16183d`): their `warnings` gain `HSD_TWO_BASES` and no other field changes.
+    At 3107, the rCRS's placeholder, nothing written is read, and the sentence for two
+    tokens there (`3107C 3107T`) says so.
+  - A lower-case base is read by one rule (TASKS.md B23, R-284), with the new warning
+    `HSD_LOWER_CASE` and a sentence on stderr once for the file: the rCRS base (`249a`,
+    `c299`), a transition from it (`152c`, `3010a`) or an inserted base (`5752.1a`) in
+    lower case is unclear and not scored, since ISFG and EMPOP write a mixture with a
+    deletion so; a lower-case transversion (`4763a`) is the firm base, as PhyloTree
+    writes it. Every lower-case base was read as firm in silence, so H's motif with `152c`
+    was `H+152`; `c299` was skipped as unreadable. A firm token beside an unclear one
+    (`152C 152c`) leaves the position unclear. No row of the five sets has a lower-case
+    base.
+  - A deletion written with a capital `D` (`249D`, `8281-8289D`) is read as before, as a
+    deletion, and its row now carries the new warning `HSD_CAPITAL_D`, with a sentence on
+    stderr once for the file (TASKS.md B23, R-285): in ISFG and EMPOP notation `D` is A, G
+    or T. `249d`, `249DEL` and `249del` carry no warning. No row of the five sets has one.
+  - The spellings ISFG, EMPOP and SWGDAM write and Haplogrep's HSD does not are read
+    (TASKS.md B21): a deletion as `249-`, `A249-`, `249delA` or `A249del` (a nine-base
+    deletion written `8281-` to `8289-` was dropped whole), an insertion as `-315.1C`,
+    `315+C`, `309+CC` or `490insT`, and the rCRS base before the position with nothing
+    after (`T152`: no difference, the position observed). Each was skipped with
+    `HSD_SKIPPED_POLYS` and its position left unobserved. A base written with one of them
+    that is not the rCRS base (`C249-`, `C152`) is refused aloud. No row of the five sets
+    writes one.
+  - A dash directly followed by a deletion written with `d` or `del` 2 to 8 positions on
+    (`8281- 8289d`: the range `8281-8289d` with a space in it) is refused aloud, both
+    tokens, and every position from the first to the last is unobserved. Read as two
+    deletions with the reference between, a line with the nine-base deletion could be
+    called another haplogroup in silence (T2b15's motif as T2b); before B21 the dash was
+    skipped with `HSD_SKIPPED_POLYS`. Neighbours (`523- 524d`) and a pair
+    9 or more apart (`249- 290d 291d`, C1's) are read as two deletions, so a split range
+    longer than 9 positions is not detected. No row of the five sets has a dash.
+  - Two IUPAC codes at one position join their bases (`247R 247Y`: any base), in either
+    order. The last code won.
 
 - **The row of a FASTA record that holds a letter whose upper case is longer than the
   letter changes** (the sharp s and 101 other characters; TASKS.md B22, under "Fixed"). It

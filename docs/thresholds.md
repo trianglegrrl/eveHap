@@ -53,6 +53,7 @@ Details:
 | 40 bases, 8 matching | A fragment's positions are not read from each end up to its first 40 aligned bases in a row without a gap, the first 8 of them matching rCRS (`FRAGMENT_ENDS_ONLY` when nothing is left) |
 | under 50% of the genome | When every record of a file is this short, stderr says they look like fragments of one sample; each is still classified alone |
 | 3 bases from an indel | Tree states this close to one of the tree's indels are read with it, so a sequence is read in the tree's notation |
+| 12 bases either side, 64 spellings, 200 positions | An HSD line's insertion or deletion that the tree does not have is compared with the tree's spellings of the bases this far either side of it (`HSD_UNALIGNED_INDEL`); a window with more spellings than this is not warned of, nor one that such indels every few positions make wider than this |
 | 20 bases, 10 anchors | A record is turned (`REVERSE_COMPLEMENTED`) or read around the origin (`ROTATED`) when 10 or more 20-base stretches match rCRS exactly; anchors agree when within 50 bases of the most common start |
 | 50 bases, 0.5 per base | With fewer anchors, a record of 50 or more A, C, G and T bases must score 0.5 per base in its best local alignment on one strand, or it is refused as not human mtDNA; a shorter one is read as given |
 | local match 1, mismatch -1, gap -4, extension -1 | The scores of that local alignment; a pair with an N scores 0 |
@@ -88,6 +89,7 @@ Details:
 | 10 points | How much larger a share of bases another table (Yoruba, or the old shift) must match than rCRS to be chosen | none |
 | 80% | Below this share of bases matching rCRS under the chosen table, `ARRAY_REFERENCE_MISMATCH` is warned | none |
 | 310 | First position the old 23andMe build-36 shift moves (one of the three tables tried) | none |
+| 9 positions | In an HSD line, a dash (`8281-`) directly followed by a deletion written with `d` or `del` fewer than this many positions on, and not its neighbour, is refused as a range with a space in it (`docs/notation.md`). 9 is the longest deleted run of the bundled trees (`8281-8289d`) | none |
 
 **Making a call**
 

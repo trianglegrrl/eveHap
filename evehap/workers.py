@@ -26,6 +26,7 @@ import tempfile
 import types
 from collections.abc import Callable, Iterator, Sequence
 from concurrent.futures import ProcessPoolExecutor
+from functools import partial
 from typing import Any, NamedTuple
 
 from evehap.adapters.samples import SelectedSample
@@ -165,7 +166,7 @@ def fasta_unit(
     """Read and classify some of a FASTA's records (``FASTAAdapter.chosen_records``, read
     by the parent), saying nothing."""
     adapter = _kept_adapter("fasta", adapter_args)
-    return _records_unit(input_file, [lambda r=r: adapter.sample(*r) for r in records])
+    return _records_unit(input_file, [partial(adapter.sample, *r) for r in records])
 
 
 def hsd_unit(
@@ -174,7 +175,7 @@ def hsd_unit(
     """Read and classify some of an HSD file's rows (``HSDAdapter.chosen_rows``, read by
     the parent), saying nothing. The file is not opened here."""
     adapter = _kept_adapter("hsd", adapter_args)
-    return _records_unit(input_file, [lambda r=r: adapter.sample(input_file, *r) for r in rows])
+    return _records_unit(input_file, [partial(adapter.sample, input_file, *r) for r in rows])
 
 
 def _kept_adapter(fmt: str, adapter_args: tuple) -> Any:

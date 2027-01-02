@@ -196,7 +196,8 @@ def _read_observations(
 ) -> None:
     """Write the answers of each position of ``sites`` that has an observation into
     ``carried`` and ``shows``: the allele called there against each state's key, and
-    against the rCRS's base. The smaller of the two is walked."""
+    against the rCRS's base. A state is carried too where the line wrote it beside another
+    (``AlleleObservation.other_states``, TASKS.md B23). The smaller of the two is walked."""
     rcrs = rcrs_sequence()
     if len(observations) < len(sites):
         for pos, obs in observations.items():
@@ -205,7 +206,7 @@ def _read_observations(
                 called = obs.major_allele
                 is_reference = called == rcrs[pos - 1]
                 for place, key in states:
-                    carried[place] = called == key
+                    carried[place] = called == key or key in obs.other_states
                     shows[place] = is_reference
         return
     get = observations.get
@@ -215,7 +216,7 @@ def _read_observations(
             called = found.major_allele
             is_reference = called == rcrs[pos - 1]
             for place, key in states:
-                carried[place] = called == key
+                carried[place] = called == key or key in found.other_states
                 shows[place] = is_reference
 
 
