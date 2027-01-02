@@ -35,7 +35,7 @@ from functools import cache
 from typing import TYPE_CHECKING
 
 from evehap.core.expected import Polarity, make_polarity
-from evehap.core.polys import DELETION, SUBSTITUTION
+from evehap.core.polys import DELETION, EITHER, SUBSTITUTION
 from evehap.errors import TreeError
 from evehap.resources import DATA_DIR, RCRS_FASTA  # noqa: F401 - DATA_DIR re-exported
 
@@ -322,7 +322,14 @@ def verify_polarity(tree: "Phylotree") -> None:
             stacklevel=3,
         )
         return
-    differences = tree.expected_mutations(node)
+    from evehap.core.either import is_open  # it imports this module
+
+    # An either state that contains rCRS's base is no difference from it (TASKS.md A43)
+    differences = tuple(
+        m
+        for m in tree.expected_mutations(node)
+        if m.kind != EITHER or not is_open(m.position, m.derived)
+    )
     if differences:
         shown = ", ".join(str(m) for m in differences[:DIFFERENCES_SHOWN])
         raise RootSequenceError(

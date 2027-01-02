@@ -33,3 +33,12 @@ def readable(path: Path) -> bool:
 #: (``validation/results/a35/README.md`` says how each is fetched)
 MITOLEAF_TREE = EXTERNAL_DATA_DIR / "mitoleaf" / "mitoleaf_tree.json"
 A35_RECORDS = EXTERNAL_DATA_DIR / "mitoleaf" / "a35_records.fasta"
+
+#: The data directory of the person running the suite, as the environment named it when
+#: the tests were collected (every test then gets an empty one of its own,
+#: ``conftest._own_data_directory``): where ``evehap download`` put the pinned mitoLeaf tree
+#: and mitoLEAF's motif table, for the tests that read the whole tree (TASKS.md A43). Not
+#: in the repository: the tests that need them skip where they are absent
+_DATA_DIR = os.environ.get("EVEHAP_DATA_DIR")
+PINNED_MITOLEAF_TREE = Path(_DATA_DIR) / "mitoleaf_tree.json" if _DATA_DIR else MITOLEAF_TREE
+PINNED_MITOLEAF_MOTIFS = PINNED_MITOLEAF_TREE.with_name("mitoleaf_motifs.json")

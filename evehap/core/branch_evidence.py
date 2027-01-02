@@ -11,6 +11,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from types import MappingProxyType
 
+from evehap.core import either
 from evehap.core.indel_events import deletion_run_lengths, event_of, event_outcome
 from evehap.core.phylotree import PhyloNode, Phylotree
 from evehap.core.polys import DELETED, Insertion, state_of
@@ -189,7 +190,10 @@ def branch_outcomes(
     added, dropped = branch_states(own, parent)
     # (outcome, position, parent's state, node's state); a dropped state supports the node
     # when the sample does not carry it
-    outcomes = [(carries(p, k), p, _base_at(parent, p), k) for p, k in sorted(added)]
+    outcomes = []
+    for p, k in sorted(added):
+        before = _base_at(parent, p)
+        outcomes.append((_added_outcome(carries, p, before, k), p, before, k))
     for p, k in sorted(dropped):
         carried = carries(p, k)
         lost = _is_insertion(p, k)
@@ -197,6 +201,23 @@ def branch_outcomes(
         outcomes.append((None if carried is None else not carried, p, k, after))
 
     return [(o[0], _is_weak(weak, *o), (o[1], o[3])) for o in outcomes]
+
+
+def _added_outcome(carries: Carries, pos: int, before: str, key: str) -> bool | None:
+    """Whether the sample carries the state ``key`` a branch adds at ``pos``, where the
+    parent has ``before``. No answer where one of the two is an either state and the
+    sample shows no state that decides between them: one that the node's fits, that the
+    parent's does not, and that is not the rCRS's base. A state that fits both costs
+    nothing at either node (Dür et al. 2022, section 3.2) and cannot tell them apart,
+    whichever of them writes the symbol (TASKS.md A43); the rCRS's base gets no answer at
+    a symbol that contains it, and written beside another token in an HSD line it counts
+    for nothing (B23, R-286)."""
+    outcome = carries(pos, key)
+    if not outcome or not (either.is_either(key) or either.is_either(before)):
+        return outcome
+    apart = either.MEMBERS.get(key, {key}) - either.MEMBERS.get(before, {before})
+    apart = apart - {rcrs_sequence()[pos - 1]}
+    return True if any(carries(pos, state) for state in sorted(apart)) else None
 
 
 def event_outcomes(
@@ -245,8 +266,13 @@ def _partly_contradicted(seen: list[bool | None]) -> bool:
 
 
 def _is_weak(weak: Weak | None, outcome: bool | None, pos: int, before: str, after: str) -> bool:
-    """Whether a change's observation is weak: only a substitution's can be."""
-    if weak is None or outcome is None or not {before, after} <= _BASES:
+    """Whether a change's observation is weak: only a substitution's can be. A change to
+    an either state that the sample carries is read as a change from the state before."""
+    if weak is None or outcome is None:
+        return False
+    if outcome and before in _BASES and either.is_either(after):
+        return weak(pos, before)
+    if not {before, after} <= _BASES:
         return False
     return weak(pos, before if outcome else after)
 
@@ -261,6 +287,12 @@ def branch_recurrence(
         own, before = branch_of(tree, parents, expected, name)
         for _, _, change in branch_outcomes(own, before, lambda pos, key: None, None):
             counts[change] = counts.get(change, 0) + 1
+    # A change to an either state is one to a state it adds: it recurs as often as its
+    # symbol and those states are written together (TASKS.md A43)
+    for (pos, key), count in list(counts.items()):
+        if either.is_either(key):
+            added = sum(counts.get((pos, state), 0) for state in either.added_states(pos, key))
+            counts[pos, key] = count + added
     return MappingProxyType(counts)
 
 

@@ -183,7 +183,8 @@ their rows carry `UNWEIGHTED_LOW_DEPTH`). Attributes: `root`, `nodes` (haplogrou
 - `get_defining_positions()`: every position some haplogroup is defined at.
 - `get_mutations_at(position)`: the tree's mutations at a position.
 - `poly_counts()`: a `Counter` of defining mutations by kind (`Mutation.label`).
-- `unscored_poly_count()`: defining mutations never scored (ambiguity codes and the like).
+- `unscored_poly_count()`: defining mutations never scored (an insertion of unknown length,
+  an ambiguity code of a PhyloTree XML tree, and the like).
 
 ### `PhyloNode`
 
@@ -204,7 +205,9 @@ A dataclass.
 - `position`: rCRS position.
 - `ancestral`, `derived`: the states before and after.
 - `is_backmutation`: True for a back mutation (`!` in PhyloTree).
-- `kind`: `substitution`, `insertion`, `deletion` or an unscored kind.
+- `kind`: `substitution`, `insertion`, `deletion`, `either` (a mitoLeaf motif's ambiguity
+  code, `16093Y`: a sample with either state fits it; `derived` is the code) or an unscored
+  kind.
 - `insertion_index`: for an insertion, which inserted base (`.1`, `.2`, ...).
 - `end`: for a deletion range, its last position.
 - `notation`: the mutation as the tree wrote it.

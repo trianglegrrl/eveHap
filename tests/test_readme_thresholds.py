@@ -127,7 +127,7 @@ THRESHOLDS: dict[str, tuple[Any, str | Callable[[Any], str]]] = {
     ),
     "core.branch_evidence.MAX_DAMAGE_LIKE_END_DISTANCE": (20, "within {} bases of a read end"),
     "core.backoff.MIN_ROOT_ANCESTRAL_SITES": (2, "| {} sites, 95% |"),
-    "core.backoff.MIN_KEPT_SHARE": (0.95, "| 2 sites, {:.0%} |"),
+    "core.kept_sites.MIN_KEPT_SHARE": (0.95, "| 2 sites, {:.0%} |"),
     "core.backoff.MAX_ROOT_DIFFERENCES": (33, "| {} differences |"),
     "core.backoff.REFERENCE_FALLBACK_MAX_PRIVATE": (3, "| {} private variants |"),
     "core.root_damage.DAMAGE_SHARE": (0.8, "| {:.0%} |"),

@@ -2688,7 +2688,7 @@
    "edits": [
     {
      "file": "evehap/core/backoff.py",
-     "old": "        extra += [(pos, state) for pos, state in beside() if pos not in expects]\n",
+     "old": "        extra += [\n            (pos, state) for pos, state in beside() if _unexplained(pos, expects.get(pos), state)\n        ]\n",
      "new": ""
     }
    ]

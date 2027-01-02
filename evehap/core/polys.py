@@ -29,6 +29,9 @@ if TYPE_CHECKING:
 SUBSTITUTION = "substitution"
 DELETION = "deletion"
 INSERTION = "insertion"
+#: A state that is either of several: a mitoLeaf motif's ambiguous symbol (``16093Y``,
+#: ``965c``), scored by ``evehap.core.either`` (TASKS.md A43). Its ``derived`` is the symbol
+EITHER = "either"
 UNSCORED_IUPAC = "unscored_iupac"
 UNSCORED_POSITION = "unscored_position"
 UNSCORED_INSERTION = "unscored_insertion"
@@ -189,7 +192,8 @@ class Mutation:
 
     @cached_property
     def state(self) -> State | None:
-        """The state the mutation writes, typed; None for an unscored notation.
+        """The state the mutation writes, typed; None for an unscored notation. An either
+        state (``EITHER``) is keyed as a substitution by its symbol: ``16093Y``, key ``Y``.
 
         For a back mutation this is its letter as written: what state it leaves on a
         node's path is decided by replaying the path (``evehap.core.expected``), whose
@@ -225,6 +229,10 @@ class Mutation:
         """
         if not self.is_scored:
             return None
+        if self.kind == EITHER:
+            from evehap.core import either  # it imports this module
+
+            return either.carried(profile.get_allele(self.position), self.position, self.derived)
         if self.kind == INSERTION:
             index = self.insertion_index if self.insertion_index is not None else 1
             return profile.has_insertion(self.position, index, self.derived)

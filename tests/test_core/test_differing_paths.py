@@ -112,8 +112,9 @@ def test_the_table_says_its_assumed_answers_are_the_rcrs_read(tree: str) -> None
 @EACH_TREE
 def test_the_assumed_answers_are_for_every_state_but_the_insertions(tree: str) -> None:
     # or the comparisons above would hold for a table that answers nothing
+    # nor the either states, which have no answer until a sample is read (TASKS.md A43)
     table = _table(tree)
-    assert table.assumed_shows.count(True) == table.size - len(table.insertions)
+    assert table.assumed_shows.count(True) == table.firm - len(table.insertions)
 
 
 @EACH_TREE

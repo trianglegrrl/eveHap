@@ -19,11 +19,12 @@ own for the rCRS and only the positions where it differs are written.
 """
 
 from collections.abc import Iterable, Iterator, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import reduce
 from itertools import compress, repeat
 from operator import add, is_not
 
+from evehap.core import either
 from evehap.core.polys import Insertion
 from evehap.core.profile import AlleleObservation, AlleleProfile
 from evehap.core.roots import rcrs_sequence
@@ -33,6 +34,8 @@ from evehap.core.shared_observations import BASES, Apart
 InformativeState = tuple[int, str, Insertion | None]
 #: The base and deletion states at one position, each as (place, state key)
 _States = tuple[tuple[int, str], ...]
+#: An either state: its place, the states it adds, its answer for any other state shown
+_Either = tuple[int, frozenset[str], bool | None]
 
 
 @dataclass(frozen=True)
@@ -56,6 +59,18 @@ class StateTable:
             profile that observes the rCRS's own base at every position that has one and
             nothing else (a reader's shared observations): the reference is the rCRS and
             no base or deletion state is at a position where the rCRS has no base (3107)
+        firm: How many states are firm ones; they come first. The either states
+            (``evehap.core.either``, TASKS.md A43) follow them, and are in none of
+            ``positions``, ``site_count`` and ``sites``: a position is an informative site,
+            and the reference's own haplogroup is tested, by its firm states
+        either: For each position with an either state, each such state's place, the
+            states it adds (``evehap.core.either.added_states``), and its answer for a
+            sample that shows none of them: None if it contains the rCRS's base, else
+            False. ``assumed`` holds its answer for the reference's base
+        added: The places of the either states that explain a variant, by the variant's
+            (position, state key)
+        reference: The sequence a profile's positions without an observation are read
+            from, if any are
     """
 
     size: int
@@ -67,6 +82,10 @@ class StateTable:
     assumed: tuple[bool | None, ...]
     assumed_shows: tuple[bool, ...]
     rcrs_read: bool = False
+    firm: int = 0
+    either: Mapping[int, tuple[_Either, ...]] = field(default_factory=dict)
+    added: Mapping[tuple[int, str], tuple[int, ...]] = field(default_factory=dict)
+    reference: str | None = None
 
 
 @dataclass(frozen=True)
@@ -101,14 +120,17 @@ class SampleAnswers:
 
 
 def state_table(states: Sequence[InformativeState], reference: str | None) -> StateTable:
-    """The table of ``states`` (``KulczynskiScorer._ordered_informative``) for profiles
-    whose positions without an observation are read from ``reference``, if any are."""
+    """The table of ``states`` (``KulczynskiScorer._ordered_informative``: the firm
+    states, then the either states) for profiles whose positions without an observation
+    are read from ``reference``, if any are."""
     rcrs = rcrs_sequence()
     sites: dict[int, list[tuple[int, str]]] = {}
     insertions = []
     assumed: list[bool | None] = []
     shows = []
-    for place, (pos, key, insertion) in enumerate(states):
+    firm = sum(1 for _, key, _ in states if not either.is_either(key))
+    added, either_sites, either_assumed = _either_table(states, firm, reference)
+    for place, (pos, key, insertion) in enumerate(states[:firm]):
         reached = insertion is None and reference is not None and pos <= len(reference)
         assumed.append(reference[pos - 1].upper() == key if reference and reached else None)
         shows.append(reached and pos <= len(rcrs) and rcrs[pos - 1].upper() == rcrs[pos - 1])
@@ -116,7 +138,11 @@ def state_table(states: Sequence[InformativeState], reference: str | None) -> St
             sites.setdefault(pos, []).append((place, key))
         else:
             insertions.append((place, pos, insertion))
-    positions = tuple(pos for pos, _, _ in states)
+    positions = tuple(pos for pos, _, _ in states[:firm])
+    # An either state never shows the reference: the reference's own haplogroup is not
+    # tested there (TASKS.md A43)
+    assumed.extend(either_assumed)
+    shows.extend([False] * (len(states) - firm))
     return StateTable(
         size=len(states),
         positions=positions,
@@ -128,7 +154,34 @@ def state_table(states: Sequence[InformativeState], reference: str | None) -> St
         assumed_shows=tuple(shows),
         rcrs_read=reference == rcrs
         and all(pos <= len(rcrs) and rcrs[pos - 1] in BASES for pos in sites),
+        firm=firm,
+        either=either_sites,
+        added=added,
+        reference=reference,
     )
+
+
+def _either_table(
+    states: Sequence[InformativeState], firm: int, reference: str | None
+) -> tuple[
+    dict[tuple[int, str], tuple[int, ...]], dict[int, tuple[_Either, ...]], list[bool | None]
+]:
+    """``StateTable.added`` and ``StateTable.either`` of the either states, which follow
+    the ``firm`` first of ``states``, and each one's answer for the reference's base
+    (``StateTable.assumed``), in their order."""
+    added: dict[tuple[int, str], tuple[int, ...]] = {}
+    either_sites: dict[int, tuple[_Either, ...]] = {}
+    either_assumed: list[bool | None] = []
+    for place, (pos, key, _) in enumerate(states[firm:], firm):
+        adds = either.added_states(pos, key)
+        otherwise = None if either.contains_reference(pos, key) else False
+        for state in adds:
+            added[pos, state] = (*added.get((pos, state), ()), place)
+        either_sites[pos] = (*either_sites.get(pos, ()), (place, frozenset(adds), otherwise))
+        # Read as the reference's base where the reference reaches the position
+        shown = reference[pos - 1].upper() if reference and pos <= len(reference) else None
+        either_assumed.append(None if shown is None else True if shown in adds else otherwise)
+    return added, either_sites, either_assumed
 
 
 def state_answers(
@@ -147,6 +200,8 @@ def state_answers(
         and not uses_reference
     ):
         carried, shows = _read_apart(table, profile.observations, apart)
+        if table.either:
+            _read_either(table.either, apart.own, profile.observations, apart.absent, carried)
     elif uses_reference:
         carried = list(table.assumed)
         shows = list(table.assumed_shows)
@@ -157,16 +212,47 @@ def state_answers(
                 carried[place] = None
                 shows[place] = False
         _read_observations(table.sites, profile.observations, carried, shows)
+        if table.either:
+            unread = profile.unobserved_positions
+            _read_either(table.either, profile.observations, profile.observations, unread, carried)
     else:
         carried = [None] * table.size
         shows = [False] * table.size
         _read_observations(table.sites, profile.observations, carried, shows)
+        if table.either:
+            _read_either(table.either, profile.observations, profile.observations, (), carried)
     if profile.observes_insertions:
         for place, pos, insertion in table.insertions:
             has = profile.has_insertion(insertion.position, insertion.index, insertion.bases)
             carried[place] = has
             shows[place] = has is not None and profile.inserted_bases(pos) == ""
     return StateAnswers(carried, shows)
+
+
+def _read_either(
+    sites: Mapping[int, tuple[_Either, ...]],
+    read: Iterable[int],
+    observations: Mapping[int, AlleleObservation],
+    unread: Iterable[int],
+    carried: list[bool | None],
+) -> None:
+    """Write the answers of the either states (``StateTable.either``) into ``carried``,
+    which holds their answers for a position read as the reference, or none: no answer at
+    each position of ``unread``, then, at each position of ``read``, which has an
+    observation, ``evehap.core.either.carried_of`` of the states shown there: carried if
+    one is a state the either state adds, else its answer for any other state. The smaller of
+    positions and sites is walked."""
+    for pos in _present(unread, sites):
+        for place, _, _ in sites[pos]:
+            carried[place] = None
+    for pos in _present(read, sites):
+        found = observations[pos]
+        called = found.major_allele
+        # a state written beside the called one is shown too (``other_states``, B23)
+        beside = found.other_states
+        for place, added, otherwise in sites[pos]:
+            shows = called in added or (bool(beside) and not added.isdisjoint(beside))
+            carried[place] = True if shows else otherwise
 
 
 def _read_apart(
@@ -230,9 +316,11 @@ def _present(positions: Iterable[int], sites: Mapping[int, object]) -> list[int]
 
 
 def informative_sites(table: StateTable, answers: StateAnswers) -> int:
-    """Number of positions where some node expects a state and the sample shows the
+    """Number of positions where some node expects a firm state and the sample shows the
     position (for an insertion, shows whether there is one)."""
     carried = answers.carried
+    if table.firm != table.size:
+        carried = carried[: table.firm]
     if None not in carried:
         return table.site_count
     return len(set(compress(table.positions, _answered(carried))))
@@ -272,11 +360,16 @@ def sample_weights(
     table: StateTable, sample_variants: Mapping[tuple[int, str], float]
 ) -> list[float | None]:
     """Each informative state's weight in the sample, by place; None where the state is
-    no variant of the sample's."""
+    no variant of the sample's. An either state's is the weight of the variant it
+    explains."""
     in_sample: list[float | None] = [None] * table.size
     places = table.places
+    added = table.added
     for state, weight in sample_variants.items():
         place = places.get(state)
         if place is not None:
             in_sample[place] = weight
+        if added:
+            for explained in added.get(state, ()):
+                in_sample[explained] = weight
     return in_sample

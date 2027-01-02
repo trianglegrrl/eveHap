@@ -7,7 +7,9 @@ tree's root state when nothing earlier on the path set it (Haplogrep's conventio
 ``182T`` then ``182T!``). A back mutation whose letter differs from the current state
 sets that letter (the RSRS tree's convention: ``263A`` then ``263G!``). An insertion is
 keyed by its anchor and index; its back mutation removes it. Unscored notations change
-nothing.
+nothing. An either state (a mitoLeaf motif's ambiguous symbol, ``16093Y``) is an event
+like a substitution: it replaces the state at its position, and a later event replaces it
+(``evehap.core.either``, TASKS.md A43).
 
 Samples are read against rCRS, so with a ``Polarity`` the node's state is reported as
 its differences from the reference: positions where the replayed state (or, if nothing

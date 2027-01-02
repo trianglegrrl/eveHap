@@ -45,7 +45,7 @@ Format: mitoLeaf JSON
 Haplogroups: 56
 Root: rCRS
 Polys: back_insertion 2, deletion 18, insertion 2, substitution 223, ...
-Unscored polys: 9
+Unscored polys: 3
 Back mutations with nothing to revert: 0
 ```
 
@@ -76,8 +76,9 @@ evehap info cohort.vcf.gz
 - `Coverage` is the share of the 16,569 rCRS positions with a base. Below 0.5, `classify`
   scales the score down and warns `LOW_COVERAGE`. `Mean depth` below 10x brings
   `LOW_DEPTH`.
-- For a tree, `Unscored polys` are polys the classifier never scores (ambiguity codes,
-  some insertions); `Root` is `rCRS`, `RSRS` or `given sequence`.
+- For a tree, `Unscored polys` are polys the classifier never scores (some insertions; in
+  a PhyloTree XML tree also ambiguity codes, which a mitoLeaf tree's `either` polys are
+  not: a sample with either state fits them); `Root` is `rCRS`, `RSRS` or `given sequence`.
 
 ## Caveats
 
