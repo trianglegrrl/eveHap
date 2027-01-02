@@ -38,7 +38,8 @@ def _called(rows: dict[str, dict]) -> dict[str, tuple[str, float]]:
 
 
 def _options(rows: dict[str, dict]) -> list[str]:
-    return rows["between"]["provenance"]["options"].split(";")
+    options: str = rows["between"]["provenance"]["options"]
+    return options.split(";")
 
 
 @pytest.fixture(scope="module")
