@@ -15,7 +15,15 @@ import pytest
 
 from evehap.core.length_variants import WINDOWS
 from tests.empop_notation_forms import is_plain, spelled
-from tests.length_variant_reading import DATA, aligned, joined, read
+from tests.length_variant_reading import (
+    DATA,
+    aligned,
+    classifier,
+    joined,
+    plain,
+    profile_of,
+    read,
+)
 from tests.length_variant_sets import BANDELT_TABLE_1, HUBER_JQ703076, HUBER_REALIGNMENTS
 
 #: No branch of either bundled tree has 57A, so the model has no reason to take the A out
@@ -26,10 +34,23 @@ NO_57A = {"56.1A", "56.1A 57G"}
 #: and that tree has ``57.1T`` states that win over ``60.1T``
 RSRS_OWN_STATES = {"56.1G 58C", "56.1C 57G", "310.1T 315.1C", "310.1T"}
 HUBER_MISSES = {"rcrs": NO_57A, "rsrs": NO_57A | RSRS_OWN_STATES}
-#: Bandelt's Table 1 writes this tract ``16183C 16189C 16191T 16193.1C``; SWGDAM's example
-#: 10 (2024) writes the same shape ``16189C 16191d 16192T 16193.1C 16193.2C``, and the tree
-#: has 16192T on 35 branches and 16191T on none. The later source and the tree are followed
-BANDELT_MISSES = {"USA.AFR.000831"}
+#: Bandelt's Table 1 writes the tract of USA.AFR.000831 ``16183C 16189C 16191T 16193.1C``;
+#: SWGDAM's example 10 (2024) writes the same shape ``16189C 16191d 16192T 16193.1C
+#: 16193.2C``, and the tree has 16192T on 35 branches and 16191T on none. The later source
+#: and the tree are followed. USA.CAU000445 has ``310.1T 315.1C``, which on the rcrs tree
+#: is read ``311T 315.1CC``, as Huber 2018 realigned it (``HUBER_REALIGNMENTS``); on the
+#: rsrs tree ``310.1T`` is J2a1a1a's own mutation and stands (``RSRS_OWN_STATES``)
+BANDELT_MISSES = {
+    "rcrs": {"USA.AFR.000831", "USA.CAU000445"},
+    "rsrs": {"USA.AFR.000831"},
+}
+#: The positions left unread in the three profiles of Bandelt's with an unread base: the
+#: base itself, and in the repeat of 514-524 a second position the N may stand for
+BANDELT_UNREAD = {
+    "SKE.AFR.000050": [16184],
+    "USA.CAU.000600": [317],
+    "THA.ASN.000061": [514, 516],
+}
 #: Haplogrep writes two T inserted in the T tract of 57-60 after 56; they are placed 3',
 #: after 60, as Huber's 3.1 has it (``60.1T``)
 RULES_MISSES = {"56.1TT 63d 64d"}
@@ -37,7 +58,7 @@ RULES_MISSES = {"56.1TT 63d 64d"}
 
 def _misses(cases: list[tuple[str, str]], tree: str) -> set[str]:
     """The names of the (name, published tokens) cases not read as published."""
-    return {name for name, tokens in cases if read(tokens, tree) != joined(tokens)}
+    return {name for name, tokens in cases if read(tokens, tree) != joined(plain(tokens))}
 
 
 @pytest.mark.parametrize("tree", ["rcrs", "rsrs"])
@@ -58,15 +79,34 @@ def test_huber_s_mitotype_in_50_to_70_is_read_as_printed(tree: str) -> None:
     assert read(HUBER_JQ703076, tree) == joined(HUBER_JQ703076)
 
 
+def test_bandelt_s_table_1_has_46_profiles() -> None:
+    assert len({name for name, _ in BANDELT_TABLE_1}) == 46
+
+
 @pytest.mark.parametrize("tree", ["rcrs", "rsrs"])
 def test_bandelt_s_table_1_is_read_as_its_phylogenetic_column(tree: str) -> None:
-    """29 of 30 (the pass mark was 27)."""
-    assert _misses(list(BANDELT_TABLE_1), tree) == BANDELT_MISSES
+    """44 of 46 on rcrs and 45 on rsrs, an unread base aside (the pass mark was 90%)."""
+    assert _misses(list(BANDELT_TABLE_1), tree) == BANDELT_MISSES[tree]
+
+
+@pytest.mark.parametrize("tree", ["rcrs", "rsrs"])
+@pytest.mark.parametrize("name", sorted(BANDELT_UNREAD))
+def test_an_unread_base_of_bandelt_s_stays_unread(tree: str, name: str) -> None:
+    profile = classifier(tree).read_length_variants(profile_of(dict(BANDELT_TABLE_1)[name]))
+    unread = [
+        position
+        for window in WINDOWS
+        for position in range(window.first, window.last + 1)
+        if position not in profile.observations
+    ]
+    assert unread == BANDELT_UNREAD[name]
 
 
 def test_no_profile_of_bandelt_s_the_reader_has_right_is_broken() -> None:
     right = [
-        (name, tokens) for name, tokens in BANDELT_TABLE_1 if aligned(tokens) == joined(tokens)
+        (name, tokens)
+        for name, tokens in BANDELT_TABLE_1
+        if aligned(tokens) == joined(plain(tokens))
     ]
     assert _misses(right, "rcrs") == set()
 
