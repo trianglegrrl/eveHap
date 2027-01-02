@@ -1114,7 +1114,6 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   record's row: 51 tests, one expectation each, 14 s on the laptop. One test still
   classifies a record alone, since the others no longer show that. Seen to fail as before
   with insertions not looked at and with the region started at 578.
-
   _After the review and its challenge (a41-gzip-vcf, 2027-01-02; `/tmp/a41-review/report.md`,
   `/tmp/a41-challenge/report.md`):_ the rule is as built; the text is changed.
   - **The text no longer vouches for the call.** It said the call "is right for the
@@ -1137,6 +1136,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
     ones, none from the two filled-in submissions, and an N is a sign that what was not
     read was marked. If wanted: up to 10 unread bases and no differing one.
   No call, score, quality or warning code moves: only the warning's words.
+
 - [x] **A42** On complete input a branch is supported when more sites are for it than against, and the contradicted-ancestor rule is not applied _(owner, 2026-12-30; measured)_  
   The owner's goal for 2.0, 2026-12-30: "The end goal for 2.0 should be that we meet or
   exceed what is set by haplogrep 3: at least as deep, perhaps deeper, unless the deeper
