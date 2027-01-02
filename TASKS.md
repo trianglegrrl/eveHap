@@ -2950,7 +2950,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   Not run: another pysam than 0.24.1; Linux; a `.bcf` or BAM compressed again with gzip.
   **Owner decision (R-326, 2027-01-02, topic evehap-gzip-vcf):** "we should definitely support
   gzipped VCF." A VCF compressed with plain gzip is to be read, not refused. The refusal
-  above (`7b49bc3`) is replaced by the build below.
+  above (`1be26bf`) is replaced by the build below.
   _(The process and the pipe of the two notes that follow are gone: see "third build"
   at the end of this task. What they say of rows, cuts and layouts still holds.)_
   _Done (a41-gzip-vcf, 2027-01-02, second build):_ a gzip VCF is read through a pipe
@@ -3027,10 +3027,10 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   pipe reader was then seen to fail them with the exit code not asked, with the pass's own
   error kept over the gzip fault, and with the pipe's name kept for the file's.
   Not run: another pysam than 0.24.1; Linux; the fast tier and the whole suite.
-  _After the review of `7b49bc3` (a41-gzip-vcf, 2027-01-02, `20bc116` and the commit after
+  _After the review of `1be26bf` (a41-gzip-vcf, 2027-01-02, `c79e782` and the commit after
   it):_ three things, run on Linux (devnuc, Python 3.12, pysam 0.24.1).
-  - **The error-site inventory.** `tests/test_error_sites.py` failed at `7b49bc3` (1
-    test) and at `9c6d960` (5): the second build moved three raise sites into `_opened`.
+  - **The error-site inventory.** `tests/test_error_sites.py` failed at `1be26bf` (1
+    test) and at `4d82df4` (5): the second build moved three raise sites into `_opened`.
     The inventory and the three triggers now name it, and a cut gzip VCF is a new trigger
     for `_open_vcf` (`vcf-gzip-cut`). 110 pass. `tests/test_vcf_plain_gzip.py` now holds
     141 tests (4 slow).
@@ -3076,7 +3076,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
     9.0, 9.1, 8.8, 10.6; phase 3 13.3, 12.9, 18.5, 13.5, 11.8. What a bgzipped VCF gained
     is one read of the file's first 64 bytes each time it is opened: 16.5 microseconds,
     measured alone (20,000 calls, three times).
-  - **The fast tier, at `20bc116`:** 9,447 passed, 32 skipped, 3 failed, 48 min 31 s on
+  - **The fast tier, at `c79e782`:** 9,447 passed, 32 skipped, 3 failed, 48 min 31 s on
     2 workers. Two were `test_spoiled_gzip_data_...[damaged]` on each reader: 64 bytes
     inverted half way decompress to the data's end on Linux's zlib ("ends early") and not
     on the Mac's ("is damaged"). The row was right and the test's data was not: it is now
@@ -3094,8 +3094,8 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
     ends), with the test that writes a whole VCF and then reports a cut. With `BC`
     anywhere in the extra field taken for BGZF: the three tests of a subfield before
     `BC` fail, the row being "a bug in eveHap".
-  _The decompressing process's exit status (a41-gzip-vcf, 2027-01-02, `a674834`; found by
-  the security review of `9c6d960`):_ once the text had ended, any exit code but the gzip
+  _The decompressing process's exit status (a41-gzip-vcf, 2027-01-02, `07b0f3a`; found by
+  the security review of `4d82df4`):_ once the text had ended, any exit code but the gzip
   fault's was taken for a clean end. A process killed for memory or by a signal, one that
   met an I/O error reading the file, or one that did not start, leaves text that stops
   early and may be a VCF that reads well: its samples were called as if the file were
@@ -3127,15 +3127,15 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
     read the real file. They now change it in a `sitecustomize` module that every
     interpreter of the run imports, and a control case runs on a cut file with a process
     that exits 0, on 1 and 4 workers: 1,100 calls only if every process read the test's
-    text (`9836674`).
+    text (`d523ebb`).
   - **Run on the VM popmix-fast (44 cores, Python 3.12.3, pysam 0.24.1), not the
-    laptop.** Fast tier at `9836674`, 10 workers, with the
+    laptop.** Fast tier at `d523ebb`, 10 workers, with the
     interrupt signal given back to the job: 9,487 passed, 32 skipped, 0 failed, 4 min 37 s.
     `tests/test_vcf_plain_gzip.py` with its slow tests: 172 passed. ruff and black clean;
     mypy 3 errors in `evehap/workers.py` and `tests/test_core/test_state_answers.py`, the
     same 3 at `3545be0`. With any status but the gzip fault's taken for a clean end
     again, 22 of the tests fail.
-  - **The proof again at `c86b4d6`, on the VM** (the code of `9836674`; its three
+  - **The proof again at `ef19a25`, on the VM** (the code of `d523ebb`; its three
     files' hashes unchanged during the run): 75 `classify` runs, all exit 0; gzip forms
     against bgzip 45 comparisons, 0 differ; uncompressed against bgzip 15, 0 differ;
     `info` 12, 0 differ; phase 3 on the reference reader gives the fast reader's bytes;
@@ -3147,9 +3147,9 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
     `3545be0` 7.98, 7.99, 8.06; head 7.83, 7.79, 7.89. gzip at head: 1,100 samples 6.22,
     6.23, 6.30; phase 3 7.89, 7.88, 7.79. A bgzipped VCF is no slower, and a gzip one
     takes the time of its bgzipped copy.
-  - **A41 on the VM:** `kg2534.fasta` on `rcrs`, `3545be0` against `c86b4d6`, 2,534 rows,
+  - **A41 on the VM:** `kg2534.fasta` on `rcrs`, `3545be0` against `ef19a25`, 2,534 rows,
     32 fields, 0 differ, none warns; the A41 test file, 57 passed.
-  _Done (a41-gzip-vcf, 2027-01-02, third build, `0c91442`): read from an open descriptor,
+  _Done (a41-gzip-vcf, 2027-01-02, third build, `3d8904b`): read from an open descriptor,
   the process and the pipe deleted._ Decided by the lead after the review of the second
   build (`/tmp/b26-review/report.md`) and its challenge (`/tmp/b26-challenge/report.md`).
   - **Why.** pysam refuses a gzip VCF given by its path and reads one given as an open
@@ -3161,7 +3161,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
     ends; the same rows as bgzip on both readers and with workers; nothing seeks
     (`fetch` is used only with an index, and a descriptor has none). The process cost
     about 34 ms a file (500 files of 13 records: 21.5 s against 4.5 s bgzipped) and was
-    one more thing that could die and be taken for the file's end (the fault `a674834`
+    one more thing that could die and be taken for the file's end (the fault `07b0f3a`
     closed). So `evehap/adapters/vcf_gunzip.py` and its tests are deleted.
   - **What it is.** `_open_vcf` opens the path itself and gives pysam the descriptor
     under the file's name (`_NamedVcf`), closing it on the way out. When a read fails the
@@ -3217,15 +3217,18 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
     inventory has `_close` (no trigger: it needs a read that fails once) and a
     zero-padded trigger.
   _Rebased (a41-gzip-vcf, 2027-01-02):_ onto `c7e03d8` (A43's head on the stack), from
-  `3545be0`. The commits named in this task and in A41 are named as they are now. Before and
-  after: `a17a75f` `bd816e8`, `d98c108` `7b49bc3`, `fa68615` `b174fb1`, `d6b43ee` `9c6d960`,
-  `699af20` `20bc116`, `3839936` `fa3103a`, `4e10230` `0992e51`, `b652809` `a674834`, `a2bc460`
-  `6e983df`, `270f0ac` `c86b4d6`, `d089631` `9836674`, `b3c65a8` `2c00ca5`, `ffbfa1f` `dacfff3`,
-  `10ed850` `0c91442`, `75fb80b` `292586b`.
+  `3545be0`, and then onto `515b789` (two commits of documents more on the stack). The
+  commits named in this task and in A41 are named as they are now. Before the first and
+  after: `a17a75f` `43b582d`, `d98c108` `1be26bf`, `fa68615` `7daf756`, `d6b43ee` `4d82df4`,
+  `699af20` `c79e782`, `3839936` `9804e38`, `4e10230` `ca0e5ce`, `b652809` `07b0f3a`, `a2bc460`
+  `0ececb5`, `270f0ac` `ef19a25`, `d089631` `d523ebb`, `b3c65a8` `dc70ea6`, `ffbfa1f` `ff972da`,
+  `10ed850` `3d8904b`, `75fb80b` `e1a7d79`.
   Conflicts in `TASKS.md` and `CHANGELOG.md` alone, where the stack and this branch
   added entries at the same place; both are kept. The runs above that name `3545be0`
-  as the base were made before the rebase; those after it name `c7e03d8`.
-  _Run after the third build and the rebase (`793cd50` against `c7e03d8`; the VM popmix-fast,
+  as the base were made before the rebase; those after it name `c7e03d8`, and were made
+  on the tree the commit had before the second rebase, which added the stack's two
+  commits of documents and changed no code.
+  _Run after the third build and the rebase (`c707ccb` against `c7e03d8`; the VM popmix-fast,
   44 cores at load 1 to 3, Python 3.12.3, pysam 0.24.1, every job with the interrupt signal
   at its default):_
   - Fast tier, 10 workers: 12,033 passed, 83 skipped, 108 xfailed, 0 failed, 6 min 5 s.
