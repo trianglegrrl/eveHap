@@ -221,6 +221,28 @@ def combination_of(states: Iterable[StateKey]) -> Combination | None:
     return _combination(list(states))
 
 
+def indels_of(states: frozenset[StateKey], length: int) -> frozenset[tuple[str, int, int, str]]:
+    """A node's insertions and deletions: ("del", first, last, "") for each run of
+    deleted positions, ("ins", anchor, anchor, bases) for the bases inserted after an
+    anchor."""
+    return _indels(states, length)
+
+
+def write_combination(
+    observations: dict[int, AlleleObservation],
+    insertions: dict[int, str],
+    profile: AlleleProfile,
+    first: int,
+    last: int,
+    combination: Combination,
+    reference: str,
+) -> None:
+    """Write ``combination`` over ``first..last`` into ``observations`` and
+    ``insertions``, which are a new profile's and not ``profile``'s own."""
+    cluster = Cluster(first, last, MappingProxyType({}))
+    _apply(observations, insertions, profile, cluster, combination, reference)
+
+
 def local_sequence(
     first: int,
     last: int,

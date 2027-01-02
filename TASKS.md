@@ -975,7 +975,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   tree, and of the X2c2 path 16255A and 15314A but not 227G; X2m'n 0.927, X2c2 0.914).
   JQ044839.1 is A38.
 
-- [ ] **A38** An uninterrupted 16189 C-tract is spelled `16189d` _(found diagnosing A37, 2026-12-29)_  
+- [x] **A38** An uninterrupted 16189 C-tract is spelled `16189d` _(found diagnosing A37, 2026-12-29)_  
   JQ044839.1 on the mitoLeaf tree is called `L2a1+143+@16309` where mitoLeaf places it at
   `L2a1+143+16189+(16192)+@16309`: its C-tract at 16184-16193 has no T, is one base short and holds
   an N (`CCCCCCCNC` for rCRS `CCCCCTCCCC`), the FASTA aligner writes that `16189d`, and the
@@ -983,8 +983,16 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   Find what Haplogrep and mitoLeaf read there, and whether a tract without its T carries
   16189C; a fix changes the profile and can move calls on every tree, so bring the owner
   the rule first.
+  _Done (fasta-alignment, 2027-01-02), with A39:_ a length-variant region with one or two
+  unread bases is spelled for each base they may be; a position every spelling agrees on
+  is written, the others are left unread and not covered. `CCCCCCCNC` carries `16189C`
+  and claims nothing at 16191-16193 (the deletion is at 16193 if the N is a C, at 16191 with
+  `16192T` if it is a T). JQ044839.1 is `L2a1+143+16189+(16192)+@16309` on `rcrs`, `rcrs17`
+  and mitoLeaf, where mitoLeaf's list has it, and the `rsrs` tree's name for that node on
+  `rsrs`. Of the 73,165 public sequences, 89 on `rcrs` have such a region that is read
+  anew. `tests/test_length_variant_readings.py`, `tests/test_core/test_length_variants.py`.
 
-- [ ] **A39** The 303-315 C-tract insertion is spelled `309.1CT` beside `310C` _(found diagnosing A37, 2026-12-29)_  
+- [x] **A39** The 303-315 C-tract insertion is spelled `309.1CT` beside `310C` _(found diagnosing A37, 2026-12-29)_  
   The FASTA aligner writes `309.1CT` and `310C` where PhyloTree writes `309.1C` and `315.1C`
   (eight Cs, T, six Cs for rCRS's seven, T, five; seen on JQ702358.1, MZ386932.1 and
   MZ387429.1, in `extra_mutations` before and after A35). The hotspot exclusion lists `309.1C`, `309.1CC` and `315.1C` and catches neither
@@ -1003,6 +1011,43 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   `xfail` in `tests/test_empop_notation.py` under "gap 6"; B23's plan puts the fix here.
   Still measure on the golden set, the 2,534 phase 3 sequences and the simulation, and list
   every call that moves.
+  _Done (fasta-alignment, 2027-01-02), with A38 and B23's gap 6; FASTA only:_ designed in
+  `docs/design/fasta-alignment.md` (reviewed, and the review challenged, before the build).
+  When a FASTA record is classified, the bases of eleven regions (Huber 2018's Table 2
+  hotspots and the two regions of its section 3.1) are spelled as the cheapest series of
+  events on Huber's cost scale with the tree's own rates, and the spelling replaces the
+  reader's under a guard: the reader's has an indel nobody publishes, or the new one has
+  fewer differences (each repeat unit counted, eveHap's choice), or as many in the two C
+  tracts; `16189C` is never given up, `310C` only for the T; no more than 18 bases inserted
+  (`evehap/core/length_variants.py`, `evehap/core/length_variant_profiles.py`,
+  `Classifier.read_length_variants`). An HSD line and a VCF are read as before (B25).
+  **Against the sources:** SWGDAM's 36 examples on three backgrounds, 108 of 108, and the
+  36 records; Huber 2018 3.1, 15 of 17 on `rcrs` and 11 on `rsrs`; Bandelt 2008's Table 1,
+  29 of 30 on `rcrs` and `rsrs`, none that was right broken; Haplogrep's `rules.csv`, 41 of
+  42; each miss named in `tests/test_length_variant_sets.py`. 98 of B23's 100 gap 6
+  expected failures are plain tests; the two left print `456T 456.1T` for `455.1T 456T`
+  (the name, B25). 23 planted faults (V1 to V23).
+  **Calls moved**, on all 73,165 public complete sequences (razorback, the step on against
+  the step off), each listed beside mitoLeaf's haplogroup in
+  `validation/results/a39/moved_calls.tsv`: 26,224 records (36%) are listed differently
+  on `rcrs` and 185 calls move: 128 nearer mitoLeaf's haplogroup, 2 as far, 27 the
+  near-reference back-off (A45), 8 `16188.1C` read as SWGDAM's example 14, 1 where the
+  published spelling exposes a scorer tie (JX128061.1, H5a to H5a1a; three more of that
+  group on `rsrs`, losses, named in A45), 19 not judged. `rsrs` 176, `rcrs17` 130,
+  mitoLeaf 155 (111 nearer). No record loses `16189C` on any tree. The 2,534 phase 3
+  records, which carry no insertion: 20, 18, 18 and 20 rows differ on `rcrs`, `rsrs`,
+  `rcrs17` and mitoLeaf, and 2, 3, 3 and 1 calls move (NA19654 B2 to B2*1, B2z on
+  mitoLeaf, where mitoLeaf lists it; HG04209 M39'70 to M39c; HG03787 and HG03963 M39'70 to
+  M39b). A FASTA record against an HSD line in the new spelling: 0 calls differ of 2,533
+  and of 2,289. **Cost:** the step's own CPU time inside a run of the 2,534 on `rcrs` is
+  0.87 to 1.23 s of 60 to 62 s (1.4 to 2.0%; razorback, three runs), 0.46 to 0.81 s of
+  it the first call, which is mostly the scorer's first-use setup that the first record
+  pays without the step too; 2.8 s of 108 s on 3,000 GenBank records, which have
+  insertions; a one-record run is 0.94 s at base and at the build (median of five pairs,
+  laptop). Not measured here: the end-to-end time base against build. Razorback was
+  shared that day (the same command took 78 to 137 s, base and build alike), so the
+  bulk FASTA timing against Haplogrep 3's 73.95 s is run by the lead on the VM.
+  Not run: the 80,000-sample simulation (its fast slice passes).
 
 - [ ] **A40** The reference's own haplogroup cannot outrank a node that explains one private variant through a contradicted path _(found in A36, 2026-12-29)_  
   Not worked. H2a2a1 expects nothing, so the half of the Kulczynski score that asks how much
@@ -1494,6 +1539,37 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   harness on it; every validation set (the phase 3 VCF, the HGDP, NYGC and AADR reads),
   and with them the stored results made again; `scripts/compare_scorer_engines.py`;
   Linux; the slow tier. Not run, as before: CRAM input, the mitoLeaf tree.
+
+- [ ] **A45** A sequence a few variants from the rCRS backs off to R, N or L3, and three `rsrs` calls lose depth to a correctly spelled tract _(challenge of A39's design, 2027-01-02; not worked)_  
+  Found when A39 read the 303-315 tract as published
+  (`validation/results/a39/moved_calls.tsv` and its README).
+  **The near-reference back-off.** Of the 73,165 public complete sequences, 27 on `rcrs`,
+  41 on `rsrs` (33 judged by distance and 8 under names mitoLeaf's tree lacks), 26 on
+  `rcrs17` and 27 on mitoLeaf went from H2a2a1 or H2a2a to R, N, L3, H24 and the like at
+  scores of 0.5 to 0.65, against mitoLeaf's H2a2a1 or H2a2a; on `rsrs` four more go from
+  H to H1+16311T!. The spelling is not the cause: the misread `310C` was a private
+  variant that held the call. Setting 302-318 to the reference gave the same call before
+  A39 for 26 of the 27 on `rcrs`, 40 of 41 on `rsrs` and 25 of 26 on `rcrs17` (the
+  challenge's measurement, with its prototype). Of the 2,182 sequences mitoLeaf calls
+  H2a2a1, 634 already got another call on `rcrs` before. The cause is A40's (the
+  reference's own haplogroup expects nothing, so one known variant outranks it) met by
+  the back-off, and many of these records are the filled genomes of A41. Branch
+  `a40-reference-rank` (A40, option B) touches the same ground: measure these rows on it.
+  **Named cases on `rsrs`, "the published spelling exposes a scorer tie or back-off".**
+  At `eeda120` an HSD line of the same sequence in the published spelling already got
+  these calls, and Haplogrep 3.3.2 (`phylotree-rsrs@17.0`) and mitoLeaf have the old ones:
+  OL505327.1, F2 0.676 to F 0.687, a depth loss (`247d 249G` read `247A 248G 249d`; it has
+  4 of F2's mutations and lacks 3, and F's `249d` is now matched);
+  PX366965.1, B4'5 0.834 to R 0.815, a depth loss (`308T 310d` read `308d 309d 315.1C`,
+  Bandelt 2008's; it has the 9-bp deletion and lacks `16189C`, and `309d` weighs 8.8
+  among the private variants);
+  MT554219.1, T 0.731 to T2d1b 0.743, deeper than the sequence supports (11 of the
+  path's mutations lacking).
+  On `rcrs` the three keep their call (F2 0.739, B4'5 0.839, T 0.773). The fourth record
+  of the group, JX128061.1 (H5a 0.920 to H5a1a 0.953 on every tree), is a tie that
+  Haplogrep 3 calls as eveHap now does.
+  Not fixed in A39. A fix changes the ranking and moves calls: bring the owner the rule
+  first, with A40 and A44.
 
 - [x] **A44** On `rsrs`, common back-mutated states carry a rare change's weight _(review of A42, 2026-12-31; measured and ruled 2027-01-01)_  
   `evehap/data/phylotree/weights-rsrs.txt` gives 16311C a weight of 8.8 and 182T 10.0,
@@ -2877,6 +2953,9 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   alignment, an export would print the wrong spelling in the length-variant regions.
   Expected values from EMPOP's example file and the SWGDAM examples; prove by a round trip
   through B23's HSD reading under `--notation empop`.
+  _A39 built (fasta-alignment, 2027-01-02):_ 98 of the 100 gap 6 expected failures pass
+  and are plain tests; 10 stay strict xfails, all naming B25 (the 8 of gap 7 and the name
+  of H5'36's `455.1T`).
 
 - [ ] **B25** An HSD line written another way than the tree is re-aligned _(owner, 2027-01-01, R-306: "Warn only in 2.0.0"; B23's gap 7)_  
   Not worked. A point release. An HSD line whose insertion or deletion is the same bases as
@@ -2896,6 +2975,16 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   108 on the depth rule, where example 16 on H is one more of gap 6); the warning's tests (`tests/test_hsd_unaligned.py`) then assert no
   code on those lines. On the 1000 Genomes HSD file one row of 2,534 is such a line
   (HG01842, `513d 514d`, F1a1a either way); that file has no insertion token.
+  _From A39's build (2027-01-02):_ a FASTA is now re-spelled and an HSD line is not, so
+  an HSD file an aligner wrote can differ from its FASTA: `kg2534.hsd` against its FASTA
+  goes from 0 rows differing to 20 on `rcrs` (2 calls, HG04209 and NA19654). The function
+  to turn on for HSD is `evehap.core.length_variants.respelled`; it takes any profile.
+  Two things for this task's design. The warning fires on a line written as published:
+  17 of 2,289 complete GenBank records as HSD lines in the new spelling carry
+  `HSD_UNALIGNED_INDEL`, 12 C at 303-315 written `310C 315d` (SWGDAM's example 27) being
+  told "315d is read where the tree writes the same bases as 309d". And the two gap 6
+  expected failures left are the name of an insertion beside a substitution (`456T
+  456.1T` printed for `455.1T 456T`), on every format.
   _From the combined review (2027-01-02):_ the warning is silent on lines that lose their
   call. Of the tree's own indels moved to another placement of the same bases: 4 of 1,187
   with no more differences than the tree's spelling, 57 of 2,806 with up to 2 more, 45 of

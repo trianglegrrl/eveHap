@@ -221,6 +221,70 @@ All notable changes to eveHap are written here. The format follows
   `TREE_TYPES["rsrs"]["weights"]` give the new file; pass `weights-rsrs.txt` to score
   every sample with Haplogrep's.
 
+- **A FASTA record is listed, and sometimes called, differently where its length varies.**
+  The FASTA reader aligns a record to the rCRS without the tree, and in the length-variant
+  regions often took an alignment nobody publishes: 8 C, T, 6 C at 303-315 as `309.1CT
+  310C` for `309.1C 315.1C`, a tract of 12 C as `310d` for `310C 315d`, M30a's `513A 523d
+  524d` as `513d 514d`, an uninterrupted C tract at 16184-16193 with an unread base as
+  `16189d` (TASKS.md A38, A39, B23 gap 6). When a FASTA record is classified, eleven regions
+  (53-73, 246-250, 302-318, 451-464, 512-526, 566-577, 954-967, 5893-5901, 8268-8291,
+  16175-16197, 16257-16264) are now spelled as Bandelt and Parson 2008, ISFG, SWGDAM and
+  Huber 2018 write them; `docs/notation.md`, "A FASTA's length-variant regions", has the
+  rule and `docs/design/fasta-alignment.md` the design. HSD and VCF input is read as
+  before, so an HSD file written by an aligner can now differ from its FASTA (`HSD_UNALIGNED_INDEL`
+  says where; TASKS.md B25).
+  - Against the sources: SWGDAM's 36 examples on three backgrounds, 108 of 108; Huber 2018
+    section 3.1, 15 of 17; Bandelt 2008's Table 1, 29 of 30; the spellings of Haplogrep's
+    `rules.csv`, 41 of 42. Each miss is named in `tests/test_length_variant_sets.py`.
+  - On all 73,165 public complete sequences (GenBank), base against this change:
+
+    | Tree | Listed differently | Calls moved | Nearer mitoLeaf's haplogroup | Further | As far | Not judged |
+    |---|---|---|---|---|---|---|
+    | `rcrs` | 26,224 (36%) | 185 | 128 | 36 | 2 | 19 |
+    | `rsrs` | 26,222 | 176 | 101 | 37 | 0 | 38 |
+    | `rcrs17` | 26,222 | 130 | 81 | 35 | 0 | 14 |
+    | mitoLeaf | 26,149 | 155 | 111 | 35 | 3 | 6 |
+
+    Every moved call is in `validation/results/a39/moved_calls.tsv` beside the haplogroup
+    mitoLeaf publishes for the accession. For 21,049 of the 26,224 the only change is
+    `309.1CT 310C` (or with more C) to `309.1C 315.1C`, two hotspots that no row lists, and
+    the score rises. No record loses `16189C`.
+  - The calls that go further from mitoLeaf's, on `rcrs`, 36: 27 sequences a few variants from
+    the rCRS go from H2a2a1 or H2a2a to R, N, L3 and the like at scores of 0.5 to 0.65; the
+    misread `310C` was holding the call, and the fault is the scorer's near the reference
+    (TASKS.md A45, not fixed). 8 with one C inserted in the 16184-16193 tract are read
+    `16189C 16190T 16193.1C`, as SWGDAM's example 14 requires, and go to a "+16189" node
+    where mitoLeaf has its parent.
+  - A fourth group, "the published spelling exposes a scorer tie or back-off": four
+    records whose old call rested on the misreading. At the base the same sequence as an
+    HSD line in the published spelling already got the new call, so the FASTA now agrees
+    with the other inputs. JX128061.1, on every tree, goes from H5a (0.920) to H5a1a
+    (0.953): it has H5a1a's `721C` and lacks H5a1's `15833T`; mitoLeaf lists H5a and
+    Haplogrep 3.3.2 calls it H5a1a. Three on `rsrs` only are losses, where mitoLeaf and
+    Haplogrep 3 both have the old call: MT554219.1 from T (0.731) to T2d1b (0.743),
+    OL505327.1 from F2 (0.676) to F (0.687) and PX366965.1 from B4'5 (0.834) to R (0.815),
+    the last with Bandelt 2008's own `308d 309d 315.1C`, whose `309d` weighs 8.8 among
+    the private variants (TASKS.md A45). `validation/results/a39/README.md` has what each
+    sequence has and lacks.
+  - On `rsrs` 37 calls go further: 33 of the near-reference group and those four; 21 of
+    its 38 not judged are the first two groups under names mitoLeaf's tree does not have.
+  - The 2,534 sequences of 1000 Genomes phase 3, which carry no insertion: 20, 18, 18 and
+    20 rows differ on `rcrs`, `rsrs`, `rcrs17` and mitoLeaf, and 2, 3, 3 and 1 calls move:
+    NA19654 from B2 to B2*1 (B2z on mitoLeaf, where mitoLeaf's list has it), HG04209 from
+    M39'70 to M39c, and on `rsrs` and `rcrs17` HG03787 and HG03963 from M39'70 to M39b.
+  - A FASTA record and an HSD line of the same sequence in the new spelling get the same
+    row but for the order of `extra_mutations`: 0 calls differ of 2,533 and of 2,289.
+  - An insertion of more than 18 bases in a region is left as the reader wrote it, and so
+    is a region with a mixed site or more than two unread bases. An insertion of four or
+    more bases that no source publishes can be listed in more pieces than before (50 of
+    the 73,165; no call moved). The listing depends on the tree: a T inserted after 310 on
+    the rCRS is `311T 315.1C` on `rcrs` and `310.1T` on `rsrs`.
+  - Cost: the step takes 1.4 to 2.0% of the CPU time of a run of the 2,534 records (0.87
+    to 1.23 s of 60 to 62 s, three runs on a shared Linux box) and 2.6% on 3,000 GenBank
+    records, which have insertions; a one-record run takes as long as before (0.94 s,
+    median of five pairs). The end-to-end time against the base was not measurable on
+    that box that day (78 to 137 s for the same command).
+
 - **Calls on complete input can be deeper, on every tree.** A haplogroup is reported only
   if the sample supports its own branch. With a site of the branch observed against it,
   eveHap asked for at least three sites for it and no second one against, and otherwise

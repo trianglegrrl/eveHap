@@ -14,7 +14,9 @@ alone:
   itself, which is why the two above stand beside it: the call cannot be made equal by
   reading both wrongly.
 
-What fails today is a strict ``xfail`` (``TODAY``), TASKS.md B23 gap 6.
+Every case passes since a FASTA's length-variant regions are read as the published
+alignment (``evehap.core.length_variants``, TASKS.md A39): 80 of these were strict
+expected failures of B23's gap 6 before.
 """
 
 from __future__ import annotations
@@ -29,18 +31,12 @@ from click.testing import CliRunner
 
 import evehap
 from evehap.cli import main
-from tests.empop_notation_examples import BACKGROUNDS, EXAMPLES, TODAY, plain, published
+from tests.empop_notation_examples import BACKGROUNDS, EXAMPLES, plain, published
 from tests.empop_notation_forms import WHOLE, spelled
 from tests.truth.writers import write_fasta
 
 DATA = Path(evehap.__file__).parent / "data"
 CASES = [f"{background}:{example}" for background in BACKGROUNDS for example in EXAMPLES]
-
-
-def _case(case: str, expectation: str) -> Any:
-    fails = expectation in TODAY.get(case, "").split()
-    marks = (pytest.mark.xfail(strict=True, reason="TASKS.md B23 gap 6"),) if fails else ()
-    return pytest.param(case, id=case, marks=marks)
 
 
 def _published(case: str) -> list[str]:
@@ -99,14 +95,14 @@ def _variants(row: dict[str, Any]) -> list[str]:
     return sorted(row["found_mutations"] + row["extra_mutations"])
 
 
-@pytest.mark.parametrize("case", [_case(case, "fasta") for case in CASES])
+@pytest.mark.parametrize("case", CASES)
 def test_the_sequence_lists_the_published_variants(
     case: str, fasta_rows: dict[str, dict[str, Any]]
 ) -> None:
     assert _variants(fasta_rows[case]) == _listed(case)
 
 
-@pytest.mark.parametrize("case", [_case(case, "hsd") for case in CASES])
+@pytest.mark.parametrize("case", CASES)
 def test_the_line_lists_the_published_variants(
     case: str, hsd_rows: dict[str, dict[str, Any]]
 ) -> None:
@@ -118,9 +114,7 @@ def test_the_line_lists_the_published_variants(
 CALL_CANNOT_TELL = {"rCRS:19", "rCRS:33"}
 
 
-@pytest.mark.parametrize(
-    "case", [_case(case, "call") for case in CASES if case not in CALL_CANNOT_TELL]
-)
+@pytest.mark.parametrize("case", [case for case in CASES if case not in CALL_CANNOT_TELL])
 def test_the_sequence_and_the_line_get_one_call(
     case: str, fasta_rows: dict[str, dict[str, Any]], hsd_rows: dict[str, dict[str, Any]]
 ) -> None:

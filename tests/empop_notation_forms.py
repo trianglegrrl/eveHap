@@ -418,12 +418,11 @@ RECORDS = [
         "513A 523d 524d",
         "513d 514d",
         extra=(),
-        gap="gap 6",
     ),
     Record("T1a", "16193d", "Bandelt 2008 Table 1", "16189C 16193d", "16189d", extra=("16193d",)),
     Record("H1+16189", "16193d", "SWGDAM example 11", "16189C 16193d", "16189d", extra=("16193d",)),
-    Record("H1+16189", "16193.1C", "ISFG 3.2 rule 2", extra=(), gap="gap 6"),
-    Record("H1+16189", "16193.1C 16193.2C", "SWGDAM 4.2 (HVI)", extra=(), gap="gap 6"),
+    Record("H1+16189", "16193.1C", "ISFG 3.2 rule 2", extra=()),
+    Record("H1+16189", "16193.1C 16193.2C", "SWGDAM 4.2 (HVI)", extra=()),
     Record(
         "H1+16189",
         "16188T 16193.1C",
@@ -432,7 +431,6 @@ RECORDS = [
         "16187.1T",
         listed=("16188T",),
         extra=("16188T",),
-        gap="gap 6",
     ),
     Record(
         "H1+16189",
@@ -442,7 +440,6 @@ RECORDS = [
         "16188.1C 16193.1C",
         listed=("16190T",),
         extra=("16190T",),
-        gap="gap 6",
     ),
     Record(
         "X2b+226+16192",
@@ -451,7 +448,6 @@ RECORDS = [
         "16191.1C 16192T",
         "16192.1T",
         extra=("16191.1C",),
-        gap="gap 6",
     ),
     Record(
         "U4a2",
@@ -460,7 +456,6 @@ RECORDS = [
         "310C 315d",
         "310d",
         extra=("315d",),
-        gap="gap 6",
     ),
     Record(
         "U4a2",
@@ -469,7 +464,6 @@ RECORDS = [
         "310C 314d 315d",
         "310d 311d",
         extra=("314d", "315d"),
-        gap="gap 6",
     ),
     Record(
         "J2a1a1a",
@@ -478,7 +472,6 @@ RECORDS = [
         "311T 315.1C",
         "310.1T",
         extra=(),
-        gap="gap 6",
     ),
     Record(
         "H5'36",
@@ -488,7 +481,7 @@ RECORDS = [
         "456.1T",
         listed=("455.1T",),
         extra=("455.1T",),
-        gap="gap 6",
+        gap="gap 6, the name",
     ),
     Record(
         "HV1a",
@@ -505,7 +498,6 @@ RECORDS = [
         "309.1C 315.1C",
         "309.1C 309.2T 310C",
         extra=(),
-        gap="gap 6",
     ),
     Record(
         "H",
@@ -514,7 +506,6 @@ RECORDS = [
         "308d 309d 315.1C",
         "308T 310d",
         extra=("308d", "309d"),
-        gap="gap 6",
     ),
 ]
 
@@ -530,18 +521,9 @@ TODAY: dict[str, str] = {
     "J2a1a1a:310.1T": "call warnings",
     "H5'36:456.1T": "extra",
     "H1+16189:16183d 16189C 16193.1C": "extra warnings",
-    "M30a+523d 524d": "call extra",
-    "X2b+226+16192+16191.1C": "call extra",
-    "U4a2+315d": "call extra",
-    "U4a2+314d 315d": "call extra",
-    "J2a1a1a+315.1C": "call extra",
-    "H1+16189+16193.1C": "extra",
-    "H1+16189+16193.1C 16193.2C": "extra",
-    "H1+16189+16188T 16193.1C": "extra listed",
-    "H1+16189+16190T 16193.1C 16193.2C": "extra listed",
+    # the bases are read rightly; the insertion is printed ``456.1T`` beside ``456T``,
+    # as the tree writes R8b2, where Huber 2018 3.1 names it ``455.1T 456T``
     "H5'36+455.1T": "extra listed",
-    "H+309.1C 315.1C": "extra",
-    "H+308d 309d 315.1C": "extra",
 }
 
 

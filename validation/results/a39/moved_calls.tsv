@@ -1,0 +1,647 @@
+tree	accession	mitoleaf_haplogroup	before	score_before	after	score_after	verdict	haplogrep3
+rcrs	AP008620.1	N9b4	N9b	0.899	N9b4	0.929	better	
+rcrs	AP008647.1	M7c1a3a	M7c1a3	0.899	M7c1a3a	0.899	better	
+rcrs	AP008886.1	M7c1a3a	M7c1a3	0.899	M7c1a3a	0.899	better	
+rcrs	AP009475.1	N9b4	N9b	0.966	N9b4	0.983	better	
+rcrs	EU007856.1	N9b4	N9b	0.918	N9b4	0.938	better	
+rcrs	EU600353.1	H15b	H	0.698	H15b	0.752	better	
+rcrs	FJ383662.1	M30a	M30	1.0	M30a	0.899	better	
+rcrs	FJ383663.1	M30a	M30	0.972	M30a	0.899	better	
+rcrs	FJ748727.1	M30a	M30	0.946	M30a	0.899	better	
+rcrs	GQ337639.1	M39c	M39'70	0.809	M39c	0.905	better	
+rcrs	GU123013.1	J2a1a1a	J2a1a1	0.971	J2a1a1a	0.988	better	
+rcrs	GU828018.1	W5a1a1a	W5a1a1	0.956	W5a1a1a	0.988	better	
+rcrs	GU903270.1	J2a1a1a	J2a1a1	0.984	J2a1a1a	1.0	better	
+rcrs	HM485691.1	J2a1a1a	J2a1a1	0.984	J2a1a1a	1.0	better	
+rcrs	HM771198.1	L5a1c2a1	L5a1	0.899	L5a1c	0.973	better	
+rcrs	HM771203.1	L5a1c2a	L5a1	0.899	L5a1c	0.976	better	
+rcrs	HM771204.1	L5a1c2	L5a1	0.899	L5a1c	0.96	better	
+rcrs	HM776709.1	N9b4	N9b	0.95	N9b4	0.968	better	
+rcrs	JQ044839.1	L2a1+143+16189+(16192)+@16309	L2a1+143+@16309	0.955	L2a1+143+16189+(16192)+@16309	0.955	better	
+rcrs	JQ044971.1	L2c3	L2c	0.954	L2c3	0.899	better	
+rcrs	JQ702561.1	J2a1a1a	J2a1a1	0.971	J2a1a1a	0.987	better	
+rcrs	JQ703059.1	HV0+195	HV	0.856	HV0+195	0.879	better	
+rcrs	JQ703641.1	H2a2a1	R	0.521	H	0.521	better	
+rcrs	JQ703801.1	J2a1a1a	J2a1a1	0.959	J2a1a1a	0.976	better	
+rcrs	JQ704600.1	J2a1a1a	J2a1a1	0.939	J2a1a1a	0.957	better	
+rcrs	JQ704947.1	J2a1a1a	J2a1a1	0.968	J2a1a1a	0.985	better	
+rcrs	JQ705457.1	H2a2a1	L3	0.512	H2a2a1	0.551	better	
+rcrs	JQ705575.1	J2a1a1a	J2a1a1	0.982	J2a1a1a	0.998	better	
+rcrs	JQ705578.1	H2a2a1	R	0.515	H2a2a1	1.0	better	
+rcrs	JQ705626.1	L2c3	L2c	0.972	L2c3	0.899	better	
+rcrs	JX152902.1	J2a1a1a	J2a1a1	0.984	J2a1a1a	1.0	better	
+rcrs	JX152918.1	J2a1a1a	J2a1a1	0.972	J2a1a1a	0.988	better	
+rcrs	JX153321.1	J2a1a1a	J2a1a1	0.963	J2a1a1a	0.98	better	
+rcrs	JX153353.1	J2a1a1a	J2a1a1	0.946	J2a1a1a	0.963	better	
+rcrs	JX153477.1	H2a2a1	L3	0.512	H2a2a1	0.551	better	
+rcrs	JX153591.1	J2a1a1a	J2a1a1	0.96	J2a1a1a	0.977	better	
+rcrs	JX153747.1	U4a1a	U4a2	0.883	U4a1a	0.895	better	
+rcrs	JX153835.1	J2a1a1a	J2a1a1	0.984	J2a1a1a	1.0	better	
+rcrs	JX154018.1	J2a1a1a	J2a1a1	0.984	J2a1a1a	1.0	better	
+rcrs	KC911334.1	U4a	U4a2a	0.865	U4a	0.849	better	
+rcrs	KF148517.1	N9b4	N9b	0.943	N9b4	0.961	better	
+rcrs	KF148530.1	N9b4	N9b	0.959	N9b4	0.976	better	
+rcrs	KF148531.1	N9b4	N9b	0.95	N9b4	0.968	better	
+rcrs	KF148532.1	N9b4	N9b	0.95	N9b4	0.968	better	
+rcrs	KF148534.1	N9b4	N9b	0.95	N9b4	0.968	better	
+rcrs	KF148535.1	N9b4	N9b	0.949	N9b4	0.967	better	
+rcrs	KF148537.1	N9b4	N9b	0.95	N9b4	0.968	better	
+rcrs	KF148538.1	N9b4	N9b	0.943	N9b4	0.961	better	
+rcrs	KF148539.1	N9b4	N9b	0.95	N9b4	0.968	better	
+rcrs	KF148540.1	N9b4	N9b	0.95	N9b4	0.968	better	
+rcrs	KF161658.1	J2a1a1a	J2a1a1	0.954	J2a1a1a	0.971	better	
+rcrs	KF161939.1	U4a2	U4a	0.934	U4a2	0.936	better	
+rcrs	KF161985.1	J2a1a1a	J2a1a1	0.984	J2a1a1a	1.0	better	
+rcrs	KF162800.1	J2a1a1a	J2a1a1	0.963	J2a1a1a	0.98	better	
+rcrs	KF162847.1	H15b	H	0.812	H15b	0.823	better	
+rcrs	KF162912.1	J2a1a1a	J2a1a1	0.96	J2a1a1a	0.977	better	
+rcrs	KF163036.1	I2c	I2	0.899	I2c	0.992	better	
+rcrs	KF451026.1	L5a1c2a1	L5a1	0.899	L5a1c	0.968	better	
+rcrs	KF849922.1	M7c1a3a	M7c1a3	0.899	M7c1a3a	0.899	better	
+rcrs	KJ445764.1	L5a1c2a1	L5a1	0.899	L5a1c	0.973	better	
+rcrs	KJ716337.1	U4a2	U4a	0.979	U4a2	0.98	better	
+rcrs	KJ856709.1	H15b	H	0.818	H15b	0.861	better	
+rcrs	KM101744.1	J2a1a1a	J2a1a1	0.984	J2a1a1a	1.0	better	
+rcrs	KP688571.1	U4a2	U4a	0.98	U4a2	0.98	better	
+rcrs	KP691018.1	U4a2g	U4a	0.96	U4a2g	0.974	better	
+rcrs	KP756961.1	U4a2	U4a	0.98	U4a2	0.98	better	
+rcrs	KP835773.1	U4a2	U4a	0.97	U4a2	0.971	better	
+rcrs	KP835774.1	U4a2	U4a	0.983	U4a2	0.983	better	
+rcrs	KU867587.1	H2a2a1	R	0.519	H	0.517	better	
+rcrs	KX594326.1	U4a2	U4a	0.948	U4a2	0.949	better	
+rcrs	KX826783.1	U4a2	U4a	0.98	U4a2	0.98	better	
+rcrs	KX866976.1	U4a2	U4a	0.978	U4a2	0.979	better	
+rcrs	KY367264.1	HV4a2	HV4	0.828	HV4a2	0.846	better	
+rcrs	KY782168.1	U4a2a	U4a	0.96	U4a2a	0.974	better	
+rcrs	KY930958.1	U4a2b	U4a	0.985	U4a2b	1.0	better	
+rcrs	MF056328.1	L0a1b1a1	L0a1b1a	0.981	L0a1b1a1	0.978	better	
+rcrs	MF177143.1	U4a	U4a2	0.962	U4a	0.961	better	
+rcrs	MF523120.1	U2e3a	U2e3	0.959	U2e3a	0.973	better	
+rcrs	MG646095.1	U4a2b	U4a	0.968	U4a2b	0.982	better	
+rcrs	MG646142.1	U4a2	U4a	0.974	U4a2	0.975	better	
+rcrs	MG646168.1	U4a2b	U4a	0.976	U4a2b	0.99	better	
+rcrs	MG646174.1	U4a2	U4a	0.977	U4a2	0.978	better	
+rcrs	MG646175.1	U4a2a	U4a	0.987	U4a2a	1.0	better	
+rcrs	MG646253.1	U4a2	U4a	0.985	U4a2	0.986	better	
+rcrs	MG646268.1	U4a2b	U4a	0.985	U4a2b	1.0	better	
+rcrs	MG748729.1	U4a2g	U4a	0.976	U4a2g	0.991	better	
+rcrs	MG751774.1	U4a2g	U4a	0.964	U4a2g	0.978	better	
+rcrs	MG761722.1	U4a2	U4a	0.979	U4a2	0.979	better	
+rcrs	MG812520.1	U4a2	U4a	0.982	U4a2	0.983	better	
+rcrs	MG825657.1	H6a1a	H6a1a2a	0.873	H6a1a	0.867	better	
+rcrs	MH120463.1	U4a2b	U4a	0.985	U4a2b	1.0	better	
+rcrs	MH120528.1	U4a2a	U4a	0.944	U4a2a	0.958	better	
+rcrs	MH120614.1	U4a2b	U4a	0.985	U4a2b	1.0	better	
+rcrs	MH120683.1	U4a2	U4a	0.955	U4a2	0.957	better	
+rcrs	MH120766.1	U4a2b	U4a	0.963	U4a2b	0.977	better	
+rcrs	MH198298.1	W5a1a1a	W5a1a1	0.945	W5a1a1a	0.966	better	
+rcrs	MH973719.1	B4d3	B4d1'2'3	0.857	B4d3	0.923	better	
+rcrs	MK059528.1	J2a1a1a	J2a1a1	0.963	J2a1a1a	0.98	better	
+rcrs	MK059614.1	J2a1a1a	J2a1a1	0.963	J2a1a1a	0.98	better	
+rcrs	MK618711.1	U4a2	U4a	0.969	U4a2	0.97	better	
+rcrs	MK635099.1	U4a2	U4a	0.969	U4a2	0.97	better	
+rcrs	MN176235.1	J2a1a1a	J2a1a1	0.941	J2a1a1a	0.957	better	
+rcrs	MT577845.1	U4a2a	U4a	0.931	U4a2a	0.946	better	
+rcrs	MZ234056.1	U4a2a	U4a	0.96	U4a2a	0.974	better	
+rcrs	MZ386728.1	L2c3	L2c	0.967	L2c3	0.899	better	
+rcrs	MZ387104.1	L2c3	L2c	0.978	L2c3	0.899	better	
+rcrs	MZ387377.1	M7c1a3a	M7c1a3	0.899	M7c1a3a	0.899	better	
+rcrs	MZ387579.1	J2a1a1a	J2a1a1	0.984	J2a1a1a	1.0	better	
+rcrs	MZ387853.1	U4a2	U4a	0.972	U4a2	0.972	better	
+rcrs	MZ920917.1	U5a1c	U5a1+@16192	0.899	U5a1c	0.899	better	
+rcrs	OL638692.1	L2c3	L2c	0.958	L2c3	0.899	better	
+rcrs	OR438440.1	U4a2	U4a	0.964	U4a2	0.948	better	
+rcrs	OR438464.1	U4a2	U4a	0.974	U4a2	0.957	better	
+rcrs	OR438476.1	U4a2a	U4a	0.936	U4a2a	0.934	better	
+rcrs	OR438532.1	U4a2a	U4a	0.981	U4a2a	0.994	better	
+rcrs	OR438557.1	U4a2a	U4a	0.987	U4a2a	0.98	better	
+rcrs	OR438562.1	U4a2b	U4a	0.972	U4a2b	0.987	better	
+rcrs	PP084189.1	U4a2a	U4a	0.946	U4a2a	0.96	better	
+rcrs	PP084215.1	J2a1a1a	J2a1a1	0.938	J2a1a1a	0.955	better	
+rcrs	PP084237.1	U4a2	U4a	0.97	U4a2	0.953	better	
+rcrs	PV695956.1	M7c1a3a	M7c1a3	0.899	M7c1a3a	0.899	better	
+rcrs	PX402654.1	L2a1+143+16189+(16192)	L2a1+143	0.899	L2a1+143+16189+(16192)	0.899	better	
+rcrs	PX402655.1	L2a1+143+16189+(16192)	L2a1+143	0.899	L2a1+143+16189+(16192)	0.899	better	
+rcrs	PX402656.1	L2a1+143+16189+(16192)+@16309	L2a1+143+@16309	0.978	L2a1+143+16189+(16192)+@16309	0.981	better	
+rcrs	PX402793.1	L5a1c1	L5a1	0.899	L5a1c	0.938	better	
+rcrs	PX402974.1	L2a1+143+16189+(16192)+@16309	L2a1+143+@16309	0.94	L2a1+143+16189+(16192)+@16309	0.944	better	
+rcrs	PX402995.1	L2a1+143+16189+(16192)	L2a1+143	0.899	L2a1+143+16189+(16192)	0.899	better	
+rcrs	PX402996.1	L2a1+143+16189+(16192)	L2a1+143	0.899	L2a1+143+16189+(16192)	0.899	better	
+rcrs	EU597523.1	H55b2	H55	0.859	H55b*2	0.889	not judged: a name mitoLeaf's tree does not have	
+rcrs	KC345954.1	L0d2b1b1	L0d2b1b	0.899	L0d2b1b*	0.987	not judged: a name mitoLeaf's tree does not have	
+rcrs	KJ185430.1	L0a1a2a	L0a1a2	0.955	L0a1a2*1	0.969	not judged: a name mitoLeaf's tree does not have	
+rcrs	KJ185656.1	L0a1a2a	L0a1a2	0.967	L0a1a2*1	0.981	not judged: a name mitoLeaf's tree does not have	
+rcrs	KJ185884.1	L0a1a2a	L0a1a2	0.963	L0a1a2*1	0.977	not judged: a name mitoLeaf's tree does not have	
+rcrs	KM101644.1	L0a1a2a	L0a1a2	0.97	L0a1a2*1	0.986	not judged: a name mitoLeaf's tree does not have	
+rcrs	KX079703.1	L0a1a2a	L0a1a2	0.974	L0a1a2*1	0.987	not judged: a name mitoLeaf's tree does not have	
+rcrs	MZ387058.1	L0a1a2a	L0a1a2	0.973	L0a1a2*1	0.989	not judged: a name mitoLeaf's tree does not have	
+rcrs	MZ387188.1	L0a1a2a	L0a1a2	0.974	L0a1a2*1	0.99	not judged: a name mitoLeaf's tree does not have	
+rcrs	PV559888.1	L0a1a2a	L0a1a2	0.964	L0a1a2*1	0.98	not judged: a name mitoLeaf's tree does not have	
+rcrs	DQ112921.3		L5a1	0.899	L5a1c	0.963	not judged: not in mitoLeaf's list	
+rcrs	DQ112922.3		L5a1	0.899	L5a1c	0.966	not judged: not in mitoLeaf's list	
+rcrs	EF657336.1		L1c1b1	0.899	L1c1b1*1	0.971	not judged: not in mitoLeaf's list	
+rcrs	KF161316.1		J2a1a1	0.954	J2a1a1a	0.971	not judged: not in mitoLeaf's list	
+rcrs	MN503445.1		T2	0.899	T2f1a1	0.899	not judged: not in mitoLeaf's list	
+rcrs	OP004792.1		M30	0.968	M30a	0.899	not judged: not in mitoLeaf's list	
+rcrs	OP004800.1		M30	0.967	M30a	0.899	not judged: not in mitoLeaf's list	
+rcrs	OQ884898.1		L3e2	0.899	L3e2b	0.899	not judged: not in mitoLeaf's list	
+rcrs	PP930255.1		T2+16189	0.899	T2f6	0.942	not judged: not in mitoLeaf's list	
+rcrs	OR438478.1	U4a2a	U4a	0.899	U4a2b	0.948	same distance	
+rcrs	OR438499.1	U4a2a	U4a	0.899	U4a2b	0.964	same distance	
+rcrs	JX669225.1	A2+(64)	A2+(64)	0.875	A2+(64)+16189	0.864	worse: 16188.1C read as SWGDAM example 14	
+rcrs	KT725937.1	G2a1	G2a1	0.958	G2a1+16189	0.899	worse: 16188.1C read as SWGDAM example 14	
+rcrs	KT725941.1	G2a1	G2a1	0.944	G2a1+16189	0.899	worse: 16188.1C read as SWGDAM example 14	
+rcrs	KU682973.1	A+152+16362	A+152+16362	0.899	A+152+16362+16189	0.899	worse: 16188.1C read as SWGDAM example 14	
+rcrs	KU682988.1	A+152+16362	A+152+16362	0.899	A+152+16362+16189	0.899	worse: 16188.1C read as SWGDAM example 14	
+rcrs	KU683494.1	A+152+16362	A+152+16362	0.899	A+152+16362+16189	0.899	worse: 16188.1C read as SWGDAM example 14	
+rcrs	KU683587.1	A+152+16362	A+152+16362	0.899	A+152+16362+16189	0.899	worse: 16188.1C read as SWGDAM example 14	
+rcrs	MF614761.1	T2	T2	0.914	T2+16189	0.899	worse: 16188.1C read as SWGDAM example 14	
+rcrs	EU714299.1	H2a2a1	H2a2a1	0.5	H	0.521	worse: near-reference back-off	
+rcrs	JQ704297.1	H2a2a1	H2a2a1	0.5	H	0.543	worse: near-reference back-off	
+rcrs	JQ704874.1	H2a2a1	H2a2a1	0.5	R	0.531	worse: near-reference back-off	
+rcrs	JX152836.1	H2a2a1	H2a2a1	0.5	H24b	0.533	worse: near-reference back-off	
+rcrs	JX153478.1	H2a2a1	H2a2a1	0.5	H2a2b1	0.564	worse: near-reference back-off	
+rcrs	JX153707.1	H2a2a1	H2a2a1	0.5	R0	0.516	worse: near-reference back-off	
+rcrs	JX153776.1	H2a2a1	H2a2a1	0.5	R0	0.516	worse: near-reference back-off	
+rcrs	KU686501.1	H2a2a	H2a2a	0.579	N	0.609	worse: near-reference back-off	
+rcrs	KU686541.1	H2a2a	H2a2a	0.573	R	0.622	worse: near-reference back-off	
+rcrs	KU686557.1	H2a2a	H2a2a	0.621	H	0.651	worse: near-reference back-off	
+rcrs	KU686620.1	H2a2a	H2a2a	0.584	R	0.604	worse: near-reference back-off	
+rcrs	KU686621.1	H2a2a	H2a2a	0.582	R	0.614	worse: near-reference back-off	
+rcrs	KU686623.1	H2a2a1	H2a2a1	0.5	L3	0.517	worse: near-reference back-off	
+rcrs	KU686627.1	H2a2a	H2a2a	0.582	R	0.607	worse: near-reference back-off	
+rcrs	KU686628.1	H2a2a	H2a2a	0.576	N	0.615	worse: near-reference back-off	
+rcrs	KU686642.1	H2a2a	H2a2a	0.582	R	0.598	worse: near-reference back-off	
+rcrs	KU686655.1	H2a2a	H2a2a	0.573	R	0.622	worse: near-reference back-off	
+rcrs	MK633908.1	H2a2a1	H2a2a1	0.5	L3	0.514	worse: near-reference back-off	
+rcrs	MW930396.1	H2a2a1	H2a2a1	1.0	R	0.518	worse: near-reference back-off	
+rcrs	MZ920615.1	H2a2a1	H2a2a1	0.5	H24	0.578	worse: near-reference back-off	
+rcrs	MZ920842.1	H2a2a1	H2a2a1	0.5	H84	0.543	worse: near-reference back-off	
+rcrs	OM714716.1	H2a2a1	H2a2a1	0.5	R	0.519	worse: near-reference back-off	
+rcrs	OM714778.1	H2a2a1	H2a2a1	0.5	R	0.519	worse: near-reference back-off	
+rcrs	ON983171.1	H2a2a1	H2a2a1	0.5	N	0.529	worse: near-reference back-off	
+rcrs	ON983246.1	H2a2a	H2a2a	0.577	M8a2'3	0.593	worse: near-reference back-off	
+rcrs	ON983248.1	H2a2a	H2a2a	0.579	L3	0.598	worse: near-reference back-off	
+rcrs	ON983368.1	H2a2a1	H2a2a1	0.5	R	0.546	worse: near-reference back-off	
+rcrs	JX128061.1	H5a	H5a	0.92	H5a1a	0.953	worse: the published spelling exposes a scorer tie or back-off	H5a1a
+rsrs	AF381985.1	T2e1a1b	T	0.872	T2e1a	0.885	better	
+rsrs	AP008269.1	B4c1c1	B4	0.691	B4c1c1	0.699	better	
+rsrs	AP008338.1	F1a1b	F1a1	0.899	F1a1b	0.939	better	
+rsrs	AP008647.1	M7c1a3a	M7c1a3	0.899	M7c1a3a	0.973	better	
+rsrs	AP008886.1	M7c1a3a	M7c1a3	0.899	M7c1a3a	0.996	better	
+rsrs	AY495203.1	J1c2b	J1c	0.966	J1c2b	0.982	better	
+rsrs	EU600353.1	H15b	H	0.656	H15b	0.705	better	
+rsrs	FJ383662.1	M30a	M30	1.0	M30a	1.0	better	
+rsrs	FJ383663.1	M30a	M30	0.965	M30a	0.966	better	
+rsrs	FJ383714.1	M39a	M39'70	0.807	M39a	0.916	better	
+rsrs	FJ748727.1	M30a	M30	0.933	M30a	0.934	better	
+rsrs	GQ337639.1	M39c	M39'70	0.789	M39c	0.883	better	
+rsrs	GU828018.1	W5a1a1a	W5a1a1	0.952	W5a1a1a	0.967	better	
+rsrs	HM771198.1	L5a1c2a1	L5a1	0.899	L5a1c	0.972	better	
+rsrs	HM771203.1	L5a1c2a	L5a1	0.899	L5a1c	0.974	better	
+rsrs	HM771204.1	L5a1c2	L5a1	0.899	L5a1c	0.967	better	
+rsrs	JQ044971.1	L2c3	L2c	0.957	L2c3	0.955	better	
+rsrs	JQ703641.1	H2a2a1	R	0.523	H	0.528	better	
+rsrs	JQ705457.1	H2a2a1	L3	0.513	H2a2a	0.525	better	
+rsrs	JQ705578.1	H2a2a1	R	0.517	H2a2a1	1.0	better	
+rsrs	JQ705626.1	L2c3	L2c	0.97	L2c3	0.978	better	
+rsrs	JX153477.1	H2a2a1	L3	0.513	H2a2a	0.525	better	
+rsrs	JX153747.1	U4a1a	U4a2	0.868	U4a1a	0.879	better	
+rsrs	KC763389.1	H27a	H1	0.782	H27a	0.812	better	
+rsrs	KC911334.1	U4a	U4a2a	0.867	U4a	0.849	better	
+rsrs	KF161939.1	U4a2	U4a	0.927	U4a2	0.929	better	
+rsrs	KF162847.1	H15b	H	0.77	H15b	0.782	better	
+rsrs	KF163036.1	I2c	I2	0.975	I2c	0.991	better	
+rsrs	KF451026.1	L5a1c2a1	L5a1	0.899	L5a1c	0.966	better	
+rsrs	KF849922.1	M7c1a3a	M7c1a3	0.899	M7c1a3a	0.968	better	
+rsrs	KJ185773.1	L2c3b	L2c	0.937	L2c3	0.935	better	
+rsrs	KJ445764.1	L5a1c2a1	L5a1	0.899	L5a1c	0.972	better	
+rsrs	KJ716337.1	U4a2	U4a	0.975	U4a2	0.976	better	
+rsrs	KJ856709.1	H15b	H	0.775	H15b	0.858	better	
+rsrs	KP688571.1	U4a2	U4a	0.976	U4a2	0.977	better	
+rsrs	KP756961.1	U4a2	U4a	0.976	U4a2	0.977	better	
+rsrs	KP835773.1	U4a2	U4a	0.965	U4a2	0.966	better	
+rsrs	KP835774.1	U4a2	U4a	0.963	U4a2	0.964	better	
+rsrs	KU867587.1	H2a2a1	R	0.521	H	0.521	better	
+rsrs	KX594326.1	U4a2	U4a	0.938	U4a2	0.94	better	
+rsrs	KX826783.1	U4a2	U4a	0.976	U4a2	0.977	better	
+rsrs	KX866976.1	U4a2	U4a	0.975	U4a2	0.976	better	
+rsrs	KY782168.1	U4a2a	U4a	0.955	U4a2a	0.971	better	
+rsrs	KY930958.1	U4a2b	U4a	0.982	U4a2	0.983	better	
+rsrs	LS997822.1	H1	H2a	0.735	H1	0.767	better	
+rsrs	MF056328.1	L0a1b1a1	L0a1b1a	0.97	L0a1b1a1	0.976	better	
+rsrs	MF056407.1	L2a1f	L2a1	0.959	L2a1f	0.954	better	
+rsrs	MF177143.1	U4a	U4a2	0.958	U4a	0.956	better	
+rsrs	MF381501.1	L2c3b	L2c	0.951	L2c3	0.952	better	
+rsrs	MF381514.1	L2c3b	L2c	0.951	L2c3	0.952	better	
+rsrs	MF381516.1	L2c3b	L2c	0.966	L2c3	0.966	better	
+rsrs	MF381517.1	L2c3b	L2c	0.966	L2c3	0.966	better	
+rsrs	MF523120.1	U2e3a	U2e3	0.956	U2e3a	0.971	better	
+rsrs	MG646095.1	U4a2b	U4a	0.963	U4a2	0.964	better	
+rsrs	MG646142.1	U4a2	U4a	0.968	U4a2	0.969	better	
+rsrs	MG646168.1	U4a2b	U4a	0.971	U4a2	0.972	better	
+rsrs	MG646174.1	U4a2	U4a	0.974	U4a2	0.975	better	
+rsrs	MG646175.1	U4a2a	U4a	0.985	U4a2a	1.0	better	
+rsrs	MG646253.1	U4a2	U4a	0.984	U4a2	0.985	better	
+rsrs	MG646268.1	U4a2b	U4a	0.982	U4a2	0.983	better	
+rsrs	MG761722.1	U4a2	U4a	0.961	U4a2	0.962	better	
+rsrs	MG812520.1	U4a2	U4a	0.979	U4a2	0.98	better	
+rsrs	MH120463.1	U4a2b	U4a	0.982	U4a2	0.983	better	
+rsrs	MH120528.1	U4a2a	U4a	0.936	U4a2a	0.953	better	
+rsrs	MH120614.1	U4a2b	U4a	0.982	U4a2	0.983	better	
+rsrs	MH120683.1	U4a2	U4a	0.968	U4a2	0.969	better	
+rsrs	MH120766.1	U4a2b	U4a	0.939	U4a2	0.941	better	
+rsrs	MH198298.1	W5a1a1a	W5a1a1	0.94	W5a1a1a	0.943	better	
+rsrs	MH449528.1	M7b1a1f	M7b1a1a	0.899	M7b1a1f	0.945	better	
+rsrs	MH973719.1	B4d3	B4d1'2'3	0.835	B4d3	0.91	better	
+rsrs	MK618711.1	U4a2	U4a	0.958	U4a2	0.959	better	
+rsrs	MK635099.1	U4a2	U4a	0.958	U4a2	0.959	better	
+rsrs	MT577845.1	U4a2a	U4a	0.921	U4a2a	0.938	better	
+rsrs	MZ234056.1	U4a2a	U4a	0.955	U4a2a	0.971	better	
+rsrs	MZ386728.1	L2c3	L2c	0.971	L2c3	0.971	better	
+rsrs	MZ387104.1	L2c3	L2c	0.984	L2c3	0.984	better	
+rsrs	MZ387377.1	M7c1a3a	M7c1a3	0.899	M7c1a3a	0.954	better	
+rsrs	MZ387853.1	U4a2	U4a	0.968	U4a2	0.969	better	
+rsrs	OL638692.1	L2c3	L2c	0.963	L2c3	0.963	better	
+rsrs	ON983368.1	H2a2a1	L3	0.51	R	0.567	better	
+rsrs	OR438440.1	U4a2	U4a	0.96	U4a2	0.942	better	
+rsrs	OR438464.1	U4a2	U4a	0.968	U4a2	0.95	better	
+rsrs	OR438476.1	U4a2a	U4a	0.926	U4a2a	0.925	better	
+rsrs	OR438478.1	U4a2a	U4a	0.942	U4a2a	0.939	better	
+rsrs	OR438499.1	U4a2a	U4a	0.939	U4a2a	0.955	better	
+rsrs	OR438532.1	U4a2a	U4a	0.959	U4a2a	0.975	better	
+rsrs	OR438557.1	U4a2a	U4a	0.985	U4a2a	0.977	better	
+rsrs	OR438562.1	U4a2b	U4a	0.967	U4a2	0.968	better	
+rsrs	PP084189.1	U4a2a	U4a	0.937	U4a2a	0.953	better	
+rsrs	PP084237.1	U4a2	U4a	0.964	U4a2	0.946	better	
+rsrs	PQ002716.1	M7b1a1a3	M7b1a1	0.946	M7b1a1a3	0.943	better	
+rsrs	PQ002731.1	M7b1a1a3	M7b1a1	0.946	M7b1a1a3	0.943	better	
+rsrs	PQ835336.1	U6a5c	U6a5	0.918	U6a5c	0.899	better	
+rsrs	PV695725.1	M7b1a1a3	M7b1a1	0.933	M7b1a1a3	0.931	better	
+rsrs	PV695791.1	M7b1a1a	M7b1a1	0.902	M7b1a1a	0.899	better	
+rsrs	PV695795.1	M7b1a1a3	M7b1a1	0.933	M7b1a1a3	0.931	better	
+rsrs	PV695956.1	M7c1a3a	M7c1a3	0.899	M7c1a3a	0.975	better	
+rsrs	PV695971.1	M7b1a1a3	M7b1a1	0.898	M7b1a1a3	0.898	better	
+rsrs	PX366865.1	M7b1a1a3	M7b1a1	0.944	M7b1a1a3	0.942	better	
+rsrs	PX367028.1	M7b1a1a3	M7b1a1	0.942	M7b1a1a3	0.94	better	
+rsrs	PX402793.1	L5a1c1	L5a1	0.899	L5a1c	0.93	better	
+rsrs	FJ348207.1	V6	V+72T!	0.881	V6	0.91	not judged: a name mitoLeaf's tree does not have	
+rsrs	JQ044839.1	L2a1+143+16189+(16192)+@16309	L2a1+143A +16309A!	0.949	L2a1+143A +16189T! (16192T) +16309A!	0.95	not judged: a name mitoLeaf's tree does not have	
+rsrs	KP345988.1	M45	M4''67	0.825	M45	0.835	not judged: a name mitoLeaf's tree does not have	
+rsrs	OR438491.1	H+152	H1+16189!	0.769	H+152C!	0.755	not judged: a name mitoLeaf's tree does not have	
+rsrs	PX366833.1	G2a1+16189	G2a1	0.947	G2a1+16189T!	0.899	not judged: a name mitoLeaf's tree does not have	
+rsrs	PX366936.1	G2a1+16189	G2a1	0.925	G2a1+16189T!	0.899	not judged: a name mitoLeaf's tree does not have	
+rsrs	PX402654.1	L2a1+143+16189+(16192)	L2a1+143A	0.899	L2a1+143A +16189T! (16192T)	0.899	not judged: a name mitoLeaf's tree does not have	
+rsrs	PX402655.1	L2a1+143+16189+(16192)	L2a1+143A	0.899	L2a1+143A +16189T! (16192T)	0.899	not judged: a name mitoLeaf's tree does not have	
+rsrs	PX402995.1	L2a1+143+16189+(16192)	L2a1+143A	0.899	L2a1+143A +16189T! (16192T)	0.899	not judged: a name mitoLeaf's tree does not have	
+rsrs	PX402996.1	L2a1+143+16189+(16192)	L2a1+143A	0.899	L2a1+143A +16189T! (16192T)	0.899	not judged: a name mitoLeaf's tree does not have	
+rsrs	JQ703098.1	H1ba	H1ba	0.918	H1+16189!	0.841	not judged: a name mitoLeaf's tree does not have; 16188.1C read as SWGDAM example 14	
+rsrs	JX669225.1	A2+(64)	A2+(64T)	0.876	A2+(64T) +16189T!	0.865	not judged: a name mitoLeaf's tree does not have; 16188.1C read as SWGDAM example 14	
+rsrs	KT725937.1	G2a1	G2a1	0.95	G2a1+16189T!	0.899	not judged: a name mitoLeaf's tree does not have; 16188.1C read as SWGDAM example 14	
+rsrs	KT725941.1	G2a1	G2a1	0.935	G2a1+16189T!	0.899	not judged: a name mitoLeaf's tree does not have; 16188.1C read as SWGDAM example 14	
+rsrs	KU682973.1	A+152+16362	A+152C! +16362C	0.899	A+16189!	0.899	not judged: a name mitoLeaf's tree does not have; 16188.1C read as SWGDAM example 14	
+rsrs	KU682988.1	A+152+16362	A+152C! +16362C	0.899	A+16189!	0.899	not judged: a name mitoLeaf's tree does not have; 16188.1C read as SWGDAM example 14	
+rsrs	KU683494.1	A+152+16362	A+152C! +16362C	0.899	A+16189!	0.899	not judged: a name mitoLeaf's tree does not have; 16188.1C read as SWGDAM example 14	
+rsrs	KU683587.1	A+152+16362	A+152C! +16362C	0.899	A+16189!	0.899	not judged: a name mitoLeaf's tree does not have; 16188.1C read as SWGDAM example 14	
+rsrs	MF614761.1	T2	T2	0.903	T2+16189!	0.899	not judged: a name mitoLeaf's tree does not have; 16188.1C read as SWGDAM example 14	
+rsrs	KU686558.1	H2a2a	H2a2a	0.576	L2a1+143A	0.591	not judged: a name mitoLeaf's tree does not have; the near-reference back-off	
+rsrs	KU686581.1	H2a2a	H2a2a	0.578	W+194T	0.598	not judged: a name mitoLeaf's tree does not have; the near-reference back-off	
+rsrs	ON983290.1	H2a2a	H2a2a	0.597	R+16189T!	0.652	not judged: a name mitoLeaf's tree does not have; the near-reference back-off	
+rsrs	ON983291.1	H2a2a	H2a2a	0.597	R+16189T!	0.652	not judged: a name mitoLeaf's tree does not have; the near-reference back-off	
+rsrs	ON983295.1	H2a2a	H2a2a	0.597	R+16189T!	0.652	not judged: a name mitoLeaf's tree does not have; the near-reference back-off	
+rsrs	ON983303.1	H2a2a	H2a2a	0.597	R+16189T!	0.652	not judged: a name mitoLeaf's tree does not have; the near-reference back-off	
+rsrs	ON983304.1	H2a2a	H2a2a	0.597	R+16189T!	0.652	not judged: a name mitoLeaf's tree does not have; the near-reference back-off	
+rsrs	ON983306.1	H2a2a	H2a2a	0.597	R+16189T!	0.652	not judged: a name mitoLeaf's tree does not have; the near-reference back-off	
+rsrs	JQ702252.1	H	H	0.803	H1+16311T!	0.835	not judged: a name mitoLeaf's tree does not have; the same back-off, H to H1+16311T!	
+rsrs	JQ703423.1	H	H	0.825	H1+16311T!	0.865	not judged: a name mitoLeaf's tree does not have; the same back-off, H to H1+16311T!	
+rsrs	LS998755.1	H	H	0.823	H1+16311T!	0.862	not judged: a name mitoLeaf's tree does not have; the same back-off, H to H1+16311T!	
+rsrs	MZ920713.1	H	H	0.825	H1+16311T!	0.865	not judged: a name mitoLeaf's tree does not have; the same back-off, H to H1+16311T!	
+rsrs	DQ112921.3		L5a1	0.899	L5a1c	0.957	not judged: not in mitoLeaf's list	
+rsrs	DQ112922.3		L5a1	0.899	L5a1c	0.962	not judged: not in mitoLeaf's list	
+rsrs	EF657336.1		L1c1b1	0.957	L1c1b	0.875	not judged: not in mitoLeaf's list	
+rsrs	MN503445.1		T2	0.899	T2f1a1	0.943	not judged: not in mitoLeaf's list	
+rsrs	OP004792.1		M30	0.96	M30a	0.955	not judged: not in mitoLeaf's list	
+rsrs	OP004800.1		M30	0.96	M30a	0.955	not judged: not in mitoLeaf's list	
+rsrs	PP930255.1		T2+16189!	0.899	T2f6	0.956	not judged: not in mitoLeaf's list	
+rsrs	EU714299.1	H2a2a1	H2a2a1	0.5	N	0.511	worse: near-reference back-off	
+rsrs	JQ704297.1	H2a2a1	H2a2a1	0.5	H	0.552	worse: near-reference back-off	
+rsrs	JX152836.1	H2a2a1	H2a2a1	0.5	H24b	0.544	worse: near-reference back-off	
+rsrs	JX153478.1	H2a2a1	H2a2a1	0.5	H2a2b1	0.583	worse: near-reference back-off	
+rsrs	JX153707.1	H2a2a1	H2a2a1	0.5	R0	0.52	worse: near-reference back-off	
+rsrs	JX153776.1	H2a2a1	H2a2a1	0.5	R0	0.52	worse: near-reference back-off	
+rsrs	KU686486.1	H2a2a	H2a2a	0.562	R	0.581	worse: near-reference back-off	
+rsrs	KU686515.1	H2a2a	H2a2a	0.63	H6	0.695	worse: near-reference back-off	
+rsrs	KU686533.1	H2a2a	H2a2a	0.582	T1a7	0.587	worse: near-reference back-off	
+rsrs	KU686557.1	H2a2a	H2a2a	0.629	H	0.694	worse: near-reference back-off	
+rsrs	KU686576.1	H2a2a	H2a2a	0.611	HV0	0.641	worse: near-reference back-off	
+rsrs	KU686621.1	H2a2a	H2a2a	0.586	R	0.64	worse: near-reference back-off	
+rsrs	KU686623.1	H2a2a1	H2a2a1	0.5	L3	0.519	worse: near-reference back-off	
+rsrs	KU686624.1	H2a2a	H2a2a	0.593	L3	0.621	worse: near-reference back-off	
+rsrs	MK633908.1	H2a2a1	H2a2a1	0.5	L3	0.515	worse: near-reference back-off	
+rsrs	MW930396.1	H2a2a1	H2a2a1	1.0	R	0.519	worse: near-reference back-off	
+rsrs	MZ920615.1	H2a2a1	H2a2a1	0.5	H2a2b1	0.583	worse: near-reference back-off	
+rsrs	MZ920842.1	H2a2a1	H2a2a1	0.5	H84	0.561	worse: near-reference back-off	
+rsrs	OM714716.1	H2a2a1	H2a2a1	0.5	R	0.522	worse: near-reference back-off	
+rsrs	OM714778.1	H2a2a1	H2a2a1	0.5	R	0.522	worse: near-reference back-off	
+rsrs	ON983171.1	H2a2a1	H2a2a1	0.5	N	0.537	worse: near-reference back-off	
+rsrs	ON983190.1	H2a2a	H2a2a	0.58	L3	0.594	worse: near-reference back-off	
+rsrs	ON983196.1	H2a2a	H2a2a	0.585	L3	0.597	worse: near-reference back-off	
+rsrs	ON983197.1	H2a2a	H2a2a	0.585	L3	0.597	worse: near-reference back-off	
+rsrs	ON983198.1	H2a2a	H2a2a	0.585	L3	0.597	worse: near-reference back-off	
+rsrs	ON983199.1	H2a2a	H2a2a	0.585	L3	0.597	worse: near-reference back-off	
+rsrs	ON983200.1	H2a2a	H2a2a	0.585	L3	0.597	worse: near-reference back-off	
+rsrs	ON983244.1	H2a2a	H2a2a	0.586	L3	0.604	worse: near-reference back-off	
+rsrs	ON983246.1	H2a2a	H2a2a	0.584	M8a2'3	0.61	worse: near-reference back-off	
+rsrs	ON983248.1	H2a2a	H2a2a	0.585	L3	0.618	worse: near-reference back-off	
+rsrs	ON983249.1	H2a2a	H2a2a	0.6	B4	0.642	worse: near-reference back-off	
+rsrs	ON983317.1	H2a2a	H2a2a	0.578	CZ	0.602	worse: near-reference back-off	
+rsrs	ON983331.1	H2a2a	H2a2a	0.587	L3	0.6	worse: near-reference back-off	
+rsrs	JX128061.1	H5a	H5a	0.902	H5a1a	0.942	worse: the published spelling exposes a scorer tie or back-off	H5a1a
+rsrs	MT554219.1	T	T	0.731	T2d1b	0.743	worse: the published spelling exposes a scorer tie or back-off	T
+rsrs	OL505327.1	F2	F2	0.676	F	0.687	worse: the published spelling exposes a scorer tie or back-off	F2
+rsrs	PX366965.1	B4'5	B4'5	0.834	R	0.815	worse: the published spelling exposes a scorer tie or back-off	B4'5
+rcrs17	AP008338.1	F1a1b	F1a1	0.899	F1a1b	0.947	better	
+rcrs17	AP008647.1	M7c1a3a	M7c1a3	0.899	M7c1a3a	0.977	better	
+rcrs17	AP008886.1	M7c1a3a	M7c1a3	0.899	M7c1a3a	0.997	better	
+rcrs17	EU600353.1	H15b	H	0.697	H15b	0.747	better	
+rcrs17	FJ383662.1	M30a	M30	1.0	M30a	1.0	better	
+rcrs17	FJ383663.1	M30a	M30	0.971	M30a	0.972	better	
+rcrs17	FJ383714.1	M39a	M39'70	0.837	M39a	0.934	better	
+rcrs17	FJ748727.1	M30a	M30	0.944	M30a	0.945	better	
+rcrs17	GQ337639.1	M39c	M39'70	0.815	M39c	0.904	better	
+rcrs17	GU828018.1	W5a1a1a	W5a1a1	0.957	W5a1a1a	0.97	better	
+rcrs17	HM771198.1	L5a1c2a1	L5a1	0.899	L5a1c	0.973	better	
+rcrs17	HM771203.1	L5a1c2a	L5a1	0.899	L5a1c	0.975	better	
+rcrs17	HM771204.1	L5a1c2	L5a1	0.899	L5a1c	0.968	better	
+rcrs17	JQ044971.1	L2c3	L2c	0.953	L2c3	0.951	better	
+rcrs17	JQ703641.1	H2a2a1	R	0.52	H	0.521	better	
+rcrs17	JQ705457.1	H2a2a1	L3	0.512	H2a2a1	0.551	better	
+rcrs17	JQ705578.1	H2a2a1	R	0.515	H2a2a1	1.0	better	
+rcrs17	JQ705626.1	L2c3	L2c	0.972	L2c3	0.98	better	
+rcrs17	JX153477.1	H2a2a1	L3	0.512	H2a2a1	0.551	better	
+rcrs17	JX153747.1	U4a1a	U4a2	0.882	U4a1a	0.892	better	
+rcrs17	KC911334.1	U4a	U4a2a	0.88	U4a	0.864	better	
+rcrs17	KF161939.1	U4a2	U4a	0.935	U4a2	0.937	better	
+rcrs17	KF162847.1	H15b	H	0.814	H15b	0.82	better	
+rcrs17	KF163036.1	I2c	I2	0.978	I2c	0.992	better	
+rcrs17	KF451026.1	L5a1c2a1	L5a1	0.899	L5a1c	0.968	better	
+rcrs17	KF451177.1	HV0f	HV	0.853	HV0f	0.876	better	
+rcrs17	KF849922.1	M7c1a3a	M7c1a3	0.899	M7c1a3a	0.972	better	
+rcrs17	KJ185773.1	L2c3b	L2c	0.941	L2c3	0.94	better	
+rcrs17	KJ445764.1	L5a1c2a1	L5a1	0.899	L5a1c	0.973	better	
+rcrs17	KJ716337.1	U4a2	U4a	0.978	U4a2	0.979	better	
+rcrs17	KJ856709.1	H15b	H	0.818	H15b	0.886	better	
+rcrs17	KP688571.1	U4a2	U4a	0.978	U4a2	0.979	better	
+rcrs17	KP756961.1	U4a2	U4a	0.978	U4a2	0.979	better	
+rcrs17	KP835773.1	U4a2	U4a	0.969	U4a2	0.97	better	
+rcrs17	KP835774.1	U4a2	U4a	0.983	U4a2	0.983	better	
+rcrs17	KU867587.1	H2a2a1	R	0.518	H	0.516	better	
+rcrs17	KX594326.1	U4a2	U4a	0.944	U4a2	0.946	better	
+rcrs17	KX826783.1	U4a2	U4a	0.978	U4a2	0.979	better	
+rcrs17	KX866976.1	U4a2	U4a	0.978	U4a2	0.978	better	
+rcrs17	KY367264.1	HV4a2	HV4	0.826	HV4a2	0.844	better	
+rcrs17	KY782168.1	U4a2a	U4a	0.96	U4a2a	0.974	better	
+rcrs17	MF056328.1	L0a1b1a1	L0a1b1a	0.978	L0a1b1a1	0.978	better	
+rcrs17	MF097963.1	HV0+195	HV	0.899	HV0+195	0.899	better	
+rcrs17	MF177143.1	U4a	U4a2	0.962	U4a	0.961	better	
+rcrs17	MF381501.1	L2c3b	L2c	0.96	L2c3	0.96	better	
+rcrs17	MF381514.1	L2c3b	L2c	0.96	L2c3	0.96	better	
+rcrs17	MF381516.1	L2c3b	L2c	0.968	L2c3	0.969	better	
+rcrs17	MF381517.1	L2c3b	L2c	0.968	L2c3	0.969	better	
+rcrs17	MF523120.1	U2e3a	U2e3	0.96	U2e3a	0.973	better	
+rcrs17	MG646142.1	U4a2	U4a	0.972	U4a2	0.972	better	
+rcrs17	MG646174.1	U4a2	U4a	0.977	U4a2	0.978	better	
+rcrs17	MG646175.1	U4a2a	U4a	0.987	U4a2a	1.0	better	
+rcrs17	MG646253.1	U4a2	U4a	0.986	U4a2	0.986	better	
+rcrs17	MG761722.1	U4a2	U4a	0.98	U4a2	0.98	better	
+rcrs17	MG812520.1	U4a2	U4a	0.981	U4a2	0.982	better	
+rcrs17	MH120528.1	U4a2a	U4a	0.944	U4a2a	0.958	better	
+rcrs17	MH120683.1	U4a2	U4a	0.972	U4a2	0.972	better	
+rcrs17	MH198298.1	W5a1a1a	W5a1a1	0.946	W5a1a1a	0.949	better	
+rcrs17	MH973719.1	B4d3	B4d1'2'3	0.854	B4d3	0.921	better	
+rcrs17	MK618711.1	U4a2	U4a	0.966	U4a2	0.967	better	
+rcrs17	MK635099.1	U4a2	U4a	0.966	U4a2	0.967	better	
+rcrs17	MT577845.1	U4a2a	U4a	0.93	U4a2a	0.944	better	
+rcrs17	MZ234056.1	U4a2a	U4a	0.96	U4a2a	0.974	better	
+rcrs17	MZ386728.1	L2c3	L2c	0.966	L2c3	0.966	better	
+rcrs17	MZ387104.1	L2c3	L2c	0.978	L2c3	0.978	better	
+rcrs17	MZ387377.1	M7c1a3a	M7c1a3	0.899	M7c1a3a	0.96	better	
+rcrs17	MZ387853.1	U4a2	U4a	0.972	U4a2	0.973	better	
+rcrs17	OL638692.1	L2c3	L2c	0.959	L2c3	0.959	better	
+rcrs17	OR438440.1	U4a2	U4a	0.964	U4a2	0.948	better	
+rcrs17	OR438464.1	U4a2	U4a	0.972	U4a2	0.955	better	
+rcrs17	OR438476.1	U4a2a	U4a	0.934	U4a2a	0.932	better	
+rcrs17	OR438532.1	U4a2a	U4a	0.981	U4a2a	0.994	better	
+rcrs17	OR438557.1	U4a2a	U4a	0.987	U4a2a	0.98	better	
+rcrs17	PP084189.1	U4a2a	U4a	0.944	U4a2a	0.958	better	
+rcrs17	PP084237.1	U4a2	U4a	0.968	U4a2	0.951	better	
+rcrs17	PV695791.1	M7b1a1a	M7b1a1	0.914	M7b1a1a	0.899	better	
+rcrs17	PV695956.1	M7c1a3a	M7c1a3	0.899	M7c1a3a	0.978	better	
+rcrs17	PX366833.1	G2a1+16189	G2a1	0.964	G2a1+16189	0.899	better	
+rcrs17	PX366936.1	G2a1+16189	G2a1	0.943	G2a1+16189	0.899	better	
+rcrs17	PX402793.1	L5a1c1	L5a1	0.899	L5a1c	0.937	better	
+rcrs17	PX402970.1	V25	V+@72	0.864	V25	0.882	better	
+rcrs17	JQ044839.1	L2a1+143+16189+(16192)+@16309	L2a1+143+@16309	0.953	L2a1+143+16189  (16192)+@16309	0.953	not judged: a name mitoLeaf's tree does not have	
+rcrs17	PX402654.1	L2a1+143+16189+(16192)	L2a1+143	0.899	L2a1+143+16189  (16192)	0.899	not judged: a name mitoLeaf's tree does not have	
+rcrs17	PX402655.1	L2a1+143+16189+(16192)	L2a1+143	0.899	L2a1+143+16189  (16192)	0.899	not judged: a name mitoLeaf's tree does not have	
+rcrs17	PX402656.1	L2a1+143+16189+(16192)+@16309	L2a1+143+@16309	0.979	L2a1+143+16189  (16192)+@16309	0.982	not judged: a name mitoLeaf's tree does not have	
+rcrs17	PX402974.1	L2a1+143+16189+(16192)+@16309	L2a1+143+@16309	0.941	L2a1+143+16189  (16192)+@16309	0.944	not judged: a name mitoLeaf's tree does not have	
+rcrs17	PX402995.1	L2a1+143+16189+(16192)	L2a1+143	0.899	L2a1+143+16189  (16192)	0.899	not judged: a name mitoLeaf's tree does not have	
+rcrs17	PX402996.1	L2a1+143+16189+(16192)	L2a1+143	0.899	L2a1+143+16189  (16192)	0.899	not judged: a name mitoLeaf's tree does not have	
+rcrs17	DQ112921.3		L5a1	0.899	L5a1c	0.961	not judged: not in mitoLeaf's list	
+rcrs17	DQ112922.3		L5a1	0.899	L5a1c	0.966	not judged: not in mitoLeaf's list	
+rcrs17	EF657336.1		L1c1b1	0.963	L1c1b	0.875	not judged: not in mitoLeaf's list	
+rcrs17	MN503445.1		T2	0.899	T2f1a1	0.951	not judged: not in mitoLeaf's list	
+rcrs17	OP004792.1		M30	0.967	M30a	0.963	not judged: not in mitoLeaf's list	
+rcrs17	OP004800.1		M30	0.967	M30a	0.963	not judged: not in mitoLeaf's list	
+rcrs17	PP930255.1		T2+16189	0.899	T2f6	0.96	not judged: not in mitoLeaf's list	
+rcrs17	JX669225.1	A2+(64)	A2+(64)	0.893	A2+(64)+16189	0.88	worse: 16188.1C read as SWGDAM example 14	
+rcrs17	KT725937.1	G2a1	G2a1	0.956	G2a1+16189	0.899	worse: 16188.1C read as SWGDAM example 14	
+rcrs17	KT725941.1	G2a1	G2a1	0.943	G2a1+16189	0.899	worse: 16188.1C read as SWGDAM example 14	
+rcrs17	KU682973.1	A+152+16362	A+152+16362	0.899	A+152+16362+16189	0.899	worse: 16188.1C read as SWGDAM example 14	
+rcrs17	KU682988.1	A+152+16362	A+152+16362	0.899	A+152+16362+16189	0.899	worse: 16188.1C read as SWGDAM example 14	
+rcrs17	KU683494.1	A+152+16362	A+152+16362	0.899	A+152+16362+16189	0.899	worse: 16188.1C read as SWGDAM example 14	
+rcrs17	KU683587.1	A+152+16362	A+152+16362	0.899	A+152+16362+16189	0.899	worse: 16188.1C read as SWGDAM example 14	
+rcrs17	MF614761.1	T2	T2	0.915	T2+16189	0.899	worse: 16188.1C read as SWGDAM example 14	
+rcrs17	EU714299.1	H2a2a1	H2a2a1	0.5	R	0.509	worse: near-reference back-off	
+rcrs17	JQ704297.1	H2a2a1	H2a2a1	0.5	H	0.542	worse: near-reference back-off	
+rcrs17	JX152836.1	H2a2a1	H2a2a1	0.5	H24b	0.532	worse: near-reference back-off	
+rcrs17	JX153478.1	H2a2a1	H2a2a1	0.5	H2a2b1	0.566	worse: near-reference back-off	
+rcrs17	JX153707.1	H2a2a1	H2a2a1	0.5	R0	0.518	worse: near-reference back-off	
+rcrs17	JX153776.1	H2a2a1	H2a2a1	0.5	R0	0.518	worse: near-reference back-off	
+rcrs17	KU686501.1	H2a2a	H2a2a	0.577	N	0.608	worse: near-reference back-off	
+rcrs17	KU686549.1	H2a2a	H2a2a	0.589	X1'3	0.607	worse: near-reference back-off	
+rcrs17	KU686557.1	H2a2a	H2a2a	0.618	H	0.654	worse: near-reference back-off	
+rcrs17	KU686620.1	H2a2a	H2a2a	0.58	R	0.607	worse: near-reference back-off	
+rcrs17	KU686621.1	H2a2a	H2a2a	0.578	R	0.619	worse: near-reference back-off	
+rcrs17	KU686623.1	H2a2a1	H2a2a1	0.5	L3	0.516	worse: near-reference back-off	
+rcrs17	KU686624.1	H2a2a	H2a2a	0.584	L3	0.597	worse: near-reference back-off	
+rcrs17	KU686627.1	H2a2a	H2a2a	0.577	R	0.61	worse: near-reference back-off	
+rcrs17	KU686628.1	H2a2a	H2a2a	0.574	N	0.617	worse: near-reference back-off	
+rcrs17	KU686642.1	H2a2a	H2a2a	0.581	R	0.598	worse: near-reference back-off	
+rcrs17	MK633908.1	H2a2a1	H2a2a1	0.5	L3	0.513	worse: near-reference back-off	
+rcrs17	MW930396.1	H2a2a1	H2a2a1	1.0	R	0.517	worse: near-reference back-off	
+rcrs17	MZ920615.1	H2a2a1	H2a2a1	0.5	H2a2b1	0.566	worse: near-reference back-off	
+rcrs17	MZ920842.1	H2a2a1	H2a2a1	0.5	H84	0.544	worse: near-reference back-off	
+rcrs17	OM714716.1	H2a2a1	H2a2a1	0.5	R	0.519	worse: near-reference back-off	
+rcrs17	OM714778.1	H2a2a1	H2a2a1	0.5	R	0.519	worse: near-reference back-off	
+rcrs17	ON983171.1	H2a2a1	H2a2a1	0.5	N	0.529	worse: near-reference back-off	
+rcrs17	ON983246.1	H2a2a	H2a2a	0.576	M8a2'3	0.591	worse: near-reference back-off	
+rcrs17	ON983248.1	H2a2a	H2a2a	0.577	L3	0.597	worse: near-reference back-off	
+rcrs17	ON983368.1	H2a2a1	H2a2a1	0.499	R	0.544	worse: near-reference back-off	
+rcrs17	JX128061.1	H5a	H5a	0.921	H5a1a	0.953	worse: the published spelling exposes a scorer tie or back-off	H5a1a
+mitoleaf	AP008647.1	M7c1a3a	M7c1a3	0.899	M7c1a3a	0.899	better	
+mitoleaf	AP008886.1	M7c1a3a	M7c1a3	0.899	M7c1a3a	0.899	better	
+mitoleaf	EU600353.1	H15b	H	0.697	H15b	0.751	better	
+mitoleaf	FJ348207.1	V6	V+@72	0.905	V6	0.931	better	
+mitoleaf	FJ383662.1	M30a	M30	1.0	M30a	0.899	better	
+mitoleaf	FJ383663.1	M30a	M30	0.971	M30a	0.899	better	
+mitoleaf	FJ748727.1	M30a	M30	0.946	M30a	0.899	better	
+mitoleaf	GU123013.1	J2a1a1a	J2a1a1	0.939	J2a1a1a	0.956	better	
+mitoleaf	GU828018.1	W5a1a1a	W5a1a1	0.955	W5a1a1a	0.988	better	
+mitoleaf	GU903270.1	J2a1a1a	J2a1a1	0.95	J2a1a1a	0.968	better	
+mitoleaf	HM485691.1	J2a1a1a	J2a1a1	0.95	J2a1a1a	0.968	better	
+mitoleaf	JQ044839.1	L2a1+143+16189+(16192)+@16309	L2a1+143+@16309	0.954	L2a1+143+16189+(16192)+@16309	0.954	better	
+mitoleaf	JQ044971.1	L2c3	L2c	0.953	L2c3	0.899	better	
+mitoleaf	JQ702561.1	J2a1a1a	J2a1a1	0.938	J2a1a1a	0.956	better	
+mitoleaf	JQ703641.1	H2a2a1	R	0.522	H	0.521	better	
+mitoleaf	JQ703801.1	J2a1a1a	J2a1a1	0.95	J2a1a1a	0.967	better	
+mitoleaf	JQ704600.1	J2a1a1a	J2a1a1	0.906	J2a1a1a	0.925	better	
+mitoleaf	JQ704947.1	J2a1a1a	J2a1a1	0.936	J2a1a1a	0.954	better	
+mitoleaf	JQ705457.1	H2a2a1	L3	0.513	H2a2a	0.527	better	
+mitoleaf	JQ705575.1	J2a1a1a	J2a1a1	0.948	J2a1a1a	0.966	better	
+mitoleaf	JQ705578.1	H2a2a1	R	0.518	H2a2a1	1.0	better	
+mitoleaf	JQ705626.1	L2c3	L2c	0.971	L2c3	0.899	better	
+mitoleaf	JX152902.1	J2a1a1a	J2a1a1	0.95	J2a1a1a	0.968	better	
+mitoleaf	JX152918.1	J2a1a1a	J2a1a1	0.939	J2a1a1a	0.957	better	
+mitoleaf	JX153321.1	J2a1a1a	J2a1a1	0.925	J2a1a1a	0.942	better	
+mitoleaf	JX153353.1	J2a1a1a	J2a1a1	0.916	J2a1a1a	0.933	better	
+mitoleaf	JX153477.1	H2a2a1	L3	0.513	H2a2a	0.527	better	
+mitoleaf	JX153591.1	J2a1a1a	J2a1a1	0.928	J2a1a1a	0.946	better	
+mitoleaf	JX153747.1	U4a1a	U4a2	0.886	U4a1a	0.898	better	
+mitoleaf	JX153835.1	J2a1a1a	J2a1a1	0.95	J2a1a1a	0.968	better	
+mitoleaf	JX154018.1	J2a1a1a	J2a1a1	0.95	J2a1a1a	0.968	better	
+mitoleaf	KC345954.1	L0d2b1b1	L0d2b1b	0.899	L0d2b1b1	0.987	better	
+mitoleaf	KC911334.1	U4a	U4a2a	0.865	U4a	0.849	better	
+mitoleaf	KF161658.1	J2a1a1a	J2a1a1	0.921	J2a1a1a	0.938	better	
+mitoleaf	KF161939.1	U4a2	U4a	0.934	U4a2	0.936	better	
+mitoleaf	KF161985.1	J2a1a1a	J2a1a1	0.95	J2a1a1a	0.968	better	
+mitoleaf	KF162800.1	J2a1a1a	J2a1a1	0.928	J2a1a1a	0.945	better	
+mitoleaf	KF162847.1	H15b	H	0.809	H15b	0.822	better	
+mitoleaf	KF162912.1	J2a1a1a	J2a1a1	0.922	J2a1a1a	0.94	better	
+mitoleaf	KF163036.1	I2c	I2	0.899	I2c	0.992	better	
+mitoleaf	KF849922.1	M7c1a3a	M7c1a3	0.899	M7c1a3a	0.899	better	
+mitoleaf	KJ185430.1	L0a1a2a	L0a1a2	0.957	L0a1a2a	0.971	better	
+mitoleaf	KJ185656.1	L0a1a2a	L0a1a2	0.969	L0a1a2a	0.983	better	
+mitoleaf	KJ185884.1	L0a1a2a	L0a1a2	0.965	L0a1a2a	0.979	better	
+mitoleaf	KJ716337.1	U4a2	U4a	0.979	U4a2	0.98	better	
+mitoleaf	KJ856709.1	H15b	H	0.816	H15b	0.862	better	
+mitoleaf	KM101644.1	L0a1a2a	L0a1a2	0.972	L0a1a2a	0.988	better	
+mitoleaf	KM101744.1	J2a1a1a	J2a1a1	0.95	J2a1a1a	0.968	better	
+mitoleaf	KP688571.1	U4a2	U4a	0.98	U4a2	0.98	better	
+mitoleaf	KP691018.1	U4a2g	U4a	0.96	U4a2g	0.974	better	
+mitoleaf	KP756961.1	U4a2	U4a	0.98	U4a2	0.98	better	
+mitoleaf	KP835773.1	U4a2	U4a	0.971	U4a2	0.971	better	
+mitoleaf	KP835774.1	U4a2	U4a	0.983	U4a2	0.983	better	
+mitoleaf	KU867587.1	H2a2a1	R	0.52	H	0.519	better	
+mitoleaf	KX079703.1	L0a1a2a	L0a1a2	0.976	L0a1a2a	0.989	better	
+mitoleaf	KX594326.1	U4a2	U4a	0.948	U4a2	0.949	better	
+mitoleaf	KX826783.1	U4a2	U4a	0.98	U4a2	0.98	better	
+mitoleaf	KX866976.1	U4a2	U4a	0.978	U4a2	0.979	better	
+mitoleaf	KY782168.1	U4a2a	U4a	0.96	U4a2a	0.974	better	
+mitoleaf	KY930958.1	U4a2b	U4a	0.985	U4a2b	1.0	better	
+mitoleaf	MF056328.1	L0a1b1a1	L0a1b1a	0.975	L0a1b1a1	0.971	better	
+mitoleaf	MF097963.1	HV0+195	HV	0.896	HV0+195	0.899	better	
+mitoleaf	MF177143.1	U4a	U4a2	0.962	U4a	0.961	better	
+mitoleaf	MF523120.1	U2e3a	U2e3	0.958	U2e3a	0.973	better	
+mitoleaf	MG646095.1	U4a2b	U4a	0.968	U4a2b	0.982	better	
+mitoleaf	MG646142.1	U4a2	U4a	0.974	U4a2	0.975	better	
+mitoleaf	MG646168.1	U4a2b	U4a	0.976	U4a2b	0.99	better	
+mitoleaf	MG646174.1	U4a2	U4a	0.977	U4a2	0.978	better	
+mitoleaf	MG646175.1	U4a2a	U4a	0.987	U4a2a	1.0	better	
+mitoleaf	MG646253.1	U4a2	U4a	0.985	U4a2	0.986	better	
+mitoleaf	MG646268.1	U4a2b	U4a	0.985	U4a2b	1.0	better	
+mitoleaf	MG748729.1	U4a2g	U4a	0.976	U4a2g	0.991	better	
+mitoleaf	MG751774.1	U4a2g	U4a	0.964	U4a2g	0.979	better	
+mitoleaf	MG761722.1	U4a2	U4a	0.979	U4a2	0.979	better	
+mitoleaf	MG812520.1	U4a2	U4a	0.982	U4a2	0.983	better	
+mitoleaf	MH120463.1	U4a2b	U4a	0.985	U4a2b	1.0	better	
+mitoleaf	MH120528.1	U4a2a	U4a	0.944	U4a2a	0.958	better	
+mitoleaf	MH120614.1	U4a2b	U4a	0.985	U4a2b	1.0	better	
+mitoleaf	MH120683.1	U4a2	U4a	0.957	U4a2	0.958	better	
+mitoleaf	MH120766.1	U4a2b	U4a	0.963	U4a2b	0.977	better	
+mitoleaf	MH198298.1	W5a1a1a	W5a1a1	0.945	W5a1a1a	0.966	better	
+mitoleaf	MK059528.1	J2a1a1a	J2a1a1	0.925	J2a1a1a	0.942	better	
+mitoleaf	MK059614.1	J2a1a1a	J2a1a1	0.928	J2a1a1a	0.945	better	
+mitoleaf	MK059742.1	W4a	W	0.9	W4a	0.911	better	
+mitoleaf	MK618711.1	U4a2	U4a	0.969	U4a2	0.97	better	
+mitoleaf	MK635099.1	U4a2	U4a	0.969	U4a2	0.97	better	
+mitoleaf	MN176235.1	J2a1a1a	J2a1a1	0.922	J2a1a1a	0.94	better	
+mitoleaf	MT577845.1	U4a2a	U4a	0.931	U4a2a	0.946	better	
+mitoleaf	MZ234056.1	U4a2a	U4a	0.96	U4a2a	0.974	better	
+mitoleaf	MZ386728.1	L2c3	L2c	0.967	L2c3	0.899	better	
+mitoleaf	MZ387058.1	L0a1a2a	L0a1a2	0.975	L0a1a2a	0.991	better	
+mitoleaf	MZ387104.1	L2c3	L2c	0.978	L2c3	0.899	better	
+mitoleaf	MZ387188.1	L0a1a2a	L0a1a2	0.976	L0a1a2a	0.992	better	
+mitoleaf	MZ387377.1	M7c1a3a	M7c1a3	0.899	M7c1a3a	0.899	better	
+mitoleaf	MZ387579.1	J2a1a1a	J2a1a1	0.95	J2a1a1a	0.968	better	
+mitoleaf	MZ387853.1	U4a2	U4a	0.972	U4a2	0.972	better	
+mitoleaf	MZ920733.1	T2b33	T2b	0.915	T2b33	0.927	better	
+mitoleaf	OL638692.1	L2c3	L2c	0.958	L2c3	0.899	better	
+mitoleaf	OL741927.1	B4b1a2a	B4b1a2	0.901	B4b1a2a	0.915	better	
+mitoleaf	OR438440.1	U4a2	U4a	0.964	U4a2	0.948	better	
+mitoleaf	OR438464.1	U4a2	U4a	0.974	U4a2	0.957	better	
+mitoleaf	OR438476.1	U4a2a	U4a	0.936	U4a2a	0.934	better	
+mitoleaf	OR438532.1	U4a2a	U4a	0.981	U4a2a	0.994	better	
+mitoleaf	OR438557.1	U4a2a	U4a	0.987	U4a2a	0.98	better	
+mitoleaf	OR438562.1	U4a2b	U4a	0.972	U4a2b	0.987	better	
+mitoleaf	PP084189.1	U4a2a	U4a	0.946	U4a2a	0.96	better	
+mitoleaf	PP084215.1	J2a1a1a	J2a1a1	0.908	J2a1a1a	0.926	better	
+mitoleaf	PP084237.1	U4a2	U4a	0.97	U4a2	0.953	better	
+mitoleaf	PV559888.1	L0a1a2a	L0a1a2	0.966	L0a1a2a	0.982	better	
+mitoleaf	PV695956.1	M7c1a3a	M7c1a3	0.899	M7c1a3a	0.899	better	
+mitoleaf	PX402687.1	V25	V+@72	0.852	V25	0.872	better	
+mitoleaf	EF657336.1		L1c1b1	0.899	L1c1b1a	0.971	not judged: not in mitoLeaf's list	
+mitoleaf	KF161316.1		J2a1a1	0.92	J2a1a1a	0.937	not judged: not in mitoLeaf's list	
+mitoleaf	MN503445.1		T2	0.899	T2f1a1	0.899	not judged: not in mitoLeaf's list	
+mitoleaf	OP004792.1		M30	0.967	M30a	0.899	not judged: not in mitoLeaf's list	
+mitoleaf	OP004800.1		M30	0.966	M30a	0.899	not judged: not in mitoLeaf's list	
+mitoleaf	PP930255.1		T2+16189	0.899	T2f6	0.927	not judged: not in mitoLeaf's list	
+mitoleaf	JX669225.1	A2+(64)	A2	0.866	A2+(64)+16189	0.856	same distance	
+mitoleaf	OR438478.1	U4a2a	U4a	0.95	U4a2b	0.948	same distance	
+mitoleaf	OR438499.1	U4a2a	U4a	0.948	U4a2b	0.964	same distance	
+mitoleaf	KT725937.1	G2a1	G2a1	0.971	G2a1+16189	0.899	worse: 16188.1C read as SWGDAM example 14	
+mitoleaf	KT725941.1	G2a1	G2a1	0.958	G2a1+16189	0.899	worse: 16188.1C read as SWGDAM example 14	
+mitoleaf	KU682973.1	A+152+16362	A+152+16362	0.899	A+152+16362+16189	0.899	worse: 16188.1C read as SWGDAM example 14	
+mitoleaf	KU682988.1	A+152+16362	A+152+16362	0.899	A+152+16362+16189	0.899	worse: 16188.1C read as SWGDAM example 14	
+mitoleaf	KU683494.1	A+152+16362	A+152+16362	0.899	A+152+16362+16189	0.899	worse: 16188.1C read as SWGDAM example 14	
+mitoleaf	KU683587.1	A+152+16362	A+152+16362	0.899	A+152+16362+16189	0.899	worse: 16188.1C read as SWGDAM example 14	
+mitoleaf	MF614761.1	T2	T2	0.898	T2+16189	0.897	worse: 16188.1C read as SWGDAM example 14	
+mitoleaf	EU714299.1	H2a2a1	H2a2a1	0.5	H	0.522	worse: near-reference back-off	
+mitoleaf	JQ704297.1	H2a2a1	H2a2a1	0.5	H	0.543	worse: near-reference back-off	
+mitoleaf	JQ704874.1	H2a2a1	H2a2a1	0.5	R	0.531	worse: near-reference back-off	
+mitoleaf	JX152836.1	H2a2a1	H2a2a1	0.5	H24b	0.533	worse: near-reference back-off	
+mitoleaf	JX153478.1	H2a2a1	H2a2a1	0.5	H2a2b1	0.573	worse: near-reference back-off	
+mitoleaf	JX153707.1	H2a2a1	H2a2a1	0.5	R0	0.517	worse: near-reference back-off	
+mitoleaf	JX153776.1	H2a2a1	H2a2a1	0.5	R0	0.517	worse: near-reference back-off	
+mitoleaf	KU686501.1	H2a2a	H2a2a	0.576	N	0.616	worse: near-reference back-off	
+mitoleaf	KU686502.1	H2a2a	H2a2a	0.569	A2+(64)+16129	0.585	worse: near-reference back-off	
+mitoleaf	KU686526.1	H2a2a	H2a2a	0.551	R	0.585	worse: near-reference back-off	
+mitoleaf	KU686541.1	H2a2a	H2a2a	0.572	R	0.593	worse: near-reference back-off	
+mitoleaf	KU686557.1	H2a2a	H2a2a	0.618	H	0.652	worse: near-reference back-off	
+mitoleaf	KU686623.1	H2a2a1	H2a2a1	0.5	L3	0.517	worse: near-reference back-off	
+mitoleaf	KU686628.1	H2a2a	H2a2a	0.575	N	0.613	worse: near-reference back-off	
+mitoleaf	KU686642.1	H2a2a	H2a2a	0.58	R	0.6	worse: near-reference back-off	
+mitoleaf	KU686655.1	H2a2a	H2a2a	0.572	R	0.593	worse: near-reference back-off	
+mitoleaf	KU686669.1	H2a2a	H2a2a	0.551	R	0.585	worse: near-reference back-off	
+mitoleaf	MK633908.1	H2a2a1	H2a2a1	0.5	L3	0.514	worse: near-reference back-off	
+mitoleaf	MW930396.1	H2a2a1	H2a2a1	1.0	R	0.519	worse: near-reference back-off	
+mitoleaf	MZ920615.1	H2a2a1	H2a2a1	0.5	H2a2b1	0.573	worse: near-reference back-off	
+mitoleaf	MZ920842.1	H2a2a1	H2a2a1	0.5	H84	0.543	worse: near-reference back-off	
+mitoleaf	OM714716.1	H2a2a1	H2a2a1	0.5	R	0.52	worse: near-reference back-off	
+mitoleaf	OM714778.1	H2a2a1	H2a2a1	0.5	R	0.52	worse: near-reference back-off	
+mitoleaf	ON983171.1	H2a2a1	H2a2a1	0.5	R	0.527	worse: near-reference back-off	
+mitoleaf	ON983246.1	H2a2a	H2a2a	0.576	M8a2'3	0.593	worse: near-reference back-off	
+mitoleaf	ON983248.1	H2a2a	H2a2a	0.578	L3	0.598	worse: near-reference back-off	
+mitoleaf	ON983368.1	H2a2a1	H2a2a1	0.5	R	0.546	worse: near-reference back-off	
+mitoleaf	JX128061.1	H5a	H5a	0.918	H5a1a	0.953	worse: the published spelling exposes a scorer tie or back-off	H5a1a
