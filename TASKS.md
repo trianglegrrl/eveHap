@@ -6698,7 +6698,8 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
     not the "about 1 s" this entry first gave; shared memory has a name in a shared
     namespace and a tracker to satisfy; an inherited descriptor does not survive `spawn`.
     (That last is false, found in R30's review: multiprocessing passes on any descriptor
-    pickled with `multiprocessing.reduction.DupFd` while a worker is being started.)
+    pickled with `multiprocessing.reduction.DupFd` while a worker is being started. The
+    hand-over is by descriptor since R30, below, and the file has no name.)
   - **The file is unpickled, so:** `mkstemp` (mode 0600, a name not to be guessed) inside
     a `mkdtemp` directory (0700) of the pool's own; the worker is sent the SHA-256 and
     loads nothing without it; removed when the pool ends (done, a worker killed, the
@@ -6844,7 +6845,10 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   _Done (`workers-orphans`, 2027-01-02):_ each worker watches for its parent's death and
   ends, removing the hand-over file if it is the run's own (`evehap/worker_parent.py`,
   `worker_handover.remove_as_a_worker`). No signal handler. No output changes. Design,
-  written before the code: `docs/design/workers.md`, "R30".
+  written before the code: `docs/design/workers.md`, "R30". **After the review the
+  hand-over file has no name and no worker removes anything** ("The hand-over by
+  descriptor" below, which overrides the bullets before it on the file, who removes it
+  and what a group kill leaves); the watch is as first built.
   - **Seen first, on the Mac at `3545be0`** (`/tmp/r30/repro.py`; the 2,534-record FASTA,
     4 workers, the parent alone signalled 1.5 s after its fourth worker started): after
     SIGKILL, SIGTERM and SIGHUP alike the parent died by the signal and 20 s later its 4
@@ -6968,13 +6972,91 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
     descriptor does not survive `spawn` was false, corrected in R29's entry and in the
     design; the hand-over by descriptor is the commit after this one. Not done: a timer
     in `hold` for a run that says no row (not required).
+  - **The hand-over by descriptor (its own commit, after the review; the owner was
+    asked, the lead's recommendation yes).** The classifier goes into a temporary file
+    with no name (`tempfile.TemporaryFile`) and each worker is given its open
+    descriptor as it starts: under `spawn` through `multiprocessing.reduction.DupFd`
+    as the start-up data is pickled, the worker reading the bytes as it unpickles;
+    under `fork` the worker reads the parent's descriptor itself. The SHA-256 is kept.
+    No file can be made, or Windows: the bytes down the pipe, as R29. With no name
+    nothing can be left, so the removal by the workers is gone
+    (`remove_as_a_worker`, `_is_the_run_s`, the setgid fix of the commit before, and
+    their tests); the watching thread stays and only ends the process. Design:
+    `docs/design/workers.md`, "R30, after its review".
+    - **Kills, the 2,534-record FASTA on 4 workers** (`/tmp/r30/linux/kills.py`;
+      Linux is `devnuc`, x86-64, Python 3.12; outputs in `/tmp/r30/linux/`): SIGKILL,
+      SIGTERM and SIGHUP to the parent alone and to the whole group, `timeout 4` and
+      `timeout --foreground 4`: no process and no file, 8 of 8 on Linux; the six
+      signals on the Mac (Python 3.15), 6 of 6. The commit before, on Linux: no
+      process in any; the directory and file left after each of the 3 group kills and
+      after `timeout 4`.
+    - **Same bytes as `3545be0`, Linux, 1, 2 and 4 workers** against the base's
+      one-worker run, TSV, JSON, stdout, stderr and exit code (`/tmp/r30/linux/same.sh`):
+
+      | Set | Rows | Runs compared | Differ |
+      |---|---|---|---|
+      | `kg2534.hsd`, rcrs | 2,534 | 5 | 0 |
+      | `kg2534.fasta`, rcrs | 2,534 | 5 | 0 |
+      | A made-up VCF of 1,046 samples (the tests' generator) | 1,046 | 5 | 0 |
+      | The two fixture BAMs in one run | 2 | 5 | 0 |
+
+      30,580 rows in 20 runs, 0 differ (each set: the base on 2 and 4, the branch on 1,
+      2 and 4).
+    - **Start-up no worse,** Linux, the parent's time in its first N submits, the HSD,
+      the file version and this one alternated, median of 5: 4 workers 0.009 and
+      0.014 s; 8 workers 0.030 and 0.032 s; 12 workers 0.049 and 0.044 s. The FASTA:
+      0.010 and 0.011 s; 0.035 and 0.037 s; 0.078 and 0.055 s. Whole runs alike (the
+      HSD 20.7 and 17.6 s, 18.4 and 18.6 s, 18.4 and 18.4 s): the box was busy with
+      other work, load about 11 of 12 cores, so its times show no more than that.
+      Again for the record, 2 workers, whole runs, the two interleaved, 3 each (the
+      box busier still, this work's own test runs beside them): HSD 24.1, 29.5, 35.3 s
+      with the file and 27.9, 28.5, 35.3 s with the descriptor; FASTA 76.3, 61.0,
+      52.2 s and 79.4, 62.1, 51.9 s. Each pair moves with the load and not with the
+      version.
+    - **The signal tests on Linux with pytest in the background** (`(setsid nohup ...
+      &)`, SIGINT and SIGHUP ignored), the two files, at this commit's code: 96
+      passed; in the foreground, before one test was added, 95 of 95.
+    - **Tests.** `tests/test_workers_start.py` reworked for the open file (47 tests: no
+      name anywhere while the pool is open, what a spawned worker is sent is small and
+      carries the descriptor, the worker's side closes it, other bytes or a short file
+      refused, short reads and writes, no file or Windows gives the bytes, no descriptor
+      left open after a run, a break, an interrupt). `tests/test_workers_orphans.py`
+      (48): the removal tests out; in, the whole group sent each of the three signals:
+      no process, no file, and these failed first on the file version with the
+      directory left, 3 of 3. The new start tests were written beside the code, not
+      before it; the faults below are what shows they bite. On Linux, one process:
+      those two files with `tests/test_workers.py`, `_hsd`, `_files`, `_fasta` and
+      `tests/test_error_sites.py`, slow ones included: 338 passed. On the Mac, one
+      process: the two files, 47 and 48 passed.
+    - **Planted faults** (24, in a copy on Linux, each against the fast tests of the
+      two files; 24 caught; `/tmp/r30/linux/faults.txt`).
+  - **Rebased onto the stack's top, `tree-own-weights` at `a0f7e4e`** (2027-01-02; the
+    EMPOP branch, the RSRS weights and H12; no conflict; backup
+    `workers-orphans-backup-5fdae7b`). H12 made the classifier carry a ready weights
+    table, which goes to the workers in the same bytes as the rest. On Linux (`devnuc`,
+    Python 3.12, one process): the six worker test files with
+    `tests/test_error_sites.py` and `tests/test_code_size.py`, 355 passed. `a0f7e4e`
+    against the head, each run against the base's one-worker run, TSV, JSON, stdout,
+    stderr and exit code, on 1 and 4 workers (`/tmp/r30/linux/same2.sh`):
+
+    | Set | Rows | Runs compared | Differ |
+    |---|---|---|---|
+    | `kg2534.hsd`, rcrs | 2,534 | 3 | 0 |
+    | `kg2534.fasta`, rcrs | 2,534 | 3 | 0 |
+    | `kg2534.hsd` with `--tree` the bundled rcrs tree, `--root rcrs`, `--weights` the fixture's `own_weights/weights.txt` | 2,534 | 3 | 0 |
+    | The `own_weights` fixture: its tree, weights and 5 samples | 5 | 3 | 0 |
+
+    22,821 rows in 12 runs, 0 differ. The weights given do reach the workers: on 4
+    workers that third run's haplogroup differs from the default weights' for 60 of
+    the 2,534 samples, and is the base's one-worker run's for all.
   - **Left for the VM (Linux):** the kill tests there (`tests/test_workers_orphans.py`,
-    slow ones included, and `/tmp/r30/repro.py` on 4 and 44 workers: every child ended
-    and the directory gone, and how long after); the same under a job scheduler's kill
-    if one is at hand; `tests/test_workers_start.py::test_ctrl_c_leaves_no_file` in the
+    slow ones included, on 44 workers too; the kill tests have run on Linux, x86-64,
+    Python 3.12, above); a job scheduler's kill if one is at hand; a temporary directory
+    on a network file system; `tests/test_workers_start.py::test_ctrl_c_leaves_no_file` in the
     whole suite under load, several times; the whole suite with the slow tests; 1
     against 2 and 4 workers on the R27 to R29 sets; times on 4, 20 and 44 workers
-    before and after; Python 3.11 to 3.14 (built and run here on 3.15.2 only); a BAM or
+    before and after; Python 3.11, 3.13 and 3.14 (run on 3.15 on the Mac and 3.12 on
+    Linux); a BAM or
     CRAM run killed while a worker is inside htslib; a review of this change in a fresh
     context.
 

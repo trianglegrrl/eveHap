@@ -246,6 +246,10 @@ and a change proposed, not built.
 
 ## R29: a worker is handed the classifier in a file
 
+(Since R30's review the file has no name and a worker is given its open descriptor: "R30,
+after its review" at the end overrides what this section says of the file's name, its
+directory, its removal and what a signal leaves.)
+
 Built 2027-01-01 (owner, R-295: "yes, build the start-up fix"), as
 `evehap/worker_handover.py`. On the VM (44 cores, 2,534 samples, at `21e6e63`) a FASTA took
 16.20 s on 4 workers, 7.83 s on 20 and 10.19 s on 44, and an HSD 7.41, 5.57 and 6.58 s: 44
@@ -345,6 +349,10 @@ size of file were measured. The laptop's "about 205 MB a worker" above was resid
 which counts shared pages once for every process.
 
 ## R30: a worker ends when its parent is gone
+
+(The watch stands as written here. The removal of the hand-over file by the workers,
+step 3 and "Who removes the hand-over file", was built and then taken out: "R30, after
+its review" below.)
 
 Designed 2027-01-02 (owner, R-316: "fix R30 for 2.0.0"), before the code. Built as
 `evehap/worker_parent.py`.
@@ -492,3 +500,104 @@ the HSD, 6 runs against the base's one-worker run, 0 differ), and 4 workers took
 and branch alternated, 9.49, 9.49, 8.44 s against 10.77, 8.75, 8.33 s for the FASTA and
 4.28, 3.86, 4.98 s against 3.88, 4.01, 4.28 s for the HSD: no difference to be seen on a
 busy laptop. Linux is left for the VM (TASKS.md R30).
+
+## R30, after its review: the hand-over by descriptor
+
+Built 2027-01-02, as its own commit, from the review and the challenge of R30
+(`/tmp/r30-review/report.md`, `/tmp/r30-challenge/report.md`; the challenge ran a version
+of it). It overrides R29 and R30 above where they differ.
+
+**Why.** R29 turned a descriptor down because "`spawn` closes every descriptor but the
+ones multiprocessing itself passes". That is so, and multiprocessing passes any
+descriptor pickled with `multiprocessing.reduction.DupFd` while a worker is being
+started: it is how a `Pipe` connection is sent to a new process. And the kill that
+leaves R29's file is the ordinary one: `timeout` and a closed terminal signal the whole
+process group, the workers die with the parent, and no worker is left to remove
+anything. On the file version each group kill tried left `evehap-workers-*`.
+
+**What is done** (`evehap/worker_handover.py`). The parent writes the classifier once
+to `tempfile.TemporaryFile`: a file with no name (on Linux made without one, `O_TMPFILE`;
+on macOS made with a random name, mode 0600, and unlinked in the same call). It hands
+the pool an `Opened`: the descriptor's number, the size, the SHA-256.
+
+- *Under `spawn`*, `Opened.__reduce__` runs as the new worker's start-up data is
+  pickled: it names the descriptor to `DupFd`, so the worker is started with it open,
+  and what goes down the pipe is three small values. In the worker the unpickling
+  itself reads the bytes (`os.pread`, since the workers share the one file and its one
+  offset), checks the digest, closes the descriptor and gives `workers._start` plain
+  bytes.
+- *Under `fork`* nothing is pickled: the worker has the parent's descriptors, is given
+  the `Opened` itself and reads from the same descriptor in `_start`.
+- *Pickled at any other time* it raises: with no worker being started Python would
+  start a thread that serves the descriptor to whoever connects.
+
+**Nothing is left, however the run ends.** A file with no name is gone when the last
+process that has it open is. There is nothing in the temporary directory at any time, so
+nothing for a kill to leave and nothing for a worker to remove:
+`worker_handover.remove_as_a_worker` and `_is_the_run_s`, their checks (owner, mode, the
+setgid case, the name, `rmdir`) and their tests are gone, and the watching thread only
+ends the process. What can be left: on macOS, a kill in the instant between the file's
+making and its unlinking (about 0.1 ms) leaves an empty file with a random name.
+
+**The digest stays.** With no name there is no path for another process to put a file
+at, which was what the digest was for. It now turns a mix-up of descriptor numbers, or a
+file cut short, into a refusal: a worker loads nothing that does not have the digest,
+and the run fails.
+
+**Lifetime.** Workers are started as units are submitted, always while the pool's
+hand-over is open. A pool does not replace a worker that died: it breaks, and the run
+makes a new pool with a hand-over of its own. The descriptor costs the parent one open
+file and each worker one, for the moment it starts.
+
+**The fallback is R29's.** Where the file cannot be made or written whole (no
+temporary directory that can be written to, a full disk) the bytes go down the pipe,
+and nothing is said. The same on Windows, where neither `DupFd` nor `os.pread` exists
+(by reading; not run there).
+
+**How private is `DupFd`.** It is in `multiprocessing.reduction.__all__` and not in the
+library's documentation. The challenge found it, the `spawn` code behind it and
+`reduce_connection` the same in Python 3.11 to 3.15; the documented sending of a
+connection to a new process goes through it. If it changed, `--workers` would fail at
+its first worker, and the kill and equality tests would show it on each Python in CI.
+
+**Not covered,** as R30 above but for the file: a stopped parent, a worker that is
+stopped or in a call that never returns, the CRAM `evehap-no-ref-*` directory, the
+resource tracker's line and its wait on a full pipe, `forkserver`. A temporary
+directory on a file system that cannot unlink an open file (some network mounts keep a
+`.nfs*` name until it is closed) was not tried.
+
+**Measured** (2027-01-02; Linux is `devnuc`, x86-64, 12 cores, Python 3.12, busy with
+other work at a load of about 11; the Mac is the laptop, Python 3.15). The 2,534-record
+FASTA on 4 workers, killed 1.5 s after its last worker started; "the file" is the commit
+before this one:
+
+| Kill | Linux, the file | Linux, the descriptor | Mac, the descriptor |
+|---|---|---|---|
+| SIGKILL, SIGTERM, SIGHUP to the parent alone | nothing left, 3 of 3 | nothing left, 3 of 3 | nothing left, 3 of 3 |
+| SIGKILL, SIGTERM, SIGHUP to the process group | the directory and file left, 3 of 3 | nothing left, 3 of 3 | nothing left, 3 of 3 |
+| `timeout 4` | the directory and file left | nothing left | not run |
+| `timeout --foreground 4` (the parent alone) | nothing left | nothing left | not run |
+
+No process was left in any of them. Where nothing was left it was so 0.02 to 0.28 s
+after the signal.
+
+Unkilled runs against `3545be0` on Linux, 1, 2 and 4 workers, each against the base's
+one-worker run (TSV, JSON, stdout, stderr, exit code): the 2,534-row HSD, the
+2,534-record FASTA, a made-up VCF of 1,046 samples and the two fixture BAMs in one run;
+20 runs, 30,580 rows, 0 differ.
+
+Starting workers is no slower. The parent's time in its first N submits (R29's measure),
+on Linux, the file and the descriptor alternated, median of 5:
+
+| Input, workers | The file | The descriptor | Whole run, the file | the descriptor |
+|---|---|---|---|---|
+| HSD, 4 | 0.009 s | 0.014 s | 20.7 s | 17.6 s |
+| HSD, 8 | 0.030 s | 0.032 s | 18.4 s | 18.6 s |
+| HSD, 12 | 0.049 s | 0.044 s | 18.4 s | 18.4 s |
+| FASTA, 4 | 0.010 s | 0.011 s | 46.1 s | 44.3 s |
+| FASTA, 8 | 0.035 s | 0.037 s | 41.7 s | 41.5 s |
+| FASTA, 12 | 0.078 s | 0.055 s | 40.6 s | 40.1 s |
+
+Before R29 those submits took 0.4 to 1.2 s for 4 workers and 0.9 to 1.2 s for 8 (a
+laptop). The whole-run times say only that the two are alike: the box was busy, which is
+why more workers did not help there.

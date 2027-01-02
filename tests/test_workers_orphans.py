@@ -1,8 +1,8 @@
-"""A worker ends when its parent is gone, and takes the hand-over file with it (TASKS.md
-R30).
+"""A worker ends when its parent is gone, and no kill leaves a file (TASKS.md R30).
 
 A parent killed alone (SIGKILL, SIGTERM or SIGHUP to its process id) left its workers
-waiting for ever and its hand-over file in the temporary directory. No handler in the
+waiting for ever, and any kill left the hand-over file in the temporary directory, which
+now has no name (``evehap.worker_handover``). No handler in the
 parent can help (SIGKILL is not caught; R29 turned the others down), so each worker
 watches for the parent's death itself (``evehap.worker_parent``).
 
@@ -13,7 +13,6 @@ parent.
 
 from __future__ import annotations
 
-import hashlib
 import multiprocessing
 import os
 import pickle
@@ -28,8 +27,7 @@ from typing import Any, NamedTuple
 
 import pytest
 
-from evehap import worker_handover, worker_parent, workers
-from evehap.worker_handover import Filed, handed_over, remove_as_a_worker
+from evehap import worker_parent, workers
 from tests.test_workers import RUN
 from tests.workers_held import HELD_ROWS, Held, Left, hold, until, write_held_hsd
 
@@ -129,39 +127,33 @@ class _Calls:
         self.made: list[tuple[str, Any]] = []
         monkeypatch.setattr(worker_parent, "_parent_gone", lambda *_: gone)
         monkeypatch.setattr(
-            worker_parent, "remove_as_a_worker", lambda handed: self.made.append(("remove", handed))
-        )
-        monkeypatch.setattr(
             worker_parent.os, "_exit", lambda code: self.made.append(("exit", code))
         )
 
 
-def test_with_the_parent_gone_the_file_is_removed_and_the_worker_ends(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_with_the_parent_gone_the_worker_ends(monkeypatch: pytest.MonkeyPatch) -> None:
     calls = _Calls(monkeypatch, gone=True)
-    worker_parent._watch(100, 5, b"handed")
-    assert calls.made == [("remove", b"handed"), ("exit", 1)]
+    worker_parent._watch(100, 5)
+    assert calls.made == [("exit", 1)]
 
 
 def test_a_watch_that_cannot_be_kept_does_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
     calls = _Calls(monkeypatch, gone=False)
-    worker_parent._watch(100, 5, b"handed")
+    worker_parent._watch(100, 5)
     assert calls.made == []
 
 
 def test_a_process_that_is_no_worker_is_not_watched() -> None:
     """An in-process pool, a caller that runs ``_start`` itself: no parent, no thread."""
     before = threading.active_count()
-    started = worker_parent.end_with_the_parent(b"handed")
+    started = worker_parent.end_with_the_parent()
     assert (started, threading.active_count()) == (False, before)
 
 
 def test_a_worker_watches_before_it_reads_the_file(
     folder: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A worker started after its parent died must end, not fail on a file that another
-    worker removed."""
+    """A worker started after its parent died ends before it does anything else."""
     order: list[str] = []
     frozen = pickle.dumps("a classifier")
 
@@ -169,108 +161,13 @@ def test_a_worker_watches_before_it_reads_the_file(
         order.append("read")
         return frozen
 
-    monkeypatch.setattr(workers, "end_with_the_parent", lambda handed: order.append("watch"))
+    monkeypatch.setattr(workers, "end_with_the_parent", lambda: order.append("watch"))
     monkeypatch.setattr(workers, "handed_bytes", read)
     monkeypatch.setattr(workers, "_STATE", {})
     monkeypatch.setattr(workers.signal, "signal", lambda *_: None)
     monkeypatch.setattr(workers, "force_debug", lambda debug: None)
     workers._start(b"handed", False, True)
     assert order == ["watch", "read"]
-
-
-# --- what a worker removes ------------------------------------------------------------------------
-
-
-def _all(folder: Path) -> list[str]:
-    return sorted(str(path.relative_to(folder)) for path in folder.rglob("*"))
-
-
-def test_a_worker_removes_the_file_and_its_directory(folder: Path) -> None:
-    with handed_over(FROZEN) as handed:
-        remove_as_a_worker(handed)
-        assert _all(folder) == []
-
-
-def test_a_worker_handed_bytes_has_nothing_to_remove(folder: Path) -> None:
-    (folder / "kept").write_bytes(FROZEN)
-    remove_as_a_worker(FROZEN)
-    assert _all(folder) == ["kept"]
-
-
-def test_a_file_with_another_digest_is_left(folder: Path) -> None:
-    with handed_over(FROZEN) as handed:
-        assert isinstance(handed, Filed)
-        remove_as_a_worker(Filed(handed.path, "0" * 64))
-        assert len(_all(folder)) == 2
-
-
-def test_a_directory_others_can_enter_is_left(folder: Path) -> None:
-    with handed_over(FROZEN) as handed:
-        assert isinstance(handed, Filed)
-        os.chmod(os.path.dirname(handed.path), 0o755)
-        remove_as_a_worker(handed)
-        assert len(_all(folder)) == 2
-
-
-def test_a_directory_in_a_setgid_one_is_removed(folder: Path) -> None:
-    """A directory made in a setgid one (group scratch on a cluster) takes the bit on
-    Linux: 02700 is as private as 0700."""
-    with handed_over(FROZEN) as handed:
-        assert isinstance(handed, Filed)
-        os.chmod(os.path.dirname(handed.path), 0o2700)
-        remove_as_a_worker(handed)
-        assert _all(folder) == []
-
-
-def test_a_directory_of_another_user_is_left(folder: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    with handed_over(FROZEN) as handed:
-        uid = os.getuid()
-        monkeypatch.setattr(worker_handover.os, "getuid", lambda: uid + 1)
-        remove_as_a_worker(handed)
-        assert len(_all(folder)) == 2
-
-
-def test_a_directory_reached_by_a_link_is_left(folder: Path, tmp_path: Path) -> None:
-    with handed_over(FROZEN) as handed:
-        assert isinstance(handed, Filed)
-        link = tmp_path / (worker_handover.PREFIX + "link")
-        link.symlink_to(os.path.dirname(handed.path))
-        linked = Filed(str(link / os.path.basename(handed.path)), handed.digest)
-        remove_as_a_worker(linked)
-        assert len(_all(folder)) == 2
-
-
-def test_a_directory_with_another_name_is_left(tmp_path: Path) -> None:
-    other = tmp_path / "another"
-    other.mkdir(mode=0o700)
-    (other / "file").write_bytes(FROZEN)
-    digest = hashlib.sha256(FROZEN).hexdigest()
-    remove_as_a_worker(Filed(str(other / "file"), digest))
-    assert (other / "file").exists()
-
-
-def test_the_directory_is_removed_after_another_worker_took_the_file(folder: Path) -> None:
-    with handed_over(FROZEN) as handed:
-        assert isinstance(handed, Filed)
-        os.unlink(handed.path)
-        remove_as_a_worker(handed)
-        assert _all(folder) == []
-
-
-def test_nothing_but_the_file_is_removed_from_the_directory(folder: Path) -> None:
-    with handed_over(FROZEN) as handed:
-        assert isinstance(handed, Filed)
-        beside = Path(handed.path).parent / "beside"
-        beside.write_bytes(b"not the run's")
-        remove_as_a_worker(handed)
-        assert _all(folder) == [beside.parent.name, f"{beside.parent.name}/beside"]
-
-
-def test_a_directory_that_is_gone_does_not_fail_the_worker(folder: Path) -> None:
-    with handed_over(FROZEN) as handed:
-        pass
-    remove_as_a_worker(handed)
-    assert _all(folder) == []
 
 
 # --- the command: the parent killed alone ---------------------------------------------------------
@@ -393,6 +290,42 @@ def test_a_held_run_takes_a_hangup_though_the_tests_ignore_it(
         assert _killed(run, signal.SIGHUP).code == -signal.SIGHUP
     finally:
         run.end()
+
+
+# --- the command: the parent and its workers killed at once ---------------------------------------
+
+
+@pytest.fixture(scope="module", params=[signal.SIGKILL, signal.SIGTERM, signal.SIGHUP])
+def group_killed(
+    request: pytest.FixtureRequest, held_file: str, tmp_path_factory: pytest.TempPathFactory
+) -> Iterator[Killed]:
+    """A held run whose whole process group was sent the signal, as ``timeout`` and a
+    closed terminal send it: the workers die with the parent and can remove nothing."""
+    work = tmp_path_factory.mktemp("group")
+    run = hold(_command(held_file, work / "o.tsv", WORKERS), work, WORKERS, own_group=True)
+    try:
+        os.killpg(run.pid, request.param)
+        run.read_on()
+        code = run.started.wait()
+        until(lambda: run.left() == Left([], []), BOUND)
+        yield Killed(request.param, False, code, len(run.children), run.left())
+    finally:
+        run.end()
+
+
+@pytest.mark.slow
+def test_a_killed_group_leaves_no_process(group_killed: Killed) -> None:
+    assert (group_killed.children, group_killed.left.alive) == (WORKERS + 1, [])
+
+
+@pytest.mark.slow
+def test_a_killed_group_leaves_no_file(group_killed: Killed) -> None:
+    assert group_killed.left.files == []
+
+
+@pytest.mark.slow
+def test_the_parent_of_a_killed_group_dies_by_the_signal(group_killed: Killed) -> None:
+    assert group_killed.code == -group_killed.sent
 
 
 # --- the command: under fork ----------------------------------------------------------------------

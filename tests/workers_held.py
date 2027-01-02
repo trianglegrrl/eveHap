@@ -146,10 +146,18 @@ class Left(NamedTuple):
     files: list[str]
 
 
-def hold(command: Sequence[str], work: Path, workers: int, detached: bool = False) -> Held:
+def hold(
+    command: Sequence[str],
+    work: Path,
+    workers: int,
+    detached: bool = False,
+    own_group: bool = False,
+) -> Held:
     """Start ``command`` (which must write to ``work / "o.tsv"``) with a temporary
     directory of its own and hold it: its first row said, its workers and its tracker
-    started."""
+    started. With ``own_group`` the run leads a process group of its own (its process id
+    is the group's), so that a test can signal it and its workers at once, as ``timeout``
+    and a closed terminal do."""
     temp = work / "tmp"
     temp.mkdir()
     env = {**os.environ, "TMPDIR": str(temp)}
@@ -163,7 +171,11 @@ def hold(command: Sequence[str], work: Path, workers: int, detached: bool = Fals
         started.stdout.close()
     else:
         started = subprocess.Popen(
-            with_default_signals(command), env=env, stderr=subprocess.PIPE, text=True
+            with_default_signals(command),
+            env=env,
+            stderr=subprocess.PIPE,
+            text=True,
+            start_new_session=own_group,
         )
         pid = started.pid
     assert started.stderr is not None
