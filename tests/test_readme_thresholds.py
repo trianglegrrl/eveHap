@@ -62,6 +62,12 @@ THRESHOLDS: dict[str, tuple[Any, str | Callable[[Any], str]]] = {
     "adapters.region_alleles.EXTEND_GAP_SCORE": (-0.5, "extension {} |"),
     "adapters.region_alleles.MAX_GAPLESS_MISMATCHES": (3, "| {} mismatches |"),
     "core.tree_spellings.CLUSTER_REACH": (3, "| {} bases from an indel |"),
+    "core.length_variants.UNIT_COST": (400, "| cost {} a repeat unit; 2000 and 2667 |"),
+    "core.length_variants.UNSEEN_TRANSITION_COST": (2000, "a repeat unit; {} and 2667 |"),
+    "core.length_variants.UNSEEN_COST": (2667, "a repeat unit; 2000 and {} |"),
+    "core.length_variants.MOST_UNREAD": (2, "| {} unread bases, 18 inserted bases |"),
+    "core.length_variants.MOST_INSERTED": (18, "| 2 unread bases, {} inserted bases |"),
+    "core.length_variants.KEPT_WHOLE_FROM": (3, "| an insertion of {} bases kept whole |"),
     "core.unaligned.REACH": (12, "| {} bases either side, 64 spellings, 200 positions |"),
     "core.unaligned.MOST_SPELLINGS": (
         64,
@@ -169,6 +175,7 @@ NOT_THRESHOLDS = {
     "adapters.microarray.NAMES_SHOWN": "printing",
     "adapters.hsd_notes.SKIPPED_SHOWN": "printing",
     "adapters.hsd_notes.PLACEHOLDER": "the rCRS's position without a base, not a limit",
+    "core.length_variants._NEVER": "the cost of a cell no alignment has reached, not a limit",
     "adapters.microarray.HEAD_LINES": "how much of a file is read to tell its format",
     # How numbers are printed (docs/outputs.md)
     "output.result.CONFIDENCE_DECIMALS": "printing",

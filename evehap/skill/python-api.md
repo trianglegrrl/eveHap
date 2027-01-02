@@ -286,6 +286,9 @@ sequence (a string) and the weights path, as the command line does. `top_n` is h
 - `classify(profile)`: the `HaplogroupResult` for an `AlleleProfile`.
 - `read_in_tree_notation(profile)`: the profile with sequences the tree writes another way
   (indels in repeats) read in the tree's notation; `classify` does this itself.
+- `read_length_variants(profile)`: a FASTA's profile with its length-variant regions (the
+  C tracts, the AC repeat and eight more) spelled as the published alignment; any other
+  profile as it is. `classify` does this itself, before `read_in_tree_notation`.
 - `spellings()`: what the tree writes (the states of its nodes, its hotspots), made once;
   used to find an HSD line's insertion or deletion that the tree writes another way
   (`HSD_UNALIGNED_INDEL`).

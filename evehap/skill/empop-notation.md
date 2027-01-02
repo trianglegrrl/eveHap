@@ -253,36 +253,100 @@ whatever the input format:
 | mixture | not in these lists: in `mixed_site_list`, with `AMBIGUOUS_BASE` | `152Y` |
 | left out of the lists (`HOTSPOT_VARIANT`) | `309.1C`, `309.1CC`, `315.1C`, `523d 524d`, `524.1AC`, `16182C`, `16183C`, `16193.1C`, `16519C`, `3107d` | |
 
-From a FASTA, the C tracts are not always written as the rules above ask (**gap**, TASKS.md
-A38 and A39). Of 11 sequences with a published alignment, 4 came out as published (`16189C
-16193DEL`, `247A 249DEL`, `573.1C 574C`, `8270T` with the 9-bp deletion) and 7 did not:
+From a FASTA, the length-variant regions are written as the rules above ask ("A FASTA's
+length-variant regions", below): `309.1C 315.1C`, `16189C 16193.1C`, `310C 315d`, `311T
+315.1CC`, `573d 574C`. An HSD line is listed as it is written (`HSD_UNALIGNED_INDEL`,
+below), and so is a VCF.
 
-| Sequence | Published | eveHap from FASTA |
-|----------|-----------|-------------------|
-| 8 C, T, 6 C at 303-315 | `309.1C 315.1C` | `309.1CT 310C` |
-| 11 C at 16184-16193 | `16189C 16193.1C` | `16188.1C 16189C` |
-| SWGDAM example 9 | `16183C 16188T 16189C 16193.1C` | `16187.1T 16189C` |
-| SWGDAM example 14 | `16189C 16190T 16193.1C` | `16188.1C`, and no `16189C` |
-| SWGDAM example 27, 12 C at 303-315 | `310C 315DEL` | `310d` |
-| SWGDAM example 32 | `311T 315.1C 315.2C` | `310.1TC` |
-| SWGDAM example 35 | `573DEL 574C` | `574d` |
+### A FASTA's length-variant regions
 
-The same sequences as a VCF of indel records came out as published where tried
-(`309.1C 315.1C`, `16189C 16193.1C`).
+The FASTA reader aligns a record to the rCRS with no knowledge of the tree, and takes the
+alignment with the fewest gaps. In eleven regions that is often not the published one: 8 C,
+T, 6 C at 303-315 came out `309.1CT 310C`, a tract of 12 C `310d`, M30a's `513A 523d 524d`
+as `513d 514d`. So the bases of each region are spelled again when the record is
+classified (`evehap/core/length_variants.py`; TASKS.md A38, A39):
+
+- **Where.** 53-73, 246-250, 302-318, 451-464, 512-526, 566-577, 954-967, 5893-5901,
+  8268-8291, 16175-16197 and 16257-16264: the length hotspots of Huber 2018's Table 2 with
+  the bases beside them, and the two regions of its section 3.1.
+- **How.** The region's bases are read as the cheapest series of events, each costed as
+  Huber 2018 costs it: a change the tree has by how many of its branches write it, a unit
+  of a listed repeat little, `16181C` to `16183C` as length changes of the A tract, anything
+  else much. An indel goes as far 3' as a cheapest reading has it.
+- **When it is taken.** The new spelling replaces the reader's if the reader's has an indel
+  nobody publishes (one that is neither whole units of a listed repeat nor an indel of the
+  tree), or if it has fewer differences, or as many in the two C tracts with a T. Each
+  unit of a length change counts as one difference here; that is eveHap's choice, so that
+  nine inserted C are not had for three substitutions. `16189C` is never given up, and
+  `310C` only for the rCRS's T.
+- **What is left alone.** A region with a mixed site, with more than two unread bases, with
+  more than 18 bases inserted (the trees' longest insertion there), or with a deletion at
+  its first or last position. A region equal to the rCRS costs nothing. A spelling that
+  does not give the record's own bases back is refused and the reader's stands: the model
+  can put an insertion at the position before a region, where the record may have one of
+  its own.
+- **An unread base.** With one or two `N` in a region, each base they may be is tried. A
+  position every reading agrees on is written; the others are left unread. `CCCCCCCNC` at
+  16184-16193 carries `16189C`, and nothing is said of 16191-16193.
+- **Only a FASTA.** An HSD line is listed as written (`HSD_UNALIGNED_INDEL`, below;
+  re-aligning it is TASKS.md B25), and so is a VCF. A FASTA record and an HSD line made by
+  another aligner from the same sequence can therefore list a region differently, and now
+  and then get two calls. Known issue: an HSD line already in the published spelling can
+  carry `HSD_UNALIGNED_INDEL` all the same, because that check compares the line with the
+  tree's spellings and not with the published one. Of the 2,289 sequences of 1000 Genomes
+  phase 3 written as HSD lines the way a FASTA is now listed, 17 do on `rcrs` and 15 on
+  `rsrs`; their calls are those of the FASTA.
+- **The listing depends on the tree.** The cost of a change is taken from the tree in use,
+  so one sequence can be listed two ways on two trees: a T inserted after 310, alone on
+  the rCRS, is `311T 315.1C` on `rcrs` and `310.1T` on `rsrs`.
+- **How much changes.** Of 73,165 public complete sequences from GenBank, 26,224 (36%)
+  are listed differently on `rcrs` than before; for 21,049 of those the only
+  change is `309.1CT 310C` (or with more C) to `309.1C 315.1C`, two hotspots that no row
+  lists. The call moves for 185, of which 128 come nearer the haplogroup mitoLeaf
+  publishes for the accession and 36 go further from it; every one is listed in
+  `validation/results/a39/`. Where the call stays, the score is computed on the new
+  listing: 866 records go from `medium` to `high` and 53 from `high` to `medium`, 47 of
+  them ending at 0.890 to 0.899, and 5,974 gain `HOTSPOT_VARIANT`.
+- **Calls that get worse**, in four groups:
+  - A sequence a few variants from the rCRS that was H2a2a1 or H2a2a backs off to R, N, L3
+    or the like at a score of 0.5 to 0.65 (27 of the 185). The misread `310C` was holding
+    the call: the same sequence with the tract as the rCRS has it got the new call
+    before too. The fault is the scorer's near the reference (TASKS.md A45).
+  - One C inserted in the 16184-16193 tract, which the reader wrote `16188.1C`, is `16189C
+    16190T 16193.1C`, as SWGDAM's example 14 requires. Eight records then go to a node
+    "+16189" where mitoLeaf has its parent.
+  - The published spelling exposes a scorer tie or back-off: four records whose old call
+    rested on the weight of the misread tract among the private variants. JX128061.1 was
+    H5a and is H5a1a, with H5a1a's `721C` and without H5a1's `15833T`, the call its HSD
+    line in the published spelling always got and Haplogrep 3 gives. On `rsrs` three
+    more, where Haplogrep 3 has the old call: T to T2d1b, F2 to F, and B4'5 to R for
+    Bandelt 2008's own `308d 309d 315.1C` (TASKS.md A45).
+- **What it does not do.** `56.1A` is kept, where Huber 2018 writes `57A 60.1T`: no branch
+  of the tree has `57A`. An insertion beside the T run ending at 455 is printed `456T
+  456.1T`, as the tree writes it, not `455.1T 456T` (TASKS.md B25). Huber 2018's `16193T`
+  read as `16191.1C 16192T 16193d` is left out: the paper means it for haplogroups that
+  have `16192T` as a signature, which a rule that knows no haplogroup cannot tell.
+- **Known issue: a long insertion can be cut up.** An insertion of four or more bases that
+  no source publishes can come out in more pieces than it went in (50 of the 73,165; no
+  call moved). For two of them the score falls with it: MZ459839.1 and MZ460087.1, six C
+  inserted after 16195, are listed `16191.1CCA 16192T 16193.1CCC 16194C 16195C` and go
+  from 1.000 high to 0.500 low on every tree, H2a2a1 before and after (mitoLeaf's
+  haplogroup for both). Not fixed in this version (TASKS.md A45). Only an insertion of
+  more than 18 bases is left whole.
 
 ### A FASTA against Bandelt 2008's tables
 
 The length variant of each row of Bandelt 2008's Tables 1 and 3, alone on the rCRS, as a
 FASTA record. "Phylogenetic" is the published alignment; "fewest differences" is what the
-older rules gave and the paper argues against. eveHap reads 7 of the 17 as published. For
-four of the other ten the call differs between the FASTA record and the published alignment
-as an HSD line (`513A 523d 524d`, `308d 309d 315.1C`, `310C 314d 315d`, `310C 312d 313d
-314d 315d`), and for five more the score does. The published spelling is not what lowers the
-score there: the bare rCRS carries no marker of its own, so any one variant the tree weighs
-halves it (`310C` alone is `R` at 0.515, and Haplogrep 3 scores it the same). The FASTA
-reader's `310d` or `513d 514d` has no weight in the tree, so its `1.0 high` is confidence the
-sequence does not earn. On the motif of a real haplogroup the effect is smaller and rarer.
-`308T 310d` is from the paper's Table 1 alone.
+older rules gave and the paper argues against. eveHap reads 16 of the 18 as published on
+the `rcrs` tree and 17 on the `rsrs` tree; before this was built it read 7. One of the
+two others has the same bases in a third spelling, which costs less on the tree than the
+paper's: the tree has `16192T` on many branches and `16191T` on none. The other is `310.1T
+315.1C`, which Huber 2018 realigned to `311T 315.1C 315.2C`; the `rsrs` tree has `310.1T`
+as a haplogroup's own mutation and keeps the paper's. `tests/test_length_variant_sets.py`
+holds all 46 profiles of Table 1 (44 as published on `rcrs` and 45 on `rsrs`, an unread
+base aside), Huber 2018's section 3.1 and the spellings of Haplogrep's own `rules.csv`,
+with each row that differs named.
 
 | Phylogenetic (published) | Fewest differences | eveHap from the FASTA |
 |--------------------------|--------------------|-----------------------|
@@ -293,16 +357,17 @@ sequence does not earn. On the motif of a real haplogroup the effect is smaller 
 | `16185T 16189C 16193d` | `16185T 16189d` | as published |
 | `16183C 16184A 16189C` | `16182.1C 16189d` | as published |
 | `247A 249d` | `247d` | as published |
-| `16189C 16190T 16193.1C 16193.2C` | `16188.1C 16193.1C` | **gap:** `16189C 16188.1CT` |
-| `16183C 16188T 16189C 16193.1C` | `16183d 16193.1C 16193.2C` | **gap:** `16189C 16187.1T` |
-| `16189C 16191.1C 16192T` | `16189C 16192.1T` | **gap:** `16189C 16192.1T` |
-| `16183C 16189C 16191T 16193.1C` | `16183C 16189C 16190.1T` | **gap:** `16189C 16190.1T` |
-| `16182C 16183C 16187T 16189C 16193d` | `16182d 16183d 16193.1C` | **gap:** `16182d 16188T 16189C` |
-| `513A 523d 524d` | `513d 514d` | **gap:** `513d 514d` |
-| `308d 309d 315.1C` | `308T 310d` | **gap:** `308T 310d` |
-| `310C 314d 315d` | `310d 311d` | **gap:** `310d 311d` |
-| `310C 312d 313d 314d 315d` | `310d 311d 312d 313d` | **gap:** `310d 311d 312d 313d` |
-| `310C 315d 316d 317d` | `310d 316d 317d` | **gap:** `310d 311d 312d 316C` |
+| `16189C 16190T 16193.1C 16193.2C` | `16188.1C 16193.1C` | as published |
+| `16183C 16188T 16189C 16193.1C` | `16183d 16193.1C 16193.2C` | as published |
+| `16189C 16191.1C 16192T` | `16189C 16192.1T` | as published |
+| `16183C 16189C 16191T 16193.1C` | `16183C 16189C 16190.1T` | `16183C 16189C 16191d 16192T 16193.1CC` |
+| `16182C 16183C 16187T 16189C 16193d` | `16182d 16183d 16193.1C` | as published |
+| `513A 523d 524d` | `513d 514d` | as published |
+| `308d 309d 315.1C` | `308T 310d` | as published |
+| `310C 314d 315d` | `310d 311d` | as published |
+| `310C 312d 313d 314d 315d` | `310d 311d 312d 313d` | as published |
+| `310C 315d 316d 317d` | `310d 316d 317d` | as published |
+| `310.1T 315.1C` | `310.1T 310.2C` | `311T 315.1CC` on `rcrs` (Huber 2018's), as published on `rsrs` |
 
 ## What eveHap says when a reading depends on the notation
 
@@ -503,7 +568,6 @@ is not listed as the rCRS base. So:
   each `d` as `DEL` (`249d` becomes `249DEL`) and an insertion as one token for each base
   (`573.1CCC` becomes `573.1C 573.2C 573.3C`).
 
-An export in EMPOP's notation is planned, after the FASTA reader writes the length-variant
-regions as published.
+An export in EMPOP's notation is planned (TASKS.md B24).
 
 EMPOP's own Alignment tab shows the phylogenetic alignment of what was entered.

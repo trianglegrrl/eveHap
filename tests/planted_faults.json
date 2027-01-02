@@ -24,7 +24,10 @@
   "tests/test_adapters/test_hsd_two_tokens.py",
   "tests/test_hsd_unaligned.py",
   "tests/test_core/test_unaligned.py",
-  "tests/test_hsd_two_tokens_depth_rule.py"
+  "tests/test_hsd_two_tokens_depth_rule.py",
+  "tests/test_core/test_length_variants.py",
+  "tests/test_length_variant_sets.py",
+  "tests/test_length_variant_readings.py"
  ],
  "faults": [
   {
@@ -2690,6 +2693,308 @@
      "file": "evehap/core/backoff.py",
      "old": "        extra += [\n            (pos, state) for pos, state in beside() if _unexplained(pos, expects.get(pos), state)\n        ]\n",
      "new": ""
+    }
+   ]
+  },
+  {
+   "id": "V1",
+   "what": "a length change of several repeat units is one difference to the guard (the review's fault 1: nine inserted C for three substitutions)",
+   "edits": [
+    {
+     "file": "evehap/core/length_variants.py",
+     "old": "        count += size // max(units) if units else 1\n",
+     "new": "        count += 1\n"
+    },
+    {
+     "file": "evehap/core/length_variants.py",
+     "old": "        count += len(bases) // max(units) if units else 1\n",
+     "new": "        count += 1\n"
+    }
+   ]
+  },
+  {
+   "id": "V2",
+   "what": "the guard does not hold 16189C or 310C (the review's fault 2: a tract read with its T deleted again)",
+   "edits": [
+    {
+     "file": "evehap/core/length_variants.py",
+     "old": "        if was == base and now not in allowed:\n            return False\n",
+     "new": ""
+    }
+   ]
+  },
+  {
+   "id": "V3",
+   "what": "310C may never change, as 16189C may not (the review's fault 3: undoes TASKS.md A39, 309.1CT 310C stays)",
+   "edits": [
+    {
+     "file": "evehap/core/length_variants.py",
+     "old": "        allowed = (base,) if window.keeps_fixed else (base, rcrs)\n",
+     "new": "        allowed = (base,)\n"
+    }
+   ]
+  },
+  {
+   "id": "V4",
+   "what": "310C may become anything (a deleted 310 is taken for a cheaper series)",
+   "edits": [
+    {
+     "file": "evehap/core/length_variants.py",
+     "old": "        if was == base and now not in allowed:\n",
+     "new": "        if window.keeps_fixed and was == base and now not in allowed:\n"
+    }
+   ]
+  },
+  {
+   "id": "V5",
+   "what": "no limit on the length inserted in a window (the review's fault 4: a long insertion cut in pieces)",
+   "edits": [
+    {
+     "file": "evehap/core/length_variants.py",
+     "old": "    if len(reading.bases) - (window.last - window.first + 1) > MOST_INSERTED:\n        return None\n",
+     "new": ""
+    }
+   ]
+  },
+  {
+   "id": "V6",
+   "what": "an indel is placed 5' among cheapest alignments (the review's fault 5)",
+   "edits": [
+    {
+     "file": "evehap/core/length_variants.py",
+     "old": "_ORDER = {\"I\": 0, \"D\": 1, \"S\": 2, \"M\": 3}",
+     "new": "_ORDER = {\"M\": 0, \"S\": 1, \"D\": 2, \"I\": 3}"
+    }
+   ]
+  },
+  {
+   "id": "V7",
+   "what": "the guard's first clause is gone: a spelling nobody publishes is kept when it has no more differences (the review's fault 6)",
+   "edits": [
+    {
+     "file": "evehap/core/length_variants.py",
+     "old": "    if unpublished_indels(window, old, rates, reference):\n        return True\n",
+     "new": ""
+    }
+   ]
+  },
+  {
+   "id": "V8",
+   "what": "the tree's rates are not used for a substitution: each costs as an unseen one",
+   "edits": [
+    {
+     "file": "evehap/core/length_variants.py",
+     "old": "    return (unseen if count is None else rates.cost(count, unseen)), move\n",
+     "new": "    return unseen, move\n"
+    }
+   ]
+  },
+  {
+   "id": "V9",
+   "what": "the tree's own insertions and deletions are not offered to the model",
+   "edits": [
+    {
+     "file": "evehap/core/length_variants.py",
+     "old": "    tree = _tree_moves(window, rates)\n",
+     "new": "    tree = ({}, {})\n"
+    }
+   ]
+  },
+  {
+   "id": "V10",
+   "what": "a unit of a repeat costs as an unseen indel",
+   "edits": [
+    {
+     "file": "evehap/core/length_variants.py",
+     "old": "UNIT_COST = 400\n",
+     "new": "UNIT_COST = 2667\n"
+    }
+   ]
+  },
+  {
+   "id": "V11",
+   "what": "the A tract's transversions 16181C to 16183C are not conventions of the model",
+   "edits": [
+    {
+     "file": "evehap/core/length_variants.py",
+     "old": "        frozenset({(16181, \"C\"), (16182, \"C\"), (16183, \"C\")}),\n",
+     "new": "        frozenset(),\n"
+    }
+   ]
+  },
+  {
+   "id": "V12",
+   "what": "an unseen transition costs as much as an unseen transversion or indel",
+   "edits": [
+    {
+     "file": "evehap/core/length_variants.py",
+     "old": "UNSEEN_TRANSITION_COST = 2000\n",
+     "new": "UNSEEN_TRANSITION_COST = 2667\n"
+    }
+   ]
+  },
+  {
+   "id": "V13",
+   "what": "the guard accepts every spelling of the model",
+   "edits": [
+    {
+     "file": "evehap/core/length_variants.py",
+     "old": "    if new == old or not accepted(window, old, new, rates, reference):\n",
+     "new": "    if new == old:\n"
+    }
+   ]
+  },
+  {
+   "id": "V14",
+   "what": "a tie of differences is not broken for the tracts with a fixed T (Bandelt and Parson's rule 2: 309T 310C stays)",
+   "edits": [
+    {
+     "file": "evehap/core/length_variants.py",
+     "old": "    return after < before or (after == before and window.fixed is not None)\n",
+     "new": "    return after < before\n"
+    }
+   ]
+  },
+  {
+   "id": "V15",
+   "what": "the model's deletions are not moved 3' (513A 523d 524d comes out with the deletion inside the repeat)",
+   "edits": [
+    {
+     "file": "evehap/core/length_variants.py",
+     "old": "    alleles = _deletions_placed(window, alleles, inserted, reference)\n",
+     "new": ""
+    }
+   ]
+  },
+  {
+   "id": "V16",
+   "what": "the HVS-I window starts at 16179 (a changed 16179 is at its edge: USA.HIS.000204 not read)",
+   "edits": [
+    {
+     "file": "evehap/core/length_variants.py",
+     "old": "    Window(\n        16175,\n        16197,\n",
+     "new": "    Window(\n        16179,\n        16197,\n"
+    }
+   ]
+  },
+  {
+   "id": "V17",
+   "what": "a window with an unread base is not read at all (TASKS.md A38 back)",
+   "edits": [
+    {
+     "file": "evehap/core/length_variant_profiles.py",
+     "old": "            if len(unread) == MOST_UNREAD or position in profile.insertions:\n",
+     "new": "            if True:\n"
+    }
+   ]
+  },
+  {
+   "id": "V18",
+   "what": "the positions an unread base leaves undecided are claimed as the first completion reads them",
+   "edits": [
+    {
+     "file": "evehap/core/length_variants.py",
+     "old": "        if len(states) != 1:\n            unread.add(position)\n        elif position not in unread and (state := states.pop()) != rcrs:\n            alleles[position] = state\n",
+     "new": "        state = dict(readings[0].alleles).get(position, rcrs)\n        if position not in reading.unread and state != rcrs:\n            alleles[position] = state\n"
+    }
+   ]
+  },
+  {
+   "id": "V19",
+   "what": "the unread positions of a window read anew stay covered",
+   "edits": [
+    {
+     "file": "evehap/core/length_variant_profiles.py",
+     "old": "        covered_positions=(profile.covered_positions | set(observations)) - unread,\n",
+     "new": "        covered_positions=profile.covered_positions | set(observations),\n"
+    }
+   ]
+  },
+  {
+   "id": "V20",
+   "what": "every format's profile is read anew, not a FASTA's alone (an HSD line re-aligned before TASKS.md B25)",
+   "edits": [
+    {
+     "file": "evehap/core/classifier.py",
+     "old": "        if profile.source_format != FASTA_FORMAT:\n            return profile\n",
+     "new": ""
+    }
+   ]
+  },
+  {
+   "id": "V21",
+   "what": "the length-variant step is not run",
+   "edits": [
+    {
+     "file": "evehap/core/classifier.py",
+     "old": "        profile = self.read_length_variants(profile)\n",
+     "new": ""
+    }
+   ]
+  },
+  {
+   "id": "V22",
+   "what": "an event at the window's edge is read anew",
+   "edits": [
+    {
+     "file": "evehap/core/length_variants.py",
+     "old": "    if _at_the_edge(window, reading.spelling):\n        return None\n",
+     "new": ""
+    }
+   ]
+  },
+  {
+   "id": "V23",
+   "what": "the profile given is changed in place",
+   "edits": [
+    {
+     "file": "evehap/core/length_variant_profiles.py",
+     "old": "    observations = dict(profile.observations)\n    insertions = dict(profile.insertions)\n",
+     "new": "    observations = profile.observations\n    insertions = profile.insertions\n"
+    }
+   ]
+  },
+  {
+   "id": "V24",
+   "what": "a spelling that does not give the record's own bases back is taken (an insertion at the position before a window written over)",
+   "edits": [
+    {
+     "file": "evehap/core/length_variants.py",
+     "old": "    if not _gives(window, new, bases, reference):\n        return old\n    return new\n",
+     "new": "    return new\n"
+    }
+   ]
+  },
+  {
+   "id": "V25",
+   "what": "an insertion of three or more bases that nobody publishes is cut into pieces (MZ459839.1: six C after 16195 as five private variants, 1.000 high to 0.500 low)",
+   "edits": [
+    {
+     "file": "evehap/core/length_variants.py",
+     "old": "    if cut_into_pieces(window, old, new, rates):\n        return False\n",
+     "new": ""
+    }
+   ]
+  },
+  {
+   "id": "V26",
+   "what": "an insertion is kept whole from four bases, not three (the trees' longest in a region is two)",
+   "edits": [
+    {
+     "file": "evehap/core/length_variants.py",
+     "old": "KEPT_WHOLE_FROM = 3\n",
+     "new": "KEPT_WHOLE_FROM = 4\n"
+    }
+   ]
+  },
+  {
+   "id": "V27",
+   "what": "an insertion nobody publishes is kept whole when the new spelling has one more variant, not two (5894.1AACCCC is not read 5894.1AA 5899.1CCCC)",
+   "edits": [
+    {
+     "file": "evehap/core/length_variants.py",
+     "old": "    return whole and more >= 2\n",
+     "new": "    return whole and more >= 1\n"
     }
    ]
   }

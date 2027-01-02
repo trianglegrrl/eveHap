@@ -99,6 +99,12 @@ tree's own spelling where the tree's mutations lie within a few bases of each ot
 `247A 249d`). It does not re-align the line any further. So a line that writes an insertion or
 deletion another way than the tree does can miss that mutation and get a shallower call.
 
+A FASTA record is different: eveHap aligns it itself, and in the length-variant regions
+(the C tracts at 303-315 and 16184-16193, the AC repeat, the 9-bp repeat and seven more) it
+spells the bases as the published alignment does, so a FASTA and an HSD line that an aligner
+wrote from the same sequence can list those regions differently
+([notation.md](notation.md#a-fastas-length-variant-regions)).
+
 When eveHap finds that a line's insertion or deletion is the same bases as a spelling the tree
 has, the row carries `HSD_UNALIGNED_INDEL`, and stderr names what was read and what the tree
 writes. The call is the one made from the line as written. No warning does not mean that the

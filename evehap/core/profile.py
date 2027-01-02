@@ -37,6 +37,8 @@ DAMAGE_MASKED_BASES = "damage_masked_bases"
 READS_FORMAT = "BAM"
 #: source_format of profiles read from a VCF (VCFAdapter.format_name)
 VCF_FORMAT = "VCF"
+#: source_format of profiles read from a FASTA (FASTAAdapter.format_name)
+FASTA_FORMAT = "FASTA"
 
 
 @dataclass(frozen=True)

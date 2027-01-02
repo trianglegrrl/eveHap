@@ -9,7 +9,7 @@ error-free data.
 import warnings
 from collections.abc import Sequence
 from dataclasses import replace
-from functools import partial
+from functools import cached_property, partial
 
 from evehap.core.backoff import (
     ROOT_TOO_DISTANT,
@@ -26,6 +26,8 @@ from evehap.core.backoff import (
 from evehap.core.complete_input import profile_is_complete
 from evehap.core.deletion_placement import NodeAlleles, node_alleles, place_deletions
 from evehap.core.hotspots import exclude_hotspots, hotspot_positions
+from evehap.core.length_variant_profiles import LengthVariants
+from evehap.core.length_variants import tree_rates
 from evehap.core.minor_haplotype import (
     DAMAGE_REMOVED_MIXED_SITES,
     SUMMARY_FAILED,
@@ -39,6 +41,7 @@ from evehap.core.phylotree import PhyloNode, Phylotree
 from evehap.core.profile import (
     DAMAGE_FILTERED,
     DAMAGE_MASKED_BASES,
+    FASTA_FORMAT,
     READS_FORMAT,
     AlleleProfile,
 )
@@ -256,6 +259,7 @@ class Classifier:
         (``_scorer_for``)."""
         if profile.deletion_placements:
             profile = self._place_deletions(profile, scorer)
+        profile = self.read_length_variants(profile)
         profile = self.read_in_tree_notation(profile)
         # Haplogrep's recurrent hotspot polys say nothing about the haplogroup (TASKS.md A20)
         profile, _ = exclude_hotspots(profile, self.phylotree.hotspot_polys)
@@ -285,6 +289,29 @@ class Classifier:
             mean_depth=facts.mean_depth,
         )
         return result, profile, facts
+
+    def read_length_variants(self, profile: AlleleProfile) -> AlleleProfile:
+        """``profile`` with its length-variant regions read as the published alignment
+        (``evehap.core.length_variants``, TASKS.md A39); not changed itself. Only a
+        profile read from a FASTA: an aligner wrote it. An HSD line is read as written
+        until it is re-aligned too (TASKS.md B25), a VCF's and a BAM's indels are their
+        caller's."""
+        if profile.source_format != FASTA_FORMAT:
+            return profile
+        return self._length_variants.read(profile)
+
+    @cached_property
+    def _length_variants(self) -> LengthVariants:
+        """The tree's rates, by which a FASTA's length-variant windows are spelled; made
+        on first use."""
+        nodes = list(self.phylotree.nodes.values())
+        states = {id(node): frozenset(self._scorer.expected_states(node)) for node in nodes}
+        branches = [
+            (states[id(node)], states[id(node.parent)] if node.parent else frozenset())
+            for node in nodes
+        ]
+        rcrs = rcrs_sequence()
+        return LengthVariants(tree_rates(branches, len(rcrs)), rcrs)
 
     def read_in_tree_notation(self, profile: AlleleProfile) -> AlleleProfile:
         """``profile`` with a sequence the tree writes another way read in the tree's

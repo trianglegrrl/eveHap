@@ -82,7 +82,13 @@ from tests.truth.writers import write_fasta
 #: Where a gap is worked, if not under B23: gap 7, an HSD line re-aligned, is a point
 #: release's (owner, R-306: "Warn only in 2.0.0"); 2.0.0 warns with HSD_UNALIGNED_INDEL
 WORKED_ELSEWHERE = {
-    "gap 7": "TASKS.md B25: an HSD line is re-aligned in a point release (R-306, B23 gap 7)"
+    "gap 7": "TASKS.md B25: an HSD line is re-aligned in a point release (R-306, B23 gap 7)",
+    # the rest of gap 6 is read as published since TASKS.md A39; this prints another name
+    # for the same bases on every format, and waits with gap 7
+    "gap 6, the name": (
+        "TASKS.md B25: an insertion beside a substitution is named at the rCRS junction, "
+        "455.1T 456T (Huber 2018 3.1; B23 gap 6)"
+    ),
 }
 
 
